@@ -480,16 +480,61 @@ def install_reproducibly(export: Path, name: str) -> None:
         )
 
 
+# APM 0.39.2 audits a `skills: ["*"]` selection on a package whose SKILL.md sits
+# at its repository root (blader/humanizer) as if the package held no skill, so
+# `skill-subset-consistency` fails although install deployed that one skill:
+# install treats such a package as a single skill and ignores the selection,
+# while audit reads the same "nothing to select" answer as "nothing present".
+# TODO 3i tracks it; delete this tolerance once APM fixes it.
+SUBSET_CHECK = "skill-subset-consistency"
+FALSE_SUBSET = re.compile(
+    r"(?P<repo>\S+): recorded skill subset path\(s\) not found in package tree: \*"
+)
+
+
+def audit_failures(report: dict, export: Path) -> tuple[list[str], list[str]]:
+    """Split a JSON audit report's failures into real ones and the known false positive.
+
+    A `skill-subset-consistency` detail is tolerated only when it names a `*`
+    selection, the export's lockfile records exactly that selection for the
+    package, and the materialised package has its SKILL.md at the root. Every
+    other failing check, and every other detail of that one, is real.
+    """
+    lock = workspace.read_lock(export / "apm.lock.yaml") or {}
+    star = {
+        str(dep["repo_url"]).lower()
+        for dep in lock.get("dependencies") or []
+        if dep.get("repo_url") and list(dep.get("skill_subset") or []) == ["*"]
+    }
+    failures: list[str] = []
+    tolerated: list[str] = []
+    for check in report.get("checks") or []:
+        if check.get("passed"):
+            continue
+        name = str(check.get("name"))
+        details = [str(d) for d in check.get("details") or []] or [str(check.get("message"))]
+        for detail in details:
+            match = FALSE_SUBSET.fullmatch(detail) if name == SUBSET_CHECK else None
+            repo = match["repo"].lower() if match else ""
+            if repo in star and (export / "apm_modules" / repo / "SKILL.md").is_file():
+                tolerated.append(detail)
+            else:
+                failures.append(f"{name}: {detail}")
+    return failures, tolerated
+
+
 def audit_export(export: Path, name: str, log: Log) -> None:
     """Scan the materialised upstream content before it is packed.
 
     A pin fixes which content arrives, not what it does, and this content ships
     to plugin hosts. `apm audit --ci` reads the deployed files for critical
     hidden Unicode -- tag characters and bidi overrides, invisible to a reviewer
-    and not to a tokenizer -- and for drift from the lockfile's hashes.
+    and not to a tokenizer -- and for drift from the lockfile's hashes. It runs
+    with `--no-fail-fast`, so a tolerated false positive (see `audit_failures`)
+    never hides a check that would otherwise not have run.
     """
     result = subprocess.run(
-        ["apm", "audit", "--ci", "--no-policy"],
+        ["apm", "audit", "--ci", "--no-policy", "--no-fail-fast", "--format", "json"],
         cwd=str(export),
         capture_output=True,
         check=False,
@@ -497,17 +542,22 @@ def audit_export(export: Path, name: str, log: Log) -> None:
         encoding="utf-8",
         errors="replace",
     )
-    if result.returncode != 0:
-        findings = [
-            line.strip()
-            for line in result.stdout.split("\n")
-            if line.strip().startswith(("[x]", "[!]"))
-        ]
+    output = (result.stdout + result.stderr).strip()[-500:]
+    try:
+        report = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise PackError(f"{name}: apm audit gave no JSON report:\n{output}") from exc
+    if not isinstance(report, dict):
+        raise PackError(f"{name}: apm audit gave no JSON report:\n{output}")
+    failures, tolerated = audit_failures(report, export)
+    if failures or (result.returncode != 0 and not tolerated):
         raise PackError(
             "{}: apm audit rejected the materialised content:\n{}".format(
-                name, "\n".join(findings[:6]) or result.stdout[-500:]
+                name, "\n".join(failures[:6]) or output
             )
         )
+    for detail in tolerated:
+        log(f"       audit: tolerated APM false positive (TODO 3i): {detail}")
     log("       audit: clean")
 
 
