@@ -67,7 +67,7 @@ This repo deploys via APM. **Declare each MCP server once in `apm.yml` under `de
 
 Per-target files are machine-generated output, not source. Never hand-maintain `.vscode/mcp.json`, `.mcp.json`, `.github/mcp.json`, `~/.copilot/mcp-config.json`, or `.codex/config.toml` — editing them creates a second source of truth that silently drifts.
 
-**APM translates steering frontmatter too, and lossily.** Agents and skills reach Claude and Copilot verbatim; prompts deployed as Claude commands keep five keys; Claude rules get `paths` rebuilt from `applyTo`; Codex gets TOML agents and no prompts. A dropped-keys warning describes the deployer, not the authoring standard: author against the harness spec and see [meta-steering's deploy matrix](../meta-steering/references/frontmatter-deploy.md).
+**APM translates steering frontmatter too, and lossily.** Agents and skills reach Claude and Copilot verbatim; prompts deployed as Claude commands keep only the keys APM allows (APM 0.39 widened that set to Claude Code's own command keys); Claude rules get `paths` rebuilt from `applyTo`; Codex gets TOML agents and no prompts. A dropped-keys warning describes the deployer, not the authoring standard: author against the harness spec and see [meta-steering's deploy matrix](../meta-steering/references/frontmatter-deploy.md).
 
 The load-bearing trap when reading generated output: **`.vscode/mcp.json` uses the `servers` root key; `.mcp.json` and the other JSON targets use `mcpServers`.** VS Code also reads a workspace-root `.mcp.json` with `mcpServers`, so the key follows the file, not the harness. Wrong key means the config is silently ignored. The per-file matrix is in [mcp-configuration.md](./references/mcp-configuration.md#config-matrix).
 
