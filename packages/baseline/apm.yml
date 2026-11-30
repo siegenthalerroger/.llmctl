@@ -25,9 +25,9 @@ dependencies:
     # blader/humanizer (MIT) — prose de-slopping for README/CONTRIBUTING/PRD
     # text: 33 numbered patterns from Wikipedia's "Signs of AI writing".
     # Object form for `skills: ["*"]`: the repo is a Claude-format plugin, which
-    # APM 0.38+ otherwise installs whole as a native plugin -- left out of
-    # `apm pack` bundles, and reported not to load in worktrees or `claude -p`.
-    # `*` deploys its one skill loose, as before, plus any it adds later.
+    # APM otherwise installs whole as a native plugin -- left out of `apm pack`
+    # bundles, and reported not to load in worktrees or `claude -p`. `*`
+    # deploys its one skill loose, plus any it adds later.
     - git: blader/humanizer
       ref: 523374dee72d67c7b2b5f858ea0094ffda49c3ac
       skills: ["*"]

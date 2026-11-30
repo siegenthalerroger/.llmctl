@@ -32,7 +32,7 @@ For each key and each target the file deploys to, decide which case applies. The
 | **Not a key** | Valid for **no** target and read by no deployer | Do not author it; express the intent in the body |
 
 - **Case 2 is the default and the safe one.** A stripped or ignored key costs only that it did nothing on that one target. Deleting it from the source loses author intent, degrades every target that honours it, and silently stays lost after the deployer closes the gap.
-- **A dropped-keys warning is not a licence to delete.** `apm install --verbose` lists them ("frontmatter keys not supported for claude commands and were dropped: …"); since APM 0.39 a plain install names only the inline `hooks` it withholds. Either describes layer 2. Check each named key against layer 1 before touching it.
+- **A dropped-keys warning is not a licence to delete.** `apm install --verbose` lists them ("frontmatter keys not supported for claude commands and were dropped: …"). That describes layer 2. Check each named key against layer 1 before touching it.
 - **Case 3 needs an observed failure, not a suspicion.** Record the error text or the documented behaviour, the harness version, and the tracker. Suspected harm is `unestablished`, and `unestablished` is treated as case 2.
 - **Do not merge case 2 into case 3.** The case 3 on record for the deployed repo is [`tools:` on a dual-deployed agent](./agent-guide.md#tools-field): omit it unless every entry is a Claude Code tool name that Copilot documents as an alias.
 - **Unknown-key behaviour differs per harness, type and distribution path.**
@@ -53,7 +53,7 @@ Where a key is case 2 on a target, express its behavioral intent a second time s
 
 ## The matrix
 
-Established on 2026-09-24 against APM 0.30.0 (`8c2e0d9`) with a scratch-package probe (one file per type declaring the union of every harness's keys, deployed per target, then authored and deployed frontmatter diffed); re-probed against APM 0.31.0 (`8fd10ac`) the same day, deploy output byte-identical; re-probed against APM 0.39.2 (`7c7f799`) on 2026-11-30, where only the Claude command and Codex agent rows changed. `vscode` and `agents` remain aliases for `copilot`; `--target agents` is deprecated.
+Established on 2026-11-30 against APM 0.39.2 (`7c7f799`) with a scratch-package probe (one file per type declaring the union of every harness's keys, deployed per target, then authored and deployed frontmatter diffed). `vscode` and `agents` remain aliases for `copilot`; `--target agents` is deprecated.
 
 **Copilot authoring baseline: Copilot CLI.** For new Copilot behavior, use only fields documented by the CLI-specific references below. VS Code and cloud rows record compatibility, not additional fields to introduce for new Copilot authoring. Preserve existing keys valid on another deployed target; a CLI baseline is not a reason to strip them. Future convergence is an authoring preference, not an established runtime fact. An APM target name selects output paths, not a single Copilot runtime contract.
 
@@ -106,4 +106,3 @@ Not established: generic unknown-key behavior across Copilot runtimes; CLI effec
 - microsoft/apm [#2108](https://github.com/microsoft/apm/issues/2108): portable agent semantics without lossy vendor pivots (the `tools:` case).
 - microsoft/apm [#2106](https://github.com/microsoft/apm/issues/2106): command semantics and per-target renderers, replacing the shared Claude-shaped subset.
 - microsoft/apm [#2110](https://github.com/microsoft/apm/issues/2110): transformation and loss-report contract.
-- microsoft/apm [#3067](https://github.com/microsoft/apm/issues/3067), closed in APM 0.39.0: the Claude command allowlist was narrower than Claude Code itself. Claude commands now keep Claude Code's own keys, so the Copilot CLI reading the same `.claude/commands/` output gets `disable-model-invocation` too. Inline `hooks` stays withheld until APM routes it through executable consent.

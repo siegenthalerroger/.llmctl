@@ -1,7 +1,7 @@
 """How the packer materialises and audits a scratch export.
 
-From APM 0.37 a plain `apm install` turns frozen when `CI` is set and a lockfile
-exists, so the release would refuse every lockfile an older APM wrote. Only an
+A plain `apm install` turns frozen when `CI` is set and a lockfile exists, so
+the release would refuse every lockfile an older APM wrote. Only an
 explicit `--no-frozen` keeps the install-then-compare check the packer relies on.
 
 The audit tolerates exactly one APM 0.39.2 false positive (TODO 3i) and nothing

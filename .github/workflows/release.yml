@@ -74,8 +74,8 @@ jobs:
         uses: ./.llmctl/.github/actions/setup
 
       - name: Deploy this repo's own primitives
-        # Explicitly `--no-frozen`: from APM 0.37 a plain install runs frozen
-        # whenever `CI` is set and a lockfile exists, and this step deploys from
+        # Explicitly `--no-frozen`: a plain install runs frozen whenever `CI`
+        # is set and a lockfile exists, and this step deploys from
         # the packages as they stand rather than replaying the root lockfile.
         # The `lockfiles` gate is what holds every package lockfile to its pins.
         run: apm install --no-frozen --target claude,codex,agent-skills

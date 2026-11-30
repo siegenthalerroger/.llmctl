@@ -14,7 +14,7 @@ The same MCP server can be described once in `apm.yml` and deployed to every too
 | **VS Code Copilot** | `.vscode/mcp.json` (project) · profile `mcp.json` (user) | project / user | JSON | `servers` |
 | **VS Code Copilot** (portable) | workspace-root `.mcp.json` | project | JSON | `mcpServers` |
 | **Claude Code** | `.mcp.json` (project) · `~/.claude.json` (user) | project / user | JSON | `mcpServers` |
-| **Copilot CLI** | `.mcp.json` (project, shared with Claude Code; APM 0.37+ writes it there, older APM wrote `.github/mcp.json`) · `~/.copilot/mcp-config.json` (user) | project / user | JSON | `mcpServers` |
+| **Copilot CLI** | `.mcp.json` (project, shared with Claude Code, as APM writes it) · `~/.copilot/mcp-config.json` (user) | project / user | JSON | `mcpServers` |
 | **OpenAI Codex CLI** | `.codex/config.toml` (project) · `~/.codex/config.toml` (user) | project / user | TOML | `[mcp_servers.<name>]` |
 
 Sources: [VS Code MCP](https://code.visualstudio.com/docs/agent-customization/mcp-servers), [Claude Code MCP](https://code.claude.com/docs/en/mcp), [Codex CLI MCP](https://learn.chatgpt.com/docs/extend/mcp), [APM MCP guide](https://microsoft.github.io/apm/consumer/install-mcp-servers/), [APM MCP as a primitive](https://microsoft.github.io/apm/producer/author-primitives/mcp-as-primitive/).
@@ -141,7 +141,7 @@ What APM 0.39.2 writes from a `${VAR}` placeholder (it never shell-expands one),
 - **Copilot (project `.mcp.json`, `~/.copilot/mcp-config.json`), Kiro** — keeps the placeholder for the harness to resolve at runtime. APM 0.39.2 writes no `.vscode/mcp.json`: `vscode` is a deprecated alias of `copilot`, whose project servers go to the root `.mcp.json`.
 - **Claude Code `.mcp.json` and Codex stdio `env`, project scope** — keeps the placeholder in `.mcp.json`, which Claude expands itself at launch; APM does not prompt and only warns when the variable is unset. A Codex stdio entry declared as `KEY: ${KEY}` becomes `env_vars = ["KEY"]`, so Codex passes the variable through from its own environment.
 - **Claude Code `env` and `headers`, Codex stdio `env`, user scope (`apm install -g`)** — resolves `${VAR}` from the install environment (prompting when a terminal is attached) and **writes the literal value** into `~/.claude.json` or `~/.codex/config.toml`; left as the placeholder when unset in a non-interactive install. Claude then expands it itself at launch; Codex documents no placeholder syntax, so export the variable before installing a Codex stdio server at user scope.
-- **Codex remote `headers`** — written to `env_http_headers` (header name → variable name) with no static `http_headers` copy, at project and user scope, so Codex reads the value from its environment at server start. The gap tracked as [microsoft/apm#2984](https://github.com/microsoft/apm/issues/2984) was fixed in APM 0.33.0 ([#3042](https://github.com/microsoft/apm/pull/3042)). The old `extra: { env_http_headers: { HEADER: VAR } }` workaround is now ignored with a "reserved passthrough key(s) ignored" warning and reaches no target, so drop it. APM 0.39.2 also no longer writes the `id = ""` key Codex warned about.
+- **Codex remote `headers`** — written to `env_http_headers` (header name → variable name) with no static `http_headers` copy, at project and user scope, so Codex reads the value from its environment at server start. An `extra: { env_http_headers: … }` passthrough is ignored with a "reserved passthrough key(s) ignored" warning and reaches no target.
 
 Key points:
 - No `.env` file is maintained in this repo.
