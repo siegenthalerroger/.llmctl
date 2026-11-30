@@ -10,6 +10,8 @@ Start with [Before you start](#before-you-start), then choose your setup:
 | Claude Desktop or Cowork | [Desktop setup](#claude-desktop) |
 | Codex in the terminal | [Codex CLI](#codex-cli) |
 | Claude Code | [Claude Code](#claude-code) |
+| GitHub Copilot CLI or the GitHub Copilot app | [GitHub Copilot](#github-copilot) |
+| Pi | [Pi](#pi) |
 | A project managed with APM | [APM](#apm) |
 
 ## Pick your plugins
@@ -117,34 +119,54 @@ If you already have a Claude Code conversation open, use these commands there in
 
 Start a new session after installation. Use `/plugin` to browse and manage plugins.
 
+### GitHub Copilot
+
+Install the [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), then run:
+
+```sh
+copilot plugin marketplace add siegenthalerroger/.llmctl-marketplace
+copilot plugin install PLUGIN_NAME@llmctl-marketplace
+```
+
+Start a new session after installation. `/agents` lists the plugin's agents as `PLUGIN_NAME:agent-name`. The [GitHub Copilot app](https://docs.github.com/en/copilot/how-tos/github-copilot-app/customize-github-copilot-app) is built on the CLI and uses the same plugins; add the marketplace from its **Customize** page.
+
+### Pi
+
+[Pi](https://github.com/earendil-works/pi) installs the whole marketplace as one package: every plugin's skills and commands, and its agents. It cannot install a single plugin; turn off what you do not want with `pi config`. Agents need the [pi-subagents](https://github.com/nicobailon/pi-subagents) extension.
+
+```sh
+pi install git:github.com/siegenthalerroger/.llmctl-marketplace
+pi install npm:pi-subagents
+```
+
 ### APM
 
-Use [APM](https://github.com/microsoft/apm#installation) to manage a project's dependencies in `apm.yml` and `apm.lock.yaml`. Install it first, then register the marketplace:
+[APM](https://github.com/microsoft/apm#installation) installs these plugins from their source packages rather than from this marketplace: that is the full deploy, with each assistant's native agents, rules and MCP configuration. Recent APM versions also refuse or park the bundles here for some assistants. Follow the [source README's APM instructions](https://github.com/siegenthalerroger/.llmctl#deploy), for example:
 
 ```sh
-apm marketplace add https://github.com/siegenthalerroger/.llmctl-marketplace.git --name llmctl-marketplace
-apm marketplace browse llmctl-marketplace
+apm install siegenthalerroger/.llmctl/packages/ops --target claude
 ```
-
-From your project directory, install the plugin for your assistant:
-
-```sh
-apm install "PLUGIN_NAME@llmctl-marketplace" --target codex
-```
-
-Use `--target claude` or `--target copilot` for those tools, or a comma-separated list such as `--target codex,claude`. Add `-g` if you want a user-level installation instead of a project dependency.
-
-For a shared project, commit the resulting `apm.yml` and `apm.lock.yaml`. APM records a concrete Git dependency and its resolved version, so another checkout can install it with:
-
-```sh
-apm install --frozen --target codex
-```
-
-See the [APM marketplace reference](https://microsoft.github.io/apm/reference/cli/marketplace/) for discovery and update commands.
 
 ## What to expect
 
-Skills and commands are the main content to expect from these bundles. The bundles also carry agents and instructions, but which components load depends on the host. If you need direct deployment of the source package's agents, rules or MCP configuration, use the [source README's APM instructions](https://github.com/siegenthalerroger/.llmctl#deploy).
+Skills and commands are the main content to expect from these bundles everywhere. What else loads depends on the assistant:
+
+| Assistant | Agents | Model and effort per agent | Tool limits per agent |
+| --- | --- | --- | --- |
+| Claude Code, Claude Desktop, Cowork | Yes (not in Claude chat) | Yes | Yes |
+| GitHub Copilot CLI and app | Yes | Yes, from the agent's model list; if you have none of them, your session's model | Yes |
+| Pi, with pi-subagents | Yes | Effort yes; model is your session's unless you set one (below) | Yes |
+| Codex, ChatGPT desktop | No: Codex plugins cannot carry agents | — | — |
+
+A read-only agent keeps its shell on every assistant, so it relies on its own instructions not to change files through it.
+
+To run an agent on a model of your choosing in Pi, set it in `~/.pi/agent/settings.json`:
+
+```json
+{ "subagents": { "agentOverrides": { "explore": { "model": "provider/model-id" } } } }
+```
+
+In the Copilot CLI, `/subagents` sets each agent's model.
 
 ## Always-on instructions
 
