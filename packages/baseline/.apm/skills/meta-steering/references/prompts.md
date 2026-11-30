@@ -99,7 +99,7 @@ Prompt files serve GitHub Copilot in VS Code (as "Prompts") and Claude Code (as 
 
 Whether a key works is decided by harness spec, deployer and author intent; [frontmatter-deploy.md](./frontmatter-deploy.md) owns the model, the matrix and APM's command allowlist. For prompts:
 
-- **Author every key valid on a deployed target, even where APM drops it.** `name`, `agent` and `tools` are dropped for Claude commands but valid for VS Code: keep them.
+- **Author every key valid on a deployed target, even where APM drops it.** `name` and `tools` are dropped for Claude commands but valid for VS Code: keep them.
 - **Restate each stripped key's behavioral intent in the body**: the tools the task needs, when to confirm, and the skill to load first. Prose does not enforce tool permissions or invocation controls; see [graceful degradation](./frontmatter-deploy.md#degrade-gracefully).
 
 > [!NOTE]

@@ -82,7 +82,7 @@ Claude-style command fields, also used by APM's canonical source format:
 - Optional: `timeout` (seconds), `async` / `asyncRewake`
 - VS Code adds per-OS overrides (`windows`, `linux`, `osx`); Copilot CLI uses `bash` / `powershell` + `timeoutSec` natively
 
-When hand-authoring Copilot config outside APM, use the [CLI schema](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks). Through APM, author the canonical form: APM 0.31 renames events to camelCase and adds `version: 1` for the `copilot` target, and keeps the nested shape and `command`/`timeout` fields — inspect the generated `.github/hooks/<pkg>-*.json`.
+When hand-authoring Copilot config outside APM, use the [CLI schema](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks). Through APM, author the canonical form: APM 0.39.2 renames events to camelCase and adds `version: 1` for the `copilot` target, and keeps the nested shape and `command`/`timeout` fields — inspect the generated `.github/hooks/<pkg>-*.json`.
 
 ### Input and Output Contract
 
@@ -134,7 +134,7 @@ Sources: [Claude hooks](https://code.claude.com/docs/en/hooks), [Codex hooks](ht
 ### Codex
 
 - Verify the effective definitions and their trust state, not just the existence of a generated file. Higher-precedence layers do not replace lower-precedence hooks.
-- APM 0.31 merges hooks into `.codex/hooks.json` only when a `.codex/` directory already exists.
+- APM 0.39.2 merges hooks into `.codex/hooks.json` whenever `codex` is a resolved target (`--target` or `targets:`), creating `.codex/` if it is missing; an existing `.codex/` matters only when targets are auto-detected.
 
 ### APM
 

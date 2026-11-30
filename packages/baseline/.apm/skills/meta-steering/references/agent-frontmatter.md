@@ -184,7 +184,7 @@ disallowedTools: Edit, Write, NotebookEdit  # read-only agent
 
 ## Codex Fields
 
-APM compiles an agent to TOML carrying only `name`, `description` and the body as `developer_instructions`. Codex also accepts `model`, `model_reasoning_effort`, `sandbox_mode` and `mcp_servers` ([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)); APM drops them. Author a control the agent depends on (typically `sandbox_mode: read-only`) in source as case 2, with a YAML comment that APM does not deliver it, and restate it in the body.
+APM 0.39.2 compiles an agent to TOML carrying `name`, `description`, `model`, `model_reasoning_effort` and the body as `developer_instructions`. Codex also accepts `sandbox_mode` and `mcp_servers` ([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)); APM drops them. A Claude alias in `model` (`haiku`, `sonnet`, `opus`) reaches the TOML as written, with an install warning, and Codex does not recognise Claude models; what Codex then does with it is not established. Author a control the agent depends on (typically `sandbox_mode: read-only`) in source as case 2, with a YAML comment that APM does not deliver it, and restate it in the body.
 
 ## Minimal Frontmatter Example
 

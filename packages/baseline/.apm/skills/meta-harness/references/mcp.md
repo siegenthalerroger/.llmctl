@@ -66,7 +66,7 @@ Pick the transport from how the server runs, not from the tool:
 | `http` / `streamable-http` | A remote HTTP MCP endpoint | `url` (+ optional `headers`) |
 | `sse` | Legacy Server-Sent-Events endpoint only (URL typically ends `/sse`) | `url` (+ optional `headers`) |
 
-`sse` is deprecated: Claude Code documents it as deprecated in favour of HTTP, Codex does not support it, and APM 0.31 skips an SSE server for the Codex target with a warning. Use `http` whenever the server offers it.
+`sse` is deprecated: Claude Code documents it as deprecated in favour of HTTP, Codex does not support it, and APM 0.39.2 skips an SSE server for the Codex target with a warning and deploys the rest. Use `http` whenever the server offers it.
 
 In native VS Code / Claude `mcp.json` the equivalent discriminator is the `type` field. In `apm.yml`, `transport` is required on a self-defined (`registry: false`) server — APM rejects the entry without it (`type` is accepted as a legacy alias); APM infers it only for the `apm install --mcp` CLI flags.
 
@@ -82,7 +82,7 @@ The load-bearing trap: **the root key follows the file, not the harness.** `.vsc
 > Never commit a plaintext API key, token, or password. The only acceptable form in a tracked file is a placeholder.
 
 - **Author** secrets in `apm.yml` as the `${VAR}` placeholder in `headers`/`env` (APM's grammar). Never put a real value in a tracked file.
-- **APM does not resolve uniformly, and does not always bridge the gap.** Depending on the target it keeps the placeholder, bakes in the literal value, or (Codex remote headers) writes a placeholder the harness never expands. Inspect every generated file; the per-target behaviour is in [mcp-configuration.md](./mcp-configuration.md#secrets).
+- **APM does not resolve uniformly.** Depending on the target and scope it keeps the placeholder, bakes in the literal value, or (Codex) writes the variable's name for the harness to read at runtime. Inspect every generated file; the per-target behaviour is in [mcp-configuration.md](./mcp-configuration.md#secrets).
 - If a key was ever committed or pasted in plaintext, treat it as compromised: rotate it and revoke the old one.
 
 ```yaml
