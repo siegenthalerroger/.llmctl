@@ -12,7 +12,8 @@ across a `..` boundary:
                   package's apm.yml, copy the other `*.marketplace.*`
                   sources, delete everything that is not expected output,
                   collect the bundles' always-on instructions into
-                  ALWAYS_ON_INSTRUCTIONS.md, `apm pack`, regenerate the notices
+                  ALWAYS_ON_INSTRUCTIONS.md, write the Pi package (package.json
+                  and pi/agents/), `apm pack`, regenerate the notices
 
 Nothing there is authored: `sync()` deletes whatever the two phases did not
 produce, which is what lets a release commit the whole tree with `git add -A`.
@@ -55,6 +56,8 @@ TOP_LEVEL = frozenset(
         "THIRD-PARTY-NOTICES.md",
         "ALWAYS_ON_INSTRUCTIONS.md",
         "plugins",
+        "package.json",
+        "pi",
     }
 )
 
@@ -845,6 +848,66 @@ def write_always_on_instructions(marketplace: Path, bundles: Sequence[str]) -> N
     (marketplace / ALWAYS_ON_INSTRUCTIONS).write_text(text, encoding="utf-8")
 
 
+# --- Pi --------------------------------------------------------------------
+#
+# Pi installs a package from the root of a git repository (`pi install
+# git:...`) and reads a `pi` key in its package.json; it has no notion of a
+# plugin marketplace or of selecting a subdirectory. So the marketplace root
+# is itself the Pi package: every bundle's skills and commands, plus every
+# agent rendered for the pi-subagents extension, which reads agent
+# directories from `pi.subagents.agents` (directories only, no globs).
+
+PI_AGENTS_DIR = Path("pi") / "agents"
+
+
+def write_pi_agents(marketplace: Path, bundles: Sequence[str]) -> list[str]:
+    """Render every bundle's agents into the flat directory pi-subagents reads."""
+    target = marketplace / PI_AGENTS_DIR
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    owners: dict[str, str] = {}
+    for bundle in bundles:
+        source_dir = marketplace / "plugins" / bundle / "agents"
+        if not source_dir.is_dir():
+            continue
+        for path in sorted(source_dir.glob("*.md")):
+            stem = path.name.removesuffix(".md").removesuffix(".agent")
+            if stem in owners:
+                raise PackError(
+                    f"agent {stem!r} is in both {owners[stem]} and {bundle}; pi-subagents "
+                    "has one namespace, so rename one of them"
+                )
+            owners[stem] = bundle
+            try:
+                agent = agent_render.parse_agent(path.read_text(encoding="utf-8"), stem=stem)
+                text = agent_render.render_pi(agent)
+            except agent_render.RenderError as error:
+                raise PackError(f"{bundle}: {path.name}: {error}") from error
+            text = agent_render.relink(text, source_dir=source_dir, target_dir=target)
+            (target / f"{stem}.md").write_text(text, encoding="utf-8", newline="\n")
+    return sorted(owners)
+
+
+def write_pi_package(ws: Path, marketplace: Path) -> None:
+    """Write the package.json that makes the marketplace root installable in Pi."""
+    catalogue = read_catalogue(ws)
+    package = {
+        "name": str(catalogue.get("name", marketplace.name)),
+        "version": str(catalogue.get("version", "0.0.0")),
+        "private": True,
+        "description": str(catalogue.get("description", "")),
+        "license": str(catalogue.get("license", "")),
+        "keywords": ["pi-package"],
+        "pi": {
+            "skills": ["./plugins/*/skills"],
+            "prompts": ["./plugins/*/commands/*.md"],
+            "subagents": {"agents": [f"./{PI_AGENTS_DIR.as_posix()}"]},
+        },
+    }
+    write_json(marketplace / "package.json", package)
+
+
 def sync(marketplace: Path, expected_bundles: set[str]) -> list[str]:
     """Delete whatever the marketplace holds that is not expected output."""
     removed = []
@@ -917,7 +980,10 @@ def pack_all(
     removed = sync(marketplace, {f"{n}-{v}" for n, v in versions.items()})
     for entry in removed:
         log(f"[sync] removed {entry}")
-    write_always_on_instructions(marketplace, [f"{n}-{v}" for n, v in versions.items()])
+    bundles = [f"{n}-{v}" for n, v in versions.items()]
+    write_always_on_instructions(marketplace, bundles)
+    write_pi_agents(marketplace, bundles)
+    write_pi_package(ws, marketplace)
     run(["apm", "pack"], marketplace)
     gen_notices.write(ws, marketplace)
     log(

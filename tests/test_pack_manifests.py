@@ -147,6 +147,53 @@ class BundleTest(unittest.TestCase):
         self.assertIn("bad.agent.md", str(caught.exception))
 
 
+class PiPackageTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.marketplace = self.root / "marketplace"
+        bundle(self.marketplace / "plugins")
+        other = self.marketplace / "plugins" / "llmctl-other-2026.11.1"
+        write(other, "agents/reviewer.agent.md", AGENT.replace("Explore", "Reviewer"))
+
+    def test_agents_from_every_bundle_land_in_one_directory(self) -> None:
+        bundles = ["llmctl-demo-2026.11.1", "llmctl-other-2026.11.1"]
+        self.assertEqual(pm.write_pi_agents(self.marketplace, bundles), ["explore", "reviewer"])
+        rendered = (self.marketplace / pm.PI_AGENTS_DIR / "explore.md").read_text(encoding="utf-8")
+        self.assertIn("excludeTools: edit, write\n", rendered)
+        self.assertNotIn("model:", rendered)
+
+    def test_two_bundles_with_the_same_agent_stop_the_pack(self) -> None:
+        other = self.marketplace / "plugins" / "llmctl-other-2026.11.1"
+        write(other, "agents/explore.agent.md", AGENT)
+        with self.assertRaises(pm.PackError) as caught:
+            pm.write_pi_agents(
+                self.marketplace, ["llmctl-demo-2026.11.1", "llmctl-other-2026.11.1"]
+            )
+        self.assertIn("explore", str(caught.exception))
+
+    def test_package_json_points_pi_at_the_bundles(self) -> None:
+        ws = self.root / "ws"
+        write(ws, pm.CATALOGUE, "name: demo-marketplace\nversion: 0.1.0\nmarketplace: {}\n")
+        pm.write_pi_package(ws, self.marketplace)
+        package = load(self.marketplace / "package.json")
+        self.assertEqual(package["name"], "demo-marketplace")
+        self.assertIs(package["private"], True)
+        self.assertEqual(
+            package["pi"],
+            {
+                "skills": ["./plugins/*/skills"],
+                "prompts": ["./plugins/*/commands/*.md"],
+                "subagents": {"agents": ["./pi/agents"]},
+            },
+        )
+
+    def test_sync_keeps_the_pi_package(self) -> None:
+        write(self.marketplace, "package.json", "{}")
+        write(self.marketplace, "pi/agents/x.md", "")
+        removed = pm.sync(self.marketplace, {"llmctl-demo-2026.11.1", "llmctl-other-2026.11.1"})
+        self.assertEqual(removed, [])
+
+
 class McpServerNamesTest(unittest.TestCase):
     def test_names_come_from_every_package(self) -> None:
         packages = [
