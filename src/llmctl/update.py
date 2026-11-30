@@ -115,15 +115,19 @@ def pins_at_head(ws: Path, directory: str) -> dict:
 
 
 def rewrite_pin(manifest_path: Path, key: tuple[str, str], new_sha: str) -> None:
-    """Move one `#sha` in place, keeping every comment around it."""
+    """Move one pin in place -- the `#sha` or an object's `ref:` -- keeping every comment."""
     data = workspace.read_yaml(manifest_path)
     deps = (data.get("dependencies") or {}).get("apm") or []
     for index, spec in enumerate(deps):
-        if workspace.parse_pin(str(spec))[0] == key:
-            location, _, _ = str(spec).partition("#")
+        if workspace.pin_of(spec)[0] != key:
+            continue
+        if isinstance(spec, str):
+            location, _, _ = spec.partition("#")
             deps[index] = f"{location}#{new_sha}"
-            workspace.write_yaml(manifest_path, data)
-            return
+        else:
+            spec["ref"] = new_sha
+        workspace.write_yaml(manifest_path, data)
+        return
     raise WorkspaceError(f"{manifest_path}: no pin to rewrite for {label(key)}")
 
 
