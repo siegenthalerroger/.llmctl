@@ -22,6 +22,8 @@ metadata:
       - "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/create-custom-agents-for-cli"
       - "https://learn.chatgpt.com/docs/agent-configuration/subagents"
       - "https://developers.openai.com/api/docs/guides/agents/orchestration"
+      - "https://github.com/github/copilot-cli/blob/main/changelog.md"
+      - "https://github.com/nicobailon/pi-subagents/blob/main/docs/agents.md"
       # Instructions — *.instructions.md, AGENTS.md, CLAUDE.md
       - "https://agents.md/"
       - "https://code.claude.com/docs/en/memory"

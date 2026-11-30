@@ -42,12 +42,12 @@ One `*.agent.md` serves every target, so every key reaches every Copilot runtime
 
 **Use Copilot CLI as the baseline for new Copilot authoring.** Compatibility fields below do not establish CLI behavior. Retain existing fields valid on other deployed targets; the per-target classification is in [frontmatter-deploy.md](./frontmatter-deploy.md#the-matrix).
 
-**Copilot CLI contract:** required `description`; optional `name`, `include-custom-instructions`, `infer`, `mcp-servers`, `model`, `models`, `modelPolicy`, `reasoningEffort`, `tools`. See the [CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference).
+**Copilot CLI contract** (what CLI 1.0.117 reads when run, which differs from its reference table): required `description`; optional `name`, `include-custom-instructions`, `infer`, `user-invocable`, `disable-model-invocation`, `mcp-servers`, `model`, `model-policy`, `reasoning-effort`, `tools`, `strict-tools-list`. Every other key is logged as "unknown field ignored", including the table's `models`, `modelPolicy` and `reasoningEffort`. See the [deploy matrix](./frontmatter-deploy.md#the-matrix).
 
 - `include-custom-instructions: true` opts a custom agent spawned as a subagent into repository instructions (`copilot-instructions.md`, `AGENTS.md`, `CLAUDE.md`); the default is `false`. Set it on every agent whose work depends on repository conventions — executors, reviewers, planners. Directly selected session agents already receive them.
 - `infer` is documented by the CLI, defaulting to true. The cloud reference calls it retired and VS Code calls it deprecated; do not generalize that to the CLI.
-- `models` overrides `model` with a priority list. A declared model the plan cannot honour falls back to the session model; `modelPolicy: required` refuses dispatch instead. Session Auto overrides per-agent selection. `reasoningEffort` otherwise inherits the outer agent's effort.
-- `tools` is shared with Claude; see [Tools field](#tools-field).
+- `model` takes one model ID or an ordered list, tried until one is available; when none is, the agent falls back to the session model with a notice. `model-policy: required` deselects the agent instead. `reasoning-effort` takes `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`.
+- `model` and `tools` are shared with Claude; see [Model field](#model-field) and [Tools field](#tools-field). In marketplace bundles both reach Copilot from a rendered copy instead ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)).
 
 **Compatibility only:** VS Code documents `argument-hint`, `agents`, `user-invocable`, `disable-model-invocation`, `target` (`vscode` / `github-copilot`), `handoffs`, and Local-only `hooks`. Cloud ignores `argument-hint` and `handoffs`; `mcp-servers` is not used by IDE agents. Fields absent from the CLI table are unestablished there, not automatically invalid or destructive. Do not add VS Code-only fields for new CLI behavior.
 
@@ -68,17 +68,25 @@ One `*.agent.md` serves every target, so every key reaches every Copilot runtime
 - **Why.** APM copies agent frontmatter verbatim, so Claude and Copilot receive the same `tools:` value. Claude parses it as a strict allowlist against real tool and MCP names. A Copilot-vocabulary list (`'read'`, `'search'`, `server/tool` slugs) resolves to nothing, and Claude errors "would be spawned with zero tools — refusing" instead of inheriting (verified against a live harness). Tracked at microsoft/apm [#2108](https://github.com/microsoft/apm/issues/2108).
 - **Partial resolution is silent.** Claude refuses to spawn only when *no* entry resolves. A list where some entries match spawns quietly with just those ([Claude Code errors](https://code.claude.com/docs/en/errors)).
 - **The narrow exception.** Copilot documents case-insensitive compatible aliases (`Bash`/`shell` → `execute`, `Read` → `read`, `Edit`/`Write`/`NotebookEdit` → `edit`, `Grep`/`Glob` → `search`, `WebSearch`/`WebFetch` → `web`, `TodoWrite` → `todo`, `Task` → `agent`) and states "All unrecognized tool names are ignored" ([configuration reference](https://docs.github.com/en/copilot/reference/custom-agents-configuration#tool-aliases)). A list made only of those names means the same on both. Claude's current `Agent` tool is **not** in the alias table (`Task` is), and MCP tool names differ between the two (`mcp__server__tool` versus `server/tool`), so any list containing them stays case 3.
-- **Restrict:** `disallowedTools:` is a Claude-only denylist, e.g. `disallowedTools: Edit, Write, NotebookEdit` for a read-only agent. It is case 2 on Copilot and Codex, so restate the restriction in the body.
-- **Copilot effect (accepted):** with `tools:` absent, Copilot grants all tools ("Omit the `tools` property entirely or use `tools: ["*"]` to enable all available tools").
+- **Restrict:** `disallowedTools:` is a Claude denylist, e.g. `disallowedTools: Edit, Write, NotebookEdit` for a read-only agent, and the single source for restriction on every harness: the packer renders it into the Copilot copy's `tools` allowlist and the Pi copy's `excludeTools` ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)). Deny a whole MCP server (`mcp__server`), never a single MCP tool — the pack stops on one, since Copilot and Pi cannot express it. Restate the restriction in the body anyway: `apm install` delivers no rendering, Codex gets none at all, and an agent that keeps its shell can write through it on every harness.
+- **Copilot effect:** in a marketplace bundle, the rendered `tools` list is enforced (observed: a read-only agent had no edit tool and no delegation tool). Through `apm install` there is no rendering, and with `tools:` absent Copilot grants all tools.
 - **Resolution order (Claude):** "If both are set, `disallowedTools` is applied first, then `tools` is resolved against the remaining pool."
 - **Spawn allowlist (Claude):** `Agent(worker, researcher)` inside `tools` restricts which subagents may be spawned **only** for an agent run as the main thread with `claude --agent`; "In a subagent definition … any type list inside the parentheses is ignored." It lives in `tools:`, so it never belongs in a dual-deployed file.
 - **Codex:** APM compiles an agent to TOML carrying only `name`, `description` and the body, and warns when `tools` is dropped.
 
 ### Model field
 
-Model fields are runtime-specific. Claude Code takes a single alias (`sonnet`/`opus`/`haiku`/`fable`), a full model ID, or `inherit`. Copilot CLI uses a string `model` or a separate ordered `models` field and falls back to the session model when it cannot honour one; VS Code supports its own display-name string/array convention. Do not treat those as one Copilot schema.
+Claude Code and Copilot CLI both read `model`, with incompatible values. Claude Code takes a single alias (`sonnet`/`opus`/`haiku`/`fable`), a full `claude-…` ID or `inherit`, and **fails the subagent on anything else** (observed: `model_not_found`, no fallback). Copilot CLI takes Copilot model IDs (`claude-sonnet-5.5`, `gpt-6.2-sol`), one or an ordered list, and falls back when none is available. Pi model IDs depend on the user's provider.
 
-This repo's convention is Claude-first: the active `model:` is a single Claude alias, paired with an `effort:` value, both resolved from `metadata.modelProfile` by `meta-update-models`, which owns the cost→alias and profile→effort maps and the `modelProfile` schema. The multi-provider ranking is a **non-functional comment**. Do not restate the maps here.
+So the source keeps Claude's value in `model`, and the other harnesses get theirs elsewhere, all resolved from `metadata.modelProfile` by `meta-update-models`, which owns the maps and the `modelProfile` schema:
+
+| Harness | Model | Effort |
+|---|---|---|
+| Claude Code | top-level `model` (alias) | `effort` |
+| Copilot CLI | `metadata.models.copilot`, rendered as the Copilot copy's `model` list | `reasoning-effort` (same value) |
+| Pi | none: the user sets `agentOverrides.<name>.model` | rendered as `thinking` |
+
+The remaining providers stay a **non-functional comment**. Do not restate the maps here; the frontmatter gate refuses a non-Claude `model` and a `metadata.models.copilot` that is not a list of IDs.
 
 ### Dual-compatible frontmatter example
 
@@ -91,14 +99,17 @@ include-custom-instructions: true   # Copilot CLI; case 2 elsewhere
 # Claude Code fields
 model: sonnet          # from modelProfile (meta-update-models)
 effort: low            # from modelProfile (meta-update-models)
-disallowedTools: Edit, Write, NotebookEdit
-# Multi-provider candidates — NON-FUNCTIONAL, for reference only.
-# Regenerated by meta-update-models from metadata.modelProfile:
-#   - Example Claude Model (unify-chat-provider)
-#   - Example Copilot Model (copilot)
+disallowedTools: Edit, Write, NotebookEdit   # rendered for Copilot and Pi too
+# Copilot CLI fields
+reasoning-effort: low  # = effort (meta-update-models)
 # Codex fields — APM does not deliver these to Codex today (case 2)
 sandbox_mode: read-only
+# Other providers — NON-FUNCTIONAL, for reference only.
+# Regenerated by meta-update-models from metadata.modelProfile:
+#   - Example Claude Model (unify-chat-provider)
 metadata:
+  models:
+    copilot: [example-copilot-model-id]   # rendered as the Copilot copy's `model`
   modelProfile:
     specialisation: NONE
     cost: MEDIUM
@@ -107,7 +118,7 @@ metadata:
 ---
 ```
 
-No `tools:` (see [Tools field](#tools-field)); the body must restate the read-only rule, because only Claude receives `disallowedTools`.
+No `tools:` (see [Tools field](#tools-field)). The body must still restate the read-only rule: `apm install` and Codex receive no rendering, and the shell stays available on every harness.
 
 ## *.agent.md File Structure
 

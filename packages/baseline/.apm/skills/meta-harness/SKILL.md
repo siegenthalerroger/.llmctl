@@ -28,6 +28,8 @@ metadata:
       - "https://developers.openai.com/plugins/build/plugins"
       # Packaging and marketplace distribution
       - "https://code.claude.com/docs/en/plugin-marketplaces"
+      - "https://claude.com/docs/plugins/platform-support"
+      - "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md"
       - "https://microsoft.github.io/apm/producer/pack-a-bundle/"
       - "https://microsoft.github.io/apm/reference/package-types/"
       - "https://microsoft.github.io/apm/reference/targets-matrix/"
@@ -94,7 +96,7 @@ Both MCP servers and plugin bundles spend a budget belonging to the consumer, no
 
 **Hook scripts are cross-platform.** Prefer Python or Node over shell or PowerShell; document the runtime where a shell is genuinely required.
 
-**Scope packaging caveats to the format.** The default APM Claude bundle is reduced-fidelity (no instructions, no `apm.yml` MCP), and `--format agent-plugin` carries only skills and MCP; `apm install` remains the full deploy. Consuming an Agent Plugins v1 package through `apm install` registers it only for the `copilot` target — under `targets: [claude, codex]` it is skipped, and since APM 0.31 the install exits 1 if nothing else deploys. Per-format detail is in [plugins.md](./references/plugins.md#consumer-reach-and-fidelity).
+**Scope packaging caveats to the format.** The default APM Claude bundle is reduced-fidelity (no instructions, no `apm.yml` MCP), and `--format agent-plugin` carries only skills and MCP; `apm install` remains the full deploy. On top of APM's bundle, this repository's packer adds what each other harness reads — a root Agent Plugins manifest and `com.github.copilot/` for Copilot CLI, a Pi package at the marketplace root — so agent `model`, effort and tool restriction work beyond Claude ([bundle renderings](../meta-steering/references/frontmatter-deploy.md#bundle-renderings)). Consuming an Agent Plugins v1 package through `apm install` registers it only for the `copilot` target — under `targets: [claude, codex]` it is skipped, and since APM 0.31 the install exits 1 if nothing else deploys. Per-format detail is in [plugins.md](./references/plugins.md#consumer-reach-and-fidelity).
 
 **Copilot authoring baseline.** In this repo the APM canonical hook form in `.apm/hooks/` is the source for every target, Copilot included. The Copilot CLI hook and plugin contracts are the baseline only when hand-authoring Copilot config outside APM; keep VS Code Local and cloud differences as compatibility notes.
 
