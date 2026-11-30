@@ -192,7 +192,7 @@ Record the outcome either way. Edit only when asked.
 
 Adding a dependency is a bump from nothing, so it gets the same reading as any bump, over **all** of the content rather than a diff. `apm install -g` is not how a package gains a dependency: it writes `~/.apm/`, never `packages/<dir>/apm.lock.yaml`.
 
-1. **Place it** by the [packaging rules](../../../CONTRIBUTING.md#rules): the package whose work needs it, in the git subdir form `owner/repo/path/to/skill`, never a vendored copy. Confirm there is no local `adaptedFrom` copy of the same upstream. If there is, this conversion replaces it.
+1. **Place it** by the [packaging rules](../../../CONTRIBUTING.md#rules): the package whose work needs it, in the git subdir form `owner/repo/path/to/skill`, never a vendored copy. A Claude-format plugin takes the object form with `skills: ["*"]` instead (see the [packaging rules](../../../CONTRIBUTING.md#rules)). Confirm there is no local `adaptedFrom` copy of the same upstream. If there is, this conversion replaces it.
 2. **Pin a full commit SHA.** Use the newest annotated semver tag where the upstream publishes one (`git ls-remote --tags https://github.com/<owner>/<repo>`, rows ending `^{}`), otherwise HEAD. Add the tag comment if there is one (`#<sha> # v1.2.3`). Above the entry, record why this upstream was chosen and what was deliberately left behind.
 3. **Materialise it in the package**, then drop the deploy output:
    ```bash
@@ -217,7 +217,7 @@ What a bundle contains depends on the APM that packed it, and several documents 
 5. **Re-pin the APM source permalinks** in the `authoritativeSpec` of [meta-steering](../../../packages/baseline/.apm/skills/meta-steering/SKILL.md), the `apm_cli/integration/*_integrator.py` URLs, to the commit the new release tag points at. They are SHA-pinned, so the spec audit reports them `up_to_date` forever. Re-pinning is the only way they move. Diff each file across the range (`gh api repos/microsoft/apm/compare/<old>...<new> --jq '.files[].filename'`) and re-read the ones that changed.
 6. **Re-test every recorded APM workaround**, and update or close what changed:
    - The multi-subpath `apm update` failure ([phase A](#when-a-package-cannot-be-updated)): `apm update --dry-run` stops before the manifest rewrite where it fails, so run a real `apm update --yes` in a scratch package. Pin two subpaths of a repository that publishes annotated semver tags at an older tag's commit, with the owner/repo in mixed case (as `Obra/Superpowers/skills/<a>` and `<b>` at the `v6.4.2` commit), and the same in lowercase as the control. Record whether the mixed-case run still fails.
-   - TODO 3a, 3c, 3d, 3f, 3g, 3h and 6c.
+   - TODO 3a, 3c, 3d, 3f, 3g, 3h, 3i and 6c.
 7. **Update the version strings** that name the old version: `grep -rn "APM 0\.\|on 0\.[0-9]" --include='*.md' --include='*.py' --include='*.yml' . | grep -v apm_modules`.
 
 Commit as `ci: move APM to <version>`, with the doc updates in their own commits scoped to what they touch.
