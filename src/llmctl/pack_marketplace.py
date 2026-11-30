@@ -440,14 +440,15 @@ def install_reproducibly(export: Path, name: str) -> None:
     """Materialise a scratch export's dependencies and prove they are the
     committed ones.
 
-    Not `apm install --frozen`, for two reasons. It checks the wrong thing: a
-    frozen install only verifies that every dependency in apm.yml *appears* in
-    the lockfile, keyed by repo and subpath -- never at which commit -- so a pin
-    moved without a lockfile refresh passes it and packs the old code. And it
-    still cannot restore packages/baseline from a cold cache: the error names the
-    manifestless repo-root package blader/humanizer, and on 0.31.0 it appears
-    only while the package declares MCP servers (TODO 4l has the evidence and
-    what is still unestablished). Seen on APM 0.28.0 and again on 0.31.0.
+    Explicitly `--no-frozen`: from APM 0.37 a plain `apm install` runs frozen
+    by itself whenever `CI` is set and a lockfile exists. Frozen would not be
+    wrong in principle -- on 0.39.2 it refuses a manifest commit that differs
+    from the locked one, and restores packages/baseline from a cold cache --
+    but it also refuses any lockfile that differs from what the running APM
+    would write, which a lockfile committed by an older APM does until
+    `meta-update-repo` refreshes it. On 0.31.0 it was worse: a frozen install
+    checked only that each dependency *appears* in the lockfile, never at which
+    commit, and rewrote the lockfile to a moved pin.
 
     What makes the build reproducible is this: every pin is a full commit SHA,
     so a plain install cannot resolve anything new, and the lockfile's resolved
@@ -467,7 +468,7 @@ def install_reproducibly(export: Path, name: str) -> None:
         )
 
     before = workspace.locked_of(workspace.read_lock(export / "apm.lock.yaml") or {})
-    run(["apm", "install", "--target", "claude"], export)
+    run(["apm", "install", "--no-frozen", "--target", "claude"], export)
     after = workspace.locked_of(workspace.read_lock(export / "apm.lock.yaml") or {})
 
     moved = workspace.diff_pins(before, after)
