@@ -160,7 +160,7 @@ def update_package(
             # It writes the manifest only after resolving every pin, so a
             # failure leaves the package as it was. Report it and carry on with
             # the rest: one upstream APM cannot express must not stop the audit
-            # of the others. Known case, on 0.31.0 and 0.39.2 alike: two or more
+            # of the others. Known case on APM 0.39.2: two or more
             # subpaths of one repo pinned at the same commit, with the owner/repo
             # written in mixed case ("Expected exactly one apm.yml entry").
             problem = "apm update: %s" % (tail(result, 2) or "failed")

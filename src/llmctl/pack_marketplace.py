@@ -440,15 +440,12 @@ def install_reproducibly(export: Path, name: str) -> None:
     """Materialise a scratch export's dependencies and prove they are the
     committed ones.
 
-    Explicitly `--no-frozen`: from APM 0.37 a plain `apm install` runs frozen
-    by itself whenever `CI` is set and a lockfile exists. Frozen would not be
-    wrong in principle -- on 0.39.2 it refuses a manifest commit that differs
-    from the locked one, and restores packages/baseline from a cold cache --
-    but it also refuses any lockfile that differs from what the running APM
+    Explicitly `--no-frozen`: a plain `apm install` runs frozen by itself
+    whenever `CI` is set and a lockfile exists. Frozen would not be wrong in
+    principle -- it refuses a manifest commit that differs from the locked one
+    -- but it also refuses any lockfile that differs from what the running APM
     would write, which a lockfile committed by an older APM does until
-    `meta-update-repo` refreshes it. On 0.31.0 it was worse: a frozen install
-    checked only that each dependency *appears* in the lockfile, never at which
-    commit, and rewrote the lockfile to a moved pin.
+    `meta-update-repo` refreshes it.
 
     What makes the build reproducible is this: every pin is a full commit SHA,
     so a plain install cannot resolve anything new, and the lockfile's resolved
