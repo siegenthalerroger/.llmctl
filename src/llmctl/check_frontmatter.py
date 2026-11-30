@@ -27,7 +27,10 @@ from pathlib import Path
 from typing import Literal, NamedTuple
 
 import typer
+from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
 
+from . import agent_render as ar
 from . import provenance as prov
 from . import workspace
 
@@ -193,6 +196,61 @@ def description_rules(
     return errors, warnings, multiline
 
 
+def agent_rules(frontmatter: str) -> tuple[list[str], list[str]]:
+    """(errors, warnings) for the agent keys each harness reads differently.
+
+    Unlike the rest of this module these need the parsed values -- a list, a
+    nested `metadata` key -- so the frontmatter is loaded as YAML here. The
+    vocabulary is the renderer's, so what passes here is what the packer can
+    render for Copilot and Pi.
+    """
+    try:
+        meta = YAML(typ="safe").load(frontmatter) or {}
+    except YAMLError as error:
+        return [f"frontmatter is not valid YAML: {error}"], []
+    if not isinstance(meta, dict):
+        return ["frontmatter is not a YAML mapping"], []
+
+    errors: list[str] = []
+    warnings: list[str] = []
+    model = meta.get("model")
+    if model is not None and not (isinstance(model, str) and ar.CLAUDE_MODEL.match(model)):
+        errors.append(
+            f"`model` is {model!r}, which Claude Code cannot run: it takes a single alias, "
+            "a `claude-…` ID or `inherit`, and fails on anything else. Copilot reads the "
+            "same key, so put Copilot model IDs under `metadata.models.copilot`"
+        )
+    effort = meta.get("effort")
+    if effort is not None and effort not in ar.CLAUDE_EFFORTS:
+        errors.append(f"`effort` {effort!r} is not one of {', '.join(ar.CLAUDE_EFFORTS)}")
+    reasoning = meta.get("reasoning-effort")
+    if reasoning is not None and reasoning not in ar.COPILOT_EFFORTS:
+        errors.append(
+            f"`reasoning-effort` {reasoning!r} is not one of {', '.join(ar.COPILOT_EFFORTS)}"
+        )
+    elif reasoning is not None and effort is not None and reasoning != effort:
+        warnings.append(
+            f"`reasoning-effort` ({reasoning}) differs from `effort` ({effort}); "
+            "the same agent then thinks harder on one harness than the other"
+        )
+    try:
+        models = ar.copilot_models(meta)
+        ar.copilot_tools(meta, ())
+    except ar.RenderError as error:
+        errors.append(str(error))
+    else:
+        for name in models:
+            if not ar.COPILOT_MODEL_ID.match(name):
+                errors.append(
+                    f"`metadata.models.copilot` entry {name!r} is not a model ID; "
+                    "Copilot matches IDs such as `claude-sonnet-5.5`, not display names"
+                )
+    for key, use in ar.COPILOT_IGNORED.items():
+        if key in meta:
+            warnings.append(f"Copilot CLI ignores `{key}`; use `{use}`")
+    return errors, warnings
+
+
 def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[str]]:
     """Every rule, over one file's text -> (errors, warnings)."""
     errors: list[str] = []
@@ -220,6 +278,11 @@ def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[s
     found, noted, multiline = description_rules(frontmatter, description, kind)
     errors.extend(found)
     warnings.extend(noted)
+
+    if kind == "agent":
+        found, noted = agent_rules(frontmatter)
+        errors.extend(found)
+        warnings.extend(noted)
 
     if kind == "skill":
         if not multiline:

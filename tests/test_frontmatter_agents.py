@@ -1,0 +1,89 @@
+"""What the frontmatter gate accepts in the agent keys each harness reads differently."""
+
+from __future__ import annotations
+
+import textwrap
+import unittest
+
+from llmctl import check_frontmatter as cf
+
+from .support import ROOT
+
+BASE = """\
+name: "Probe"
+description: "Probe agent. ALWAYS invoke for probes."
+"""
+
+
+def check(extra: str) -> tuple[list[str], list[str]]:
+    text = "---\n" + BASE + textwrap.dedent(extra) + "---\n\nBody.\n"
+    return cf.validate("packages/p/.apm/agents/probe.agent.md", "agent", text)
+
+
+class AgentRulesTest(unittest.TestCase):
+    def test_a_dual_deployed_agent_passes(self) -> None:
+        errors, warnings = check(
+            """\
+            model: sonnet
+            effort: high
+            reasoning-effort: high
+            disallowedTools: Edit, Write, NotebookEdit
+            metadata:
+              models:
+                copilot: [claude-sonnet-5.5, gpt-6.2-sol]
+            """
+        )
+        self.assertEqual((errors, warnings), ([], []))
+
+    def test_model_must_be_a_claude_value(self) -> None:
+        for value in ("claude-sonnet-5.5", "gpt-6.2-sol", "[sonnet, opus]", "Claude Sonnet 5"):
+            with self.subTest(value=value):
+                errors, _ = check(f"model: {value}\n")
+                self.assertTrue(any("`model`" in e for e in errors), errors)
+        for value in ("haiku", "inherit", "claude-opus-5-5", "opus[1m]"):
+            with self.subTest(value=value):
+                self.assertEqual(check(f"model: {value}\n")[0], [])
+
+    def test_copilot_models_are_ids_in_a_list(self) -> None:
+        errors, _ = check("metadata:\n  models:\n    copilot: ['Claude Haiku 4.5 (copilot)']\n")
+        self.assertTrue(any("not a model ID" in e for e in errors), errors)
+        errors, _ = check("metadata:\n  models:\n    copilot: gpt-6.2-sol\n")
+        self.assertTrue(any("must be a list" in e for e in errors), errors)
+
+    def test_effort_levels_are_checked_per_harness(self) -> None:
+        self.assertTrue(check("effort: none\n")[0])
+        self.assertEqual(check("reasoning-effort: none\n")[0], [])
+        self.assertTrue(check("reasoning-effort: extreme\n")[0])
+        _, warnings = check("effort: high\nreasoning-effort: low\n")
+        self.assertTrue(any("differs" in w for w in warnings), warnings)
+
+    def test_tool_restrictions_must_be_renderable(self) -> None:
+        for extra in (
+            "tools: [read, search]\n",
+            "tools: [Read, Agent]\n",
+            "disallowedTools: mcp__github__create_issue\n",
+        ):
+            with self.subTest(extra=extra):
+                self.assertTrue(check(extra)[0])
+        self.assertEqual(check("tools: [Read, Grep, Task]\n")[0], [])
+
+    def test_spellings_copilot_ignores_are_flagged(self) -> None:
+        _, warnings = check("models: [gpt-6.2-sol]\nreasoningEffort: low\n")
+        self.assertEqual(sorted(w.split("`")[1] for w in warnings), ["models", "reasoningEffort"])
+
+    def test_skills_are_not_held_to_agent_rules(self) -> None:
+        text = (
+            '---\nname: "s"\ndescription: "Skill. ALWAYS use for s."\n'
+            "model: claude-sonnet-5.5\n---\n\nBody.\n"
+        )
+        errors, _ = cf.validate("packages/p/.apm/skills/s/SKILL.md", "skill", text)
+        self.assertFalse(any("`model`" in e for e in errors), errors)
+
+    def test_every_agent_in_this_repository_passes(self) -> None:
+        report = cf.check(ROOT)
+        agent_errors = [(f, e) for f, e in report.errors if f.endswith(".agent.md")]
+        self.assertEqual(agent_errors, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
