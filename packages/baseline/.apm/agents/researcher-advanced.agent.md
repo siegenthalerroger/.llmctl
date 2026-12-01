@@ -18,6 +18,7 @@ reasoning-effort: high
 metadata:
   models:
     copilot: [gemini-3.8-flash, gpt-6.1-terra, claude-sonnet-5]
+    codex: gpt-6.2-sol
   provenance:
     adaptedFrom:
       - url: "https://github.com/arisng/github-copilot-fc/blob/main/agents/.archived/generic-research/cli/generic-research-cli.agent.md"

@@ -17,6 +17,7 @@ reasoning-effort: medium
 metadata:
   models:
     copilot: [gpt-5.3-codex, gpt-6-luna]
+    codex: gpt-6-luna
   modelProfile:
     # specialisation stays CODE deliberately — see Executor (Focused).
     specialisation: CODE

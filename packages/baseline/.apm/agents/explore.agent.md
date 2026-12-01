@@ -23,6 +23,7 @@ reasoning-effort: low
 metadata:
   models:
     copilot: [claude-haiku-4.5, gpt-5.6-luna]
+    codex: gpt-6-luna
   provenance:
     adaptedFrom:
       - url: "https://github.com/microsoft/vscode/blob/main/extensions/copilot/src/extension/agents/vscode-node/exploreAgentProvider.ts"

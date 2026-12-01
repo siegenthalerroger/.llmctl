@@ -34,6 +34,7 @@ reasoning-effort: xhigh
 metadata:
   models:
     copilot: [claude-opus-5.5, gpt-5.6-sol]
+    codex: gpt-6.2-astra
   provenance:
     adaptedFrom:
       - url: "https://github.com/microsoft/vscode/blob/main/extensions/copilot/src/extension/agents/vscode-node/planAgentProvider.ts"
