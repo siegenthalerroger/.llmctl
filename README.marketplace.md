@@ -156,9 +156,11 @@ Skills and commands are the main content to expect from these bundles everywhere
 | Claude Code, Claude Desktop, Cowork | Yes (not in Claude chat) | Yes | Yes |
 | GitHub Copilot CLI and app | Yes | Yes, from the agent's model list; if you have none of them, your session's model | Yes |
 | Pi, with pi-subagents | Yes | Effort yes; model is your session's unless you set one (below) | Yes |
-| Codex, ChatGPT desktop | No: Codex plugins cannot carry agents | — | — |
+| Codex, ChatGPT desktop | Not yet: Codex plugins cannot carry agents. Each plugin with agents includes them as Codex agent files in `com.openai/agents/`; copy one into your project's `.codex/agents/` | Yes, once copied | No: Codex runs an agent with your session's permissions |
 
 A read-only agent keeps its shell on every assistant, so it relies on its own instructions not to change files through it.
+
+In the Copilot CLI and app, an agent with tool limits can use only the MCP servers these plugins bring, plus GitHub's; servers you added yourself are left out. Agents without limits keep all of yours. In Pi, agents get no MCP tools unless you use pi-mcp-adapter.
 
 To run an agent on a model of your choosing in Pi, set it in `~/.pi/agent/settings.json`:
 
