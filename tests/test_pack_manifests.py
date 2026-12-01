@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -40,6 +41,8 @@ metadata:
 
 Read-only.
 """
+
+PLUGINS = {"context7": "llmctl-demo@market", "github": "llmctl-demo@market"}
 
 AGENT_PLUGIN_KEYS = {
     "$schema",
@@ -78,11 +81,12 @@ def load(path: Path) -> dict:
 class BundleTest(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.logged: list[str] = []
 
     def pack(self, mcp: dict | None = None) -> Path:
         out = bundle(self.root, mcp)
         pm.write_codex_manifest(out, "Productivity")
-        pm.write_harness_components(out, ("context7", "github"))
+        pm.write_harness_components(out, PLUGINS, self.logged.append)
         pm.write_agent_plugin_manifest(out, "Productivity", "Apache-2.0 AND MIT")
         return out
 
@@ -139,11 +143,35 @@ class BundleTest(unittest.TestCase):
         # APM's Claude layout is untouched.
         self.assertEqual((out / "agents" / "explore.agent.md").read_text(encoding="utf-8"), AGENT)
 
+    def test_codex_roles_wait_in_the_codex_namespace(self) -> None:
+        out = self.pack()
+        role = tomllib.loads(
+            (out / pm.CODEX_DIR / "agents" / "explore.toml").read_text(encoding="utf-8")
+        )
+        self.assertEqual(role["name"], "explore")
+        self.assertEqual(role["sandbox_mode"], "read-only")
+        self.assertEqual(role["model_reasoning_effort"], "low")
+        # No metadata.models.codex in the source, so no model: never the Claude alias.
+        self.assertNotIn("model", role)
+
+    def test_render_warnings_reach_the_log(self) -> None:
+        out = bundle(self.root)
+        write(
+            out,
+            "agents/denier.agent.md",
+            AGENT.replace("Edit, Write, NotebookEdit", "mcp__github__create_issue"),
+        )
+        logged: list[str] = []
+        pm.write_harness_components(out, PLUGINS, logged.append)
+        self.assertTrue(
+            any("denier" in line and "github/create_issue" in line for line in logged), logged
+        )
+
     def test_an_unrenderable_agent_names_its_bundle_and_file(self) -> None:
         out = bundle(self.root)
         write(out, "agents/bad.agent.md", "---\nname: B\ndescription: d\ntools: [read]\n---\n")
         with self.assertRaises(pm.PackError) as caught:
-            pm.write_harness_components(out, ())
+            pm.write_harness_components(out, {})
         self.assertIn("bad.agent.md", str(caught.exception))
 
 
@@ -265,6 +293,9 @@ class McpServerNamesTest(unittest.TestCase):
             workspace.Package("c", Path("c"), "c", {"dependencies": {"mcp": []}}),
         ]
         self.assertEqual(pm.mcp_server_names(packages), ("alpha", "zeta"))
+        self.assertEqual(
+            pm.mcp_server_plugins(packages, "market"), {"alpha": "b@market", "zeta": "a@market"}
+        )
 
 
 if __name__ == "__main__":

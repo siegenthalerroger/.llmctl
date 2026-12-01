@@ -58,14 +58,34 @@ class AgentRulesTest(unittest.TestCase):
         self.assertTrue(any("differs" in w for w in warnings), warnings)
 
     def test_tool_restrictions_must_be_renderable(self) -> None:
-        for extra in (
-            "tools: [read, search]\n",
-            "tools: [Read, Agent]\n",
-            "disallowedTools: mcp__github__create_issue\n",
-        ):
+        for extra in ("tools: [read, search]\n", "tools: [Read, Agent]\n"):
             with self.subTest(extra=extra):
                 self.assertTrue(check(extra)[0])
         self.assertEqual(check("tools: [Read, Grep, Task]\n")[0], [])
+        self.assertEqual(check("tools: [Read, mcp__github__get_issue]\n"), ([], []))
+
+    def test_a_single_mcp_tool_denial_warns_about_the_copilot_fallback(self) -> None:
+        errors, warnings = check("disallowedTools: mcp__github__create_issue\n")
+        self.assertEqual(errors, [])
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("dropping the whole `github` server", warnings[0])
+
+    def test_a_whole_server_denial_warns_about_pi(self) -> None:
+        errors, warnings = check("disallowedTools: mcp__github\n")
+        self.assertEqual(errors, [])
+        self.assertTrue(any("Pi cannot exclude" in w for w in warnings), warnings)
+
+    def test_codex_model_is_one_openai_slug(self) -> None:
+        self.assertEqual(check("metadata:\n  models:\n    codex: gpt-6.2-sol\n"), ([], []))
+        for value in ("haiku", "claude-opus-5-5", "[gpt-6.2-sol]"):
+            with self.subTest(value=value):
+                errors, _ = check(f"metadata:\n  models:\n    codex: {value}\n")
+                self.assertTrue(any("models.codex" in e for e in errors), errors)
+
+    def test_sandbox_mode_is_a_codex_value(self) -> None:
+        self.assertEqual(check("sandbox_mode: read-only\n"), ([], []))
+        errors, _ = check("sandbox_mode: readonly\n")
+        self.assertTrue(any("sandbox_mode" in e for e in errors), errors)
 
     def test_spellings_copilot_ignores_are_flagged(self) -> None:
         _, warnings = check("models: [gpt-6.2-sol]\nreasoningEffort: low\n")

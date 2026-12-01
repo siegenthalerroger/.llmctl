@@ -30,8 +30,8 @@ import shutil
 import subprocess
 import sys
 import tarfile
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -353,41 +353,96 @@ AGENT_PLUGINS_MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.j
 COPILOT_DIR = "com.github.copilot"
 
 
-def mcp_server_names(packages: Sequence[workspace.Package]) -> tuple[str, ...]:
-    """Every MCP server any package declares, for the Copilot `tools` allowlists.
+CODEX_DIR = "com.openai"
 
-    Claude restricts a read-only agent by removing tools, so it keeps every MCP
-    server; Copilot can only list what it keeps, so the list names them all.
+
+def mcp_server_plugins(
+    packages: Sequence[workspace.Package], marketplace_name: str
+) -> dict[str, str]:
+    """Every MCP server any package declares, mapped to `<package>@<marketplace>`.
+
+    The keys feed the Copilot `tools` allowlists: Claude restricts a read-only
+    agent by removing tools, so it keeps every MCP server, while Copilot can
+    only list what it keeps. The values are the plugin IDs Codex keys a bundled
+    server's tool policy under.
     """
-    names: set[str] = set()
+    plugins: dict[str, str] = {}
     for package in packages:
         servers = ((package.manifest.get("dependencies") or {}).get("mcp")) or []
         for server in servers:
             name = server.get("name") if isinstance(server, dict) else server
             if name:
-                names.add(str(name))
-    return tuple(sorted(names))
+                plugins[str(name)] = f"{package.name}@{marketplace_name}"
+    return dict(sorted(plugins.items()))
 
 
-def render_copilot_agents(bundle_dir: Path, servers: Sequence[str]) -> list[str]:
-    """Write the Copilot copy of every packed agent; return the file names written."""
+def mcp_server_names(packages: Sequence[workspace.Package]) -> tuple[str, ...]:
+    """Every MCP server any package declares, sorted."""
+    return tuple(mcp_server_plugins(packages, ""))
+
+
+def render_agents(
+    bundle_dir: Path,
+    target: Path,
+    suffix: str,
+    render: Callable[[agent_render.Agent], agent_render.Rendered],
+    log: Log = print,
+) -> list[str]:
+    """Write one harness's copy of every packed agent under `target`.
+
+    Returns the file names written, and logs what the harness cannot express.
+    """
     source_dir = bundle_dir / "agents"
     if not source_dir.is_dir():
         return []
-    target_dir = bundle_dir / COPILOT_DIR / "agents"
+    target_dir = bundle_dir / target
     target_dir.mkdir(parents=True, exist_ok=True)
     written = []
     for path in sorted(source_dir.glob("*.md")):
         stem = path.name.removesuffix(".md").removesuffix(".agent")
         try:
             agent = agent_render.parse_agent(path.read_text(encoding="utf-8"), stem=stem)
-            text = agent_render.render_copilot(agent, servers=servers)
+            rendered = render(agent)
         except agent_render.RenderError as error:
             raise PackError(f"{bundle_dir.name}: {path.name}: {error}") from error
-        text = agent_render.relink(text, source_dir=source_dir, target_dir=target_dir)
-        (target_dir / f"{stem}.agent.md").write_text(text, encoding="utf-8", newline="\n")
-        written.append(f"{stem}.agent.md")
+        for warning in rendered.warnings:
+            log(f"       warning: {warning}")
+        text = rendered.text
+        if suffix.endswith(".md"):
+            text = agent_render.relink(text, source_dir=source_dir, target_dir=target_dir)
+        (target_dir / f"{stem}{suffix}").write_text(text, encoding="utf-8", newline="\n")
+        written.append(f"{stem}{suffix}")
     return written
+
+
+def render_copilot_agents(bundle_dir: Path, servers: Sequence[str], log: Log = print) -> list[str]:
+    """Write the Copilot copy of every packed agent; return the file names written."""
+    return render_agents(
+        bundle_dir,
+        Path(COPILOT_DIR) / "agents",
+        ".agent.md",
+        lambda agent: agent_render.render_copilot(agent, servers=servers),
+        log,
+    )
+
+
+def render_codex_agents(
+    bundle_dir: Path, plugin_of: Mapping[str, str], log: Log = print
+) -> list[str]:
+    """Write each agent as a Codex role TOML, ahead of Codex plugins reading them.
+
+    `com.openai/` is the Agent Plugins client-extension directory for Codex's
+    namespace (Codex already reads `extensions.com.openai` from the manifest);
+    Codex plugins carry no agents yet (openai/codex#18988), so nothing reads
+    these today except a user copying them into `.codex/agents/`.
+    """
+    return render_agents(
+        bundle_dir,
+        Path(CODEX_DIR) / "agents",
+        ".toml",
+        lambda agent: agent_render.render_codex(agent, plugin_of=plugin_of),
+        log,
+    )
 
 
 def copy_copilot_components(bundle_dir: Path) -> None:
@@ -520,9 +575,12 @@ def write_agent_plugin_manifest(bundle_dir: Path, category: str, license_express
     write_json(bundle_dir / "plugin.json", manifest)
 
 
-def write_harness_components(bundle_dir: Path, servers: Sequence[str]) -> list[str]:
-    """Everything a bundle carries for Copilot alongside APM's Claude layout."""
-    agents = render_copilot_agents(bundle_dir, servers)
+def write_harness_components(
+    bundle_dir: Path, plugin_of: Mapping[str, str], log: Log = print
+) -> list[str]:
+    """Everything a bundle carries for Copilot and Codex alongside APM's Claude layout."""
+    agents = render_copilot_agents(bundle_dir, tuple(plugin_of), log)
+    render_codex_agents(bundle_dir, plugin_of, log)
     copy_copilot_components(bundle_dir)
     write_copilot_hooks(bundle_dir)
     write_agent_plugin_mcp(bundle_dir)
@@ -776,7 +834,7 @@ class Packer:
     scratch: Path
     source: str
     log: Callable = print
-    mcp_servers: tuple[str, ...] = ()
+    mcp_plugins: Mapping[str, str] = field(default_factory=dict)
 
     def pack(self, package: workspace.Package, version: str, category: str) -> Path:
         """Export, stamp, install, audit, pack and finish one bundle."""
@@ -811,7 +869,7 @@ class Packer:
             raise PackError(f"{package.name}: packed bundle has no plugin.json")
         apply_display_name(bundle_dir, display_name)
         write_codex_manifest(bundle_dir, category)
-        rendered = write_harness_components(bundle_dir, self.mcp_servers)
+        rendered = write_harness_components(bundle_dir, self.mcp_plugins, self.log)
         if rendered:
             self.log("       copilot agents: {}".format(", ".join(rendered)))
         carried = add_licenses(
@@ -960,7 +1018,7 @@ def write_always_on_instructions(marketplace: Path, bundles: Sequence[str]) -> N
 PI_AGENTS_DIR = Path("pi") / "agents"
 
 
-def write_pi_agents(marketplace: Path, bundles: Sequence[str]) -> list[str]:
+def write_pi_agents(marketplace: Path, bundles: Sequence[str], log: Log = print) -> list[str]:
     """Render every bundle's agents into the flat directory pi-subagents reads."""
     target = marketplace / PI_AGENTS_DIR
     if target.exists():
@@ -981,10 +1039,12 @@ def write_pi_agents(marketplace: Path, bundles: Sequence[str]) -> list[str]:
             owners[stem] = bundle
             try:
                 agent = agent_render.parse_agent(path.read_text(encoding="utf-8"), stem=stem)
-                text = agent_render.render_pi(agent)
+                rendered = agent_render.render_pi(agent)
             except agent_render.RenderError as error:
                 raise PackError(f"{bundle}: {path.name}: {error}") from error
-            text = agent_render.relink(text, source_dir=source_dir, target_dir=target)
+            for warning in rendered.warnings:
+                log(f"       warning: {warning}")
+            text = agent_render.relink(rendered.text, source_dir=source_dir, target_dir=target)
             (target / f"{stem}.md").write_text(text, encoding="utf-8", newline="\n")
     return sorted(owners)
 
@@ -1043,7 +1103,7 @@ def pack_all(
     """
     ws, marketplace, scratch = Path(ws), Path(marketplace), Path(scratch)
     packages = workspace.packages(ws)
-    read_catalogue(ws)
+    catalogue = read_catalogue(ws)
     entries = catalogue_entries(packages)
     categories = {entry["name"]: entry["category"] for entry in entries}
 
@@ -1060,7 +1120,7 @@ def pack_all(
         scratch,
         source,
         log,
-        mcp_server_names(packages),
+        mcp_server_plugins(packages, str(catalogue.get("name", marketplace.name))),
     )
     marketplace.mkdir(parents=True, exist_ok=True)
 
@@ -1082,7 +1142,7 @@ def pack_all(
         log(f"[sync] removed {entry}")
     bundles = [f"{n}-{v}" for n, v in versions.items()]
     write_always_on_instructions(marketplace, bundles)
-    write_pi_agents(marketplace, bundles)
+    write_pi_agents(marketplace, bundles, log)
     write_pi_package(ws, marketplace)
     run(["apm", "pack"], marketplace)
     gen_notices.write(ws, marketplace)

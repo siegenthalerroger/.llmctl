@@ -235,16 +235,24 @@ def agent_rules(frontmatter: str) -> tuple[list[str], list[str]]:
         )
     try:
         models = ar.copilot_models(meta)
-        ar.copilot_tools(meta, ())
+        ar.codex_model(meta)
+        ar.codex_sandbox(meta)
+        # Every server the agent restricts counts as installed, so a denied
+        # single MCP tool reports the Copilot fallback it will get when packed.
+        limits = ar.restrictions(meta)
+        servers = {ref.server for ref in (*limits.allowed_mcp, *limits.denied_mcp)}
+        _, fallbacks = ar.copilot_tools(meta, servers)
     except ar.RenderError as error:
         errors.append(str(error))
     else:
         for name in models:
-            if not ar.COPILOT_MODEL_ID.match(name):
+            if not ar.MODEL_ID.match(name):
                 errors.append(
                     f"`metadata.models.copilot` entry {name!r} is not a model ID; "
                     "Copilot matches IDs such as `claude-sonnet-5.5`, not display names"
                 )
+        warnings.extend(fallbacks)
+        warnings.extend(ar.pi_warnings(meta))
     for key, use in ar.COPILOT_IGNORED.items():
         if key in meta:
             warnings.append(f"Copilot CLI ignores `{key}`; use `{use}`")
