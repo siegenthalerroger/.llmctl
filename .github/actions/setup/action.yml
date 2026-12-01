@@ -12,7 +12,7 @@ inputs:
       that made it, so the gates have to pass on the version that will pack it.
       Moving the pin is a commit, and the gates on it are the proof.
     required: false
-    default: "0.31.0"
+    default: "0.39.2"
   cache-dependency-glob:
     description: >-
       What the uv cache is keyed on. The default is this project's own

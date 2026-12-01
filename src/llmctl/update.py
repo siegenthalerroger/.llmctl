@@ -115,15 +115,19 @@ def pins_at_head(ws: Path, directory: str) -> dict:
 
 
 def rewrite_pin(manifest_path: Path, key: tuple[str, str], new_sha: str) -> None:
-    """Move one `#sha` in place, keeping every comment around it."""
+    """Move one pin in place -- the `#sha` or an object's `ref:` -- keeping every comment."""
     data = workspace.read_yaml(manifest_path)
     deps = (data.get("dependencies") or {}).get("apm") or []
     for index, spec in enumerate(deps):
-        if workspace.parse_pin(str(spec))[0] == key:
-            location, _, _ = str(spec).partition("#")
+        if workspace.pin_of(spec)[0] != key:
+            continue
+        if isinstance(spec, str):
+            location, _, _ = spec.partition("#")
             deps[index] = f"{location}#{new_sha}"
-            workspace.write_yaml(manifest_path, data)
-            return
+        else:
+            spec["ref"] = new_sha
+        workspace.write_yaml(manifest_path, data)
+        return
     raise WorkspaceError(f"{manifest_path}: no pin to rewrite for {label(key)}")
 
 
@@ -156,8 +160,9 @@ def update_package(
             # It writes the manifest only after resolving every pin, so a
             # failure leaves the package as it was. Report it and carry on with
             # the rest: one upstream APM cannot express must not stop the audit
-            # of the others. Known case on 0.31: several subpaths of one repo
-            # pinned at the same commit ("Expected exactly one apm.yml entry").
+            # of the others. Known case on APM 0.39.2: two or more
+            # subpaths of one repo pinned at the same commit, with the owner/repo
+            # written in mixed case ("Expected exactly one apm.yml entry").
             problem = "apm update: %s" % (tail(result, 2) or "failed")
             log(f"       {problem}")
         else:

@@ -1,0 +1,94 @@
+"""How the packer materialises and audits a scratch export.
+
+A plain `apm install` turns frozen when `CI` is set and a lockfile exists, so
+the release would refuse every lockfile an older APM wrote. Only an
+explicit `--no-frozen` keeps the install-then-compare check the packer relies on.
+
+The audit tolerates exactly one APM 0.39.2 false positive (TODO 3i) and nothing
+else, so these tests pin both edges of that exception.
+"""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from llmctl import pack_marketplace
+
+from .support import write
+
+SUBSET_MISS = "blader/humanizer: recorded skill subset path(s) not found in package tree: *"
+
+
+def report(*checks: tuple[str, bool, list[str]]) -> dict:
+    """An `apm audit --format json` report holding these (name, passed, details) checks."""
+    return {
+        "passed": all(passed for _, passed, _ in checks),
+        "checks": [
+            {"name": name, "passed": passed, "message": "", "details": details}
+            for name, passed, details in checks
+        ],
+    }
+
+
+def export_with(root: Path, *, subset: str, root_skill: bool) -> Path:
+    """A scratch export whose lockfile records humanizer with `subset`."""
+    write(
+        root,
+        "apm.lock.yaml",
+        f"dependencies:\n- repo_url: blader/humanizer\n  skill_subset: {subset}\n",
+    )
+    write(root, "apm_modules/blader/humanizer/SKILL.md" if root_skill else "apm_modules/x", "x")
+    return root
+
+
+class InstallTest(unittest.TestCase):
+    def test_install_opts_out_of_frozen(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            export = Path(tmp)
+            write(export, "apm.yml", "name: p\nversion: 0.0.0\n")
+            with mock.patch.object(pack_marketplace, "run") as run:
+                pack_marketplace.install_reproducibly(export, "p")
+        args = run.call_args.args[0]
+        self.assertEqual(args[:2], ["apm", "install"])
+        self.assertIn("--no-frozen", args)
+
+
+class AuditTest(unittest.TestCase):
+    def failures(self, audit: dict, *, subset: str = '["*"]', root_skill: bool = True) -> tuple:
+        with tempfile.TemporaryDirectory() as tmp:
+            export = export_with(Path(tmp), subset=subset, root_skill=root_skill)
+            return pack_marketplace.audit_failures(audit, export)
+
+    def test_star_subset_on_a_root_skill_is_tolerated(self) -> None:
+        audit = report(("skill-subset-consistency", False, [SUBSET_MISS]), ("drift", True, []))
+        self.assertEqual(self.failures(audit), ([], [SUBSET_MISS]))
+
+    def test_the_same_detail_without_a_root_skill_is_real(self) -> None:
+        audit = report(("skill-subset-consistency", False, [SUBSET_MISS]))
+        failures, tolerated = self.failures(audit, root_skill=False)
+        self.assertEqual((len(failures), tolerated), (1, []))
+
+    def test_the_same_detail_without_a_locked_star_is_real(self) -> None:
+        audit = report(("skill-subset-consistency", False, [SUBSET_MISS]))
+        failures, tolerated = self.failures(audit, subset="[humanizer]")
+        self.assertEqual((len(failures), tolerated), (1, []))
+
+    def test_every_other_failure_stays_real(self) -> None:
+        audit = report(
+            ("skill-subset-consistency", False, [SUBSET_MISS, "other/repo: mismatch"]),
+            ("content-integrity", False, ["hidden unicode in SKILL.md"]),
+            ("drift", False, []),
+        )
+        failures, tolerated = self.failures(audit)
+        self.assertEqual(tolerated, [SUBSET_MISS])
+        self.assertEqual(
+            [f.split(":")[0] for f in failures],
+            ["skill-subset-consistency", "content-integrity", "drift"],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

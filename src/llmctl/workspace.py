@@ -12,7 +12,7 @@ import fnmatch
 import re
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -39,6 +39,7 @@ __all__ = [
     "locked_of",
     "matches",
     "packages",
+    "pin_of",
     "pins_of",
     "read_lock",
     "read_yaml",
@@ -288,16 +289,30 @@ def label(key: tuple[str, str]) -> str:
     return "{}{}".format(key[0], "/" + key[1] if key[1] else "")
 
 
+def pin_of(dep: object) -> tuple[tuple[str, str], str]:
+    """One `dependencies.apm` entry -> its lockfile key and ref.
+
+    The string form is `[host/]owner/repo[/subpath]#ref`. The object form spells
+    the same pin out as `git:` (`[host/]owner/repo`), an optional `path:` and
+    `ref:`, and is the one a dependency needs once it carries more than a
+    location -- a `skills:` selection, say. Only shorthand `git:` values are
+    read: a URL would key differently from the lockfile, so it is refused.
+    """
+    if isinstance(dep, str):
+        return parse_pin(dep)
+    if isinstance(dep, Mapping):
+        location = dep.get("git")
+        if isinstance(location, str) and "://" not in location and not location.startswith("git@"):
+            path = str(dep.get("path") or "").strip("/")
+            spec = "/".join(part for part in (location.strip("/"), path) if part)
+            return parse_pin("{}#{}".format(spec, dep.get("ref") or ""))
+    raise WorkspaceError(f"unsupported dependency form: {dep!r}")
+
+
 def pins_of(manifest: dict) -> dict[tuple[str, str], str]:
     """The git dependencies a package manifest declares, keyed like the lockfile."""
     deps = (manifest.get("dependencies") or {}).get("apm") or []
-    pins = {}
-    for dep in deps:
-        if not isinstance(dep, str):
-            raise WorkspaceError(f"unsupported dependency form: {dep!r}")
-        key, ref = parse_pin(dep)
-        pins[key] = ref
-    return pins
+    return dict(pin_of(dep) for dep in deps)
 
 
 def locked_of(lock: dict) -> dict[tuple[str, str], str]:

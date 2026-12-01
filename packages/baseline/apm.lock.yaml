@@ -1,5 +1,6 @@
-lockfile_version: '1'
-apm_version: 0.31.0
+lockfile_version: '4'
+apm_version: 0.39.2
+manifest_targets: []
 dependencies:
 - repo_url: blader/humanizer
   name: humanizer
@@ -29,7 +30,9 @@ dependencies:
     .claude/skills/humanizer/SKILL.md: sha256:70938f3cce25970e1ded5fdd194b755c03f1e4e4fa76820958ce78f86b677b1a
     .claude/skills/humanizer/agents/openai.yaml: sha256:7b4289413ca3de49c7efc2798ac230e7ae563a6bd7eadf799ee5b2d75c261d25
     .claude/skills/humanizer/scripts/validate-package.py: sha256:d2c5496ca73a8ce2d3f0cad6681724170d8566bef54d36dfc1e5d3972597b614
-  content_hash: sha256:a94d622eee9ad27732611b7ab1a79e7d74ad4c63d07ac2be8488ed3ef4bd317b
+  content_hash: sha256:7f976b72d0ab1b9e5c242eb7cd87d67fc48fa5018a802cd7e421b30540e9147b
+  skill_subset:
+  - '*'
   declared_license: MIT
 - repo_url: mattpocock/skills
   name: grill-me
@@ -42,12 +45,18 @@ dependencies:
   package_type: claude_skill
   deployed_files:
   - .claude/skills/grill-me
+  - .claude/skills/grill-me/LICENSE
   - .claude/skills/grill-me/SKILL.md
   - .claude/skills/grill-me/agents/openai.yaml
   deployed_file_hashes:
+    .claude/skills/grill-me/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/grill-me/SKILL.md: sha256:6189dfceb7304a6e5558f75d87e68fa3bc7fcf7ba120e44f21f8a61fe01eba54
     .claude/skills/grill-me/agents/openai.yaml: sha256:c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b
-  content_hash: sha256:0ac1a28d5e7ab05c4a51046c9d74fd7bfc070ba6a3b9ec8451bd274e746d67b6
+  content_hash: sha256:de425e743d81e400fee09fa031a789acf5d7b4c6151e8cbdc27fdbee0ae136eb
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - repo_url: mattpocock/skills
   name: grilling
   host: github.com
@@ -59,12 +68,18 @@ dependencies:
   package_type: claude_skill
   deployed_files:
   - .claude/skills/grilling
+  - .claude/skills/grilling/LICENSE
   - .claude/skills/grilling/SKILL.md
   - .claude/skills/grilling/agents/openai.yaml
   deployed_file_hashes:
+    .claude/skills/grilling/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/grilling/SKILL.md: sha256:44331dda57f461db4fec3f2efb6ddabe7aaaa0a57ae0f88a883bc61aed8a0587
     .claude/skills/grilling/agents/openai.yaml: sha256:cf29b9a8dbf35a58a908a6ca4f64dcd86c2b2130291eee0a78b9f706b138825b
-  content_hash: sha256:1f05b0ffe26fb4d4457e3e40b41ec2f3e379ae2d6877613240bc6ffef5f7f338
+  content_hash: sha256:43f701edabca01a013e8c473ce20c8f43de132fbb0cdc0e13d9aaee89335d98a
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 deployments:
 - kind: project-relative
   target: claude
@@ -110,7 +125,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:f15191d37b2da1fe17a30b7a6df6c15f57d7fa4c33cb9e90c4d00a1cb581ed6f
+  content_hash: sha256:059e33b00a2bed1f00d36d81ccf58a9e8fa0f0804ce395c0bba8717f3dd8b293
 - kind: project-relative
   target: claude
   value: .claude/commands/reflect.md
@@ -119,7 +134,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:bb48e74956a9ef8108767507e3739ecdf85c8206e0298e86c1286e7b88f2faef
+  content_hash: sha256:04d5eab043296f344f92f0f5a564e7ffd86c67cf5746ab0f9573b682ec49e421
 - kind: project-relative
   target: claude
   value: .claude/commands/setup-mcp.md
@@ -128,7 +143,61 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:4bbfc82e63a77518edb62428a4a3e83df42309840295067fe228a78b7aae6c6b
+  content_hash: sha256:575b07865a31cbe0087994d68d7037767ab19e375faeafce01f9321d0013b9d0
+- kind: project-relative
+  target: claude
+  value: .claude/hooks/llmctl-baseline/.apm/hooks/scripts/always-on-instructions.py
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:3e5ca22e868cc85d79fdd3fd19c14e72e63af655d2c8eb731284584001eb6153
+- kind: project-relative
+  target: claude
+  value: .claude/hooks/llmctl-baseline/.apm/instructions/documentation.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:cdd7f9780cb115a42a8c296201c906e6cadc6a51b9711e0f38b80323ea1e7ef9
+- kind: project-relative
+  target: claude
+  value: .claude/hooks/llmctl-baseline/.apm/instructions/meta.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:8a4ae22cc343af983d69a1c004a2a1d5ac5a75189606ca02afb605c78878211a
+- kind: project-relative
+  target: claude
+  value: .claude/hooks/llmctl-baseline/.apm/instructions/troubleshooting.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:60d1019f226a20e7a9910a21253f0704cf4762b29eb20bc6c8769aa8cab3f8de
+- kind: project-relative
+  target: claude
+  value: .claude/hooks/llmctl-baseline/.apm/instructions/working-style.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:6738def8b103607e9a49e3a09b28a6625d825aa6cfcbb5bc7901b914233fbafb
+- kind: project-relative
+  target: claude
+  value: .claude/hooks/llmctl-baseline/.apm/instructions/writing-style.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:526a0139ac8d62b2619bd07fd456deb28bd1f68b6f7e5609b141d0653df4f85d
 - kind: project-relative
   target: claude
   value: .claude/rules/documentation.md
@@ -137,7 +206,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:9b4327e7861d91f02908bea4f0ffd184a31e7a2a7e5ac3957d8bed5acd096e71
+  content_hash: sha256:4503183e03ae534955125752529be966fd58b97bbac02f593d2375341de15a0b
 - kind: project-relative
   target: claude
   value: .claude/rules/meta.md
@@ -156,6 +225,24 @@ deployments:
   - .
   active_owner: .
   content_hash: sha256:80e338947e0ad26a22173a9051b1db8c738810bbeb1d226e21de096dda2ef83a
+- kind: project-relative
+  target: claude
+  value: .claude/rules/working-style.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:f27457cf3d035d7964630feae153cba2877b644be30f54f4ec9335868cdd0ffd
+- kind: project-relative
+  target: claude
+  value: .claude/rules/writing-style.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:9e20fd9dc09092654e3126a0d7612b59f70d4b616352f27f859265aedf551143
 - kind: project-relative
   target: claude
   value: .claude/skills/authoring-mermaid-diagrams
@@ -257,6 +344,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/grill-me/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills/skills/productivity/grill-me
+  active_owner: mattpocock/skills/skills/productivity/grill-me
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/grill-me/SKILL.md
   runtime: null
   scope: project
@@ -282,6 +378,15 @@ deployments:
   - mattpocock/skills/skills/productivity/grilling
   active_owner: mattpocock/skills/skills/productivity/grilling
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/grilling/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills/skills/productivity/grilling
+  active_owner: mattpocock/skills/skills/productivity/grilling
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: claude
   value: .claude/skills/grilling/SKILL.md
@@ -407,7 +512,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:bceb8250d447a143c0f52d2b974ce71ccbce9f480ae615f5a920529bc8d3e769
+  content_hash: sha256:15b0947dc2c219c9ebf21869e865c1a6f288cbb8a5464c944563081c6c942af5
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-harness/references/hooks.md
@@ -416,7 +521,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:83076225cc5cfcb39efeb74a2c4b760a1ebe5e7332d1b310fa6997b10f1e9fa1
+  content_hash: sha256:a5fff73b7f7ade433503b817a43ff4ab450eb254fcbbc350a19ab67b4ae0c18a
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-harness/references/mcp-configuration.md
@@ -425,7 +530,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:60cd025b0654582ced1072e560c1d5a2dd91b1c91352f1f7e881434b2e2b0699
+  content_hash: sha256:7c7762a9d5307db485ac854d6812112fa3932863407695d3cf83df8765df58be
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-harness/references/mcp.md
@@ -434,7 +539,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:c0b21acb1fead95b705d8bcbdc403fc8cb3f56bad28d2c40a542acaf3c360ca8
+  content_hash: sha256:2efb82f33237b42fadf0f9f4b4d057189bc8c0e366c43107b15b31ab21ae5907
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-harness/references/plugins.md
@@ -443,7 +548,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:57c312fac9554a3590b53c7460b53efca32f83119c61b88c161761a9d5b360ea
+  content_hash: sha256:4179a746913282a21fcfc904d5dbb8b65a358714cf59c65880aa514e22fe8793
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering
@@ -461,7 +566,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:19095709639ae9a6d70fc3bd25a3fd5c0824d6ae8d48899a162c92b9a6b51b32
+  content_hash: sha256:0ccf3981ebf380489ca54322d5a4a7a72e8a4fbdba5be9b3caa095f282bdaf74
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/agent-frontmatter.md
@@ -470,7 +575,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:f207995594919f546d28c36c1d845dc28537215e0867f7ae8ad4fe4157f0be54
+  content_hash: sha256:e581b116008921cffc9f911de99883e177c07531cdb79d66384d8907e557a34e
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/agent-guide.md
@@ -479,7 +584,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:ea2cecf3e4570e7e31a27edabc5b49784b60fd105a6cf05d9bfcfb0ea4179bdc
+  content_hash: sha256:37791f5618bac943f5e066613c8caf8add6c7597ae1514a2e2d962bf03f1b80a
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/agent-handoff.md
@@ -497,7 +602,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:4fe5f758cb56aff338d9ef0ff44d8c448d926dd84a58925185fe09ecf4a23151
+  content_hash: sha256:d73ee4b3e0f54593e8579556a91e58ea3fdfc8e2d71e48dfc7cab93beb1bac0e
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/agent-subagent.md
@@ -524,7 +629,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:de326f29097a170ee6e84010e7474008bdfc2f29c6ebbbc844d35ce86cf2cffe
+  content_hash: sha256:876bde4e937a65e1e149dec9b8eaa527f51956bf9dea49d6abb1561549468e8d
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/instruction-bootstrapping.md
@@ -533,7 +638,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:53eb7e7b16402ca92b3652f725aa966b5278066c58a2711fb00f7c5afa95a3fc
+  content_hash: sha256:bc0d268e7ed33ccafc3d268cb8c339fc5f16bc18916021a35d1267d0d11352ca
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/instructions.md
@@ -542,7 +647,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:53869eea88662385c4b2963aa3166bbc3d4a59a75d19001b672383ef534dd736
+  content_hash: sha256:7330efa00624017f4a9e926f3c8943bed347bbcfd108052410b678f3f6264c00
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/prompts.md
@@ -551,7 +656,16 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:a8cf56bfc69266094f64e9335db9220f369557e4e1040b9a647f3c24b81f0b68
+  content_hash: sha256:04546dc76994a5362a5a07056310cf9f94c461254c69fdf65f7b2f94280f767e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/meta-steering/references/provenance.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:b86377f1b8c70d65b168fa437943566e85bb398b016a074d40046ff6fd16970d
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/skill-body.md
@@ -569,7 +683,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:503b1818229f61957cdfed27466540c4c8d2f14d72879cd1aa152c288d98a76c
+  content_hash: sha256:664e7f41672762bb0cb6891b1aa78bed2832a5dab12acdf79a1a16d8b544cfe8
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/skill-spec.md
@@ -578,7 +692,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:ff7b3dabaa6ec371c237212a9d50e0fb5f4c5671cc0613b9b907add3eaedabbe
+  content_hash: sha256:ac6ef104fc1e8c602a73732472f9e9245d9998250dccd96f987d23adc72d1b92
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/skill-structure.md
@@ -587,7 +701,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:4e0a28d150e985ec5a26b911c15a8542b8d26a5ea430ae8347a421558b374602
+  content_hash: sha256:1dd8e7e447e74513c847f39d70149ed99705136d150c717bdad4a8e9fe166887
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/skills.md
@@ -596,7 +710,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:1f7aaeceba9aa926bcf0d63b12f5176fd8285bfdc7702988fe05054b48f1ef96
+  content_hash: sha256:1ca165dd4fefb912bd53f962fa88491387a35a3bcafb8dab2502ad9b83f6e5be
 - kind: project-relative
   target: claude
   value: .claude/skills/troubleshooting
@@ -623,7 +737,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: null
+  content_hash: sha256:8a440d21705f35c8f5649f118d17f786e08d589fb2dd888f5de5aa503233afbf
 - kind: uri
   target: mcp
   value: github
@@ -632,7 +746,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: null
+  content_hash: sha256:3d32b666794ed422213211a9a85dc55943f148276b86217707ff3b33a9b57417
 mcp_servers:
 - context7
 - github
@@ -644,8 +758,6 @@ mcp_configs:
     headers:
       CONTEXT7_API_KEY: ${CONTEXT7_API_KEY}
     url: https://mcp.context7.com/mcp
-    env_http_headers:
-      CONTEXT7_API_KEY: CONTEXT7_API_KEY
   github:
     name: github
     transport: stdio
@@ -665,9 +777,17 @@ local_deployed_files:
 - .claude/agents/researcher-advanced.md
 - .claude/commands/reflect.md
 - .claude/commands/setup-mcp.md
+- .claude/hooks/llmctl-baseline/.apm/hooks/scripts/always-on-instructions.py
+- .claude/hooks/llmctl-baseline/.apm/instructions/documentation.instructions.md
+- .claude/hooks/llmctl-baseline/.apm/instructions/meta.instructions.md
+- .claude/hooks/llmctl-baseline/.apm/instructions/troubleshooting.instructions.md
+- .claude/hooks/llmctl-baseline/.apm/instructions/working-style.instructions.md
+- .claude/hooks/llmctl-baseline/.apm/instructions/writing-style.instructions.md
 - .claude/rules/documentation.md
 - .claude/rules/meta.md
 - .claude/rules/troubleshooting.md
+- .claude/rules/working-style.md
+- .claude/rules/writing-style.md
 - .claude/skills/authoring-mermaid-diagrams
 - .claude/skills/authoring-mermaid-diagrams/SKILL.md
 - .claude/skills/authoring-mermaid-diagrams/references/diagram-types.md
@@ -696,6 +816,7 @@ local_deployed_files:
 - .claude/skills/meta-steering/references/instruction-bootstrapping.md
 - .claude/skills/meta-steering/references/instructions.md
 - .claude/skills/meta-steering/references/prompts.md
+- .claude/skills/meta-steering/references/provenance.md
 - .claude/skills/meta-steering/references/skill-body.md
 - .claude/skills/meta-steering/references/skill-frontmatter.md
 - .claude/skills/meta-steering/references/skill-spec.md
@@ -708,12 +829,20 @@ local_deployed_file_hashes:
   .claude/agents/executor-focused.md: sha256:65f71a7eb594c2205554f383798a2344e69d6803a20c0d1e8fc7521b108ffbee
   .claude/agents/explore.md: sha256:d3b387a5158c1e52f9ddc22e9335ef54ab17f42c83ff502ad23ae71f158519db
   .claude/agents/plan.md: sha256:b82e78e1ff6baa28714615934c3a738b1363b882cd706bcf185261fa130a5154
-  .claude/agents/researcher-advanced.md: sha256:f15191d37b2da1fe17a30b7a6df6c15f57d7fa4c33cb9e90c4d00a1cb581ed6f
-  .claude/commands/reflect.md: sha256:bb48e74956a9ef8108767507e3739ecdf85c8206e0298e86c1286e7b88f2faef
-  .claude/commands/setup-mcp.md: sha256:4bbfc82e63a77518edb62428a4a3e83df42309840295067fe228a78b7aae6c6b
-  .claude/rules/documentation.md: sha256:9b4327e7861d91f02908bea4f0ffd184a31e7a2a7e5ac3957d8bed5acd096e71
+  .claude/agents/researcher-advanced.md: sha256:059e33b00a2bed1f00d36d81ccf58a9e8fa0f0804ce395c0bba8717f3dd8b293
+  .claude/commands/reflect.md: sha256:04d5eab043296f344f92f0f5a564e7ffd86c67cf5746ab0f9573b682ec49e421
+  .claude/commands/setup-mcp.md: sha256:575b07865a31cbe0087994d68d7037767ab19e375faeafce01f9321d0013b9d0
+  .claude/hooks/llmctl-baseline/.apm/hooks/scripts/always-on-instructions.py: sha256:3e5ca22e868cc85d79fdd3fd19c14e72e63af655d2c8eb731284584001eb6153
+  .claude/hooks/llmctl-baseline/.apm/instructions/documentation.instructions.md: sha256:cdd7f9780cb115a42a8c296201c906e6cadc6a51b9711e0f38b80323ea1e7ef9
+  .claude/hooks/llmctl-baseline/.apm/instructions/meta.instructions.md: sha256:8a4ae22cc343af983d69a1c004a2a1d5ac5a75189606ca02afb605c78878211a
+  .claude/hooks/llmctl-baseline/.apm/instructions/troubleshooting.instructions.md: sha256:60d1019f226a20e7a9910a21253f0704cf4762b29eb20bc6c8769aa8cab3f8de
+  .claude/hooks/llmctl-baseline/.apm/instructions/working-style.instructions.md: sha256:6738def8b103607e9a49e3a09b28a6625d825aa6cfcbb5bc7901b914233fbafb
+  .claude/hooks/llmctl-baseline/.apm/instructions/writing-style.instructions.md: sha256:526a0139ac8d62b2619bd07fd456deb28bd1f68b6f7e5609b141d0653df4f85d
+  .claude/rules/documentation.md: sha256:4503183e03ae534955125752529be966fd58b97bbac02f593d2375341de15a0b
   .claude/rules/meta.md: sha256:c4247fa31fd2710c87394648d6d5a43e1f06b8a28b9b1fc9d875a48d9f15e50b
   .claude/rules/troubleshooting.md: sha256:80e338947e0ad26a22173a9051b1db8c738810bbeb1d226e21de096dda2ef83a
+  .claude/rules/working-style.md: sha256:f27457cf3d035d7964630feae153cba2877b644be30f54f4ec9335868cdd0ffd
+  .claude/rules/writing-style.md: sha256:9e20fd9dc09092654e3126a0d7612b59f70d4b616352f27f859265aedf551143
   .claude/skills/authoring-mermaid-diagrams/SKILL.md: sha256:8c06960ada423d8148121b5a4beb078c33a0c96264aeb5fd4fd76433a3fa16e3
   .claude/skills/authoring-mermaid-diagrams/references/diagram-types.md: sha256:f7a3162cc76934bf88129c6a0c8b0483587e4c72cc0977e2b0bc4119499cf3d6
   .claude/skills/authoring-mermaid-diagrams/references/styling-and-theming.md: sha256:bbba28e0c07cabf649bb31ea369b84a203270b1db8fb7d3543ad6f41fd673fcc
@@ -721,25 +850,26 @@ local_deployed_file_hashes:
   .claude/skills/authoring-mermaid-diagrams/scripts/check-mermaid.mjs: sha256:1977836c325c132be7658c14f7797ff033064c9ea8680428c726b5fd8e6743ec
   .claude/skills/batch-task-execution/SKILL.md: sha256:cb7348e7113e5ca4ad8f4eca91ff6d36be8838c1269261f614d814f65c2f7369
   .claude/skills/complex-research/SKILL.md: sha256:1fec9ee1d1ee436e835918c7699f863fe386dc6e9ad6b88198c4b9b4eab351ec
-  .claude/skills/meta-harness/SKILL.md: sha256:bceb8250d447a143c0f52d2b974ce71ccbce9f480ae615f5a920529bc8d3e769
-  .claude/skills/meta-harness/references/hooks.md: sha256:83076225cc5cfcb39efeb74a2c4b760a1ebe5e7332d1b310fa6997b10f1e9fa1
-  .claude/skills/meta-harness/references/mcp-configuration.md: sha256:60cd025b0654582ced1072e560c1d5a2dd91b1c91352f1f7e881434b2e2b0699
-  .claude/skills/meta-harness/references/mcp.md: sha256:c0b21acb1fead95b705d8bcbdc403fc8cb3f56bad28d2c40a542acaf3c360ca8
-  .claude/skills/meta-harness/references/plugins.md: sha256:57c312fac9554a3590b53c7460b53efca32f83119c61b88c161761a9d5b360ea
-  .claude/skills/meta-steering/SKILL.md: sha256:19095709639ae9a6d70fc3bd25a3fd5c0824d6ae8d48899a162c92b9a6b51b32
-  .claude/skills/meta-steering/references/agent-frontmatter.md: sha256:f207995594919f546d28c36c1d845dc28537215e0867f7ae8ad4fe4157f0be54
-  .claude/skills/meta-steering/references/agent-guide.md: sha256:ea2cecf3e4570e7e31a27edabc5b49784b60fd105a6cf05d9bfcfb0ea4179bdc
+  .claude/skills/meta-harness/SKILL.md: sha256:15b0947dc2c219c9ebf21869e865c1a6f288cbb8a5464c944563081c6c942af5
+  .claude/skills/meta-harness/references/hooks.md: sha256:a5fff73b7f7ade433503b817a43ff4ab450eb254fcbbc350a19ab67b4ae0c18a
+  .claude/skills/meta-harness/references/mcp-configuration.md: sha256:7c7762a9d5307db485ac854d6812112fa3932863407695d3cf83df8765df58be
+  .claude/skills/meta-harness/references/mcp.md: sha256:2efb82f33237b42fadf0f9f4b4d057189bc8c0e366c43107b15b31ab21ae5907
+  .claude/skills/meta-harness/references/plugins.md: sha256:4179a746913282a21fcfc904d5dbb8b65a358714cf59c65880aa514e22fe8793
+  .claude/skills/meta-steering/SKILL.md: sha256:0ccf3981ebf380489ca54322d5a4a7a72e8a4fbdba5be9b3caa095f282bdaf74
+  .claude/skills/meta-steering/references/agent-frontmatter.md: sha256:e581b116008921cffc9f911de99883e177c07531cdb79d66384d8907e557a34e
+  .claude/skills/meta-steering/references/agent-guide.md: sha256:37791f5618bac943f5e066613c8caf8add6c7597ae1514a2e2d962bf03f1b80a
   .claude/skills/meta-steering/references/agent-handoff.md: sha256:ccd3060572901b5e7e40f0371030bd49dfa6381e39bb409729205ccbbdda8fdd
-  .claude/skills/meta-steering/references/agent-patterns.md: sha256:4fe5f758cb56aff338d9ef0ff44d8c448d926dd84a58925185fe09ecf4a23151
+  .claude/skills/meta-steering/references/agent-patterns.md: sha256:d73ee4b3e0f54593e8579556a91e58ea3fdfc8e2d71e48dfc7cab93beb1bac0e
   .claude/skills/meta-steering/references/agent-subagent.md: sha256:9c15e9127208c22fbb163c22fbea7fe7e341528c2cebec265de12233c4b7069c
   .claude/skills/meta-steering/references/agent-tools.md: sha256:783d6f39ef03e617c7663982c4eb1b8801ef09e1f29baa127f5b7e98a8655526
-  .claude/skills/meta-steering/references/frontmatter-deploy.md: sha256:de326f29097a170ee6e84010e7474008bdfc2f29c6ebbbc844d35ce86cf2cffe
-  .claude/skills/meta-steering/references/instruction-bootstrapping.md: sha256:53eb7e7b16402ca92b3652f725aa966b5278066c58a2711fb00f7c5afa95a3fc
-  .claude/skills/meta-steering/references/instructions.md: sha256:53869eea88662385c4b2963aa3166bbc3d4a59a75d19001b672383ef534dd736
-  .claude/skills/meta-steering/references/prompts.md: sha256:a8cf56bfc69266094f64e9335db9220f369557e4e1040b9a647f3c24b81f0b68
+  .claude/skills/meta-steering/references/frontmatter-deploy.md: sha256:876bde4e937a65e1e149dec9b8eaa527f51956bf9dea49d6abb1561549468e8d
+  .claude/skills/meta-steering/references/instruction-bootstrapping.md: sha256:bc0d268e7ed33ccafc3d268cb8c339fc5f16bc18916021a35d1267d0d11352ca
+  .claude/skills/meta-steering/references/instructions.md: sha256:7330efa00624017f4a9e926f3c8943bed347bbcfd108052410b678f3f6264c00
+  .claude/skills/meta-steering/references/prompts.md: sha256:04546dc76994a5362a5a07056310cf9f94c461254c69fdf65f7b2f94280f767e
+  .claude/skills/meta-steering/references/provenance.md: sha256:b86377f1b8c70d65b168fa437943566e85bb398b016a074d40046ff6fd16970d
   .claude/skills/meta-steering/references/skill-body.md: sha256:316b166abfd190817c2b1fb5fced7db75cb7aeb96cdc4850442c776f00165858
-  .claude/skills/meta-steering/references/skill-frontmatter.md: sha256:503b1818229f61957cdfed27466540c4c8d2f14d72879cd1aa152c288d98a76c
-  .claude/skills/meta-steering/references/skill-spec.md: sha256:ff7b3dabaa6ec371c237212a9d50e0fb5f4c5671cc0613b9b907add3eaedabbe
-  .claude/skills/meta-steering/references/skill-structure.md: sha256:4e0a28d150e985ec5a26b911c15a8542b8d26a5ea430ae8347a421558b374602
-  .claude/skills/meta-steering/references/skills.md: sha256:1f7aaeceba9aa926bcf0d63b12f5176fd8285bfdc7702988fe05054b48f1ef96
+  .claude/skills/meta-steering/references/skill-frontmatter.md: sha256:664e7f41672762bb0cb6891b1aa78bed2832a5dab12acdf79a1a16d8b544cfe8
+  .claude/skills/meta-steering/references/skill-spec.md: sha256:ac6ef104fc1e8c602a73732472f9e9245d9998250dccd96f987d23adc72d1b92
+  .claude/skills/meta-steering/references/skill-structure.md: sha256:1dd8e7e447e74513c847f39d70149ed99705136d150c717bdad4a8e9fe166887
+  .claude/skills/meta-steering/references/skills.md: sha256:1ca165dd4fefb912bd53f962fa88491387a35a3bcafb8dab2502ad9b83f6e5be
   .claude/skills/troubleshooting/SKILL.md: sha256:82a951e941e97516f2f4d6c08170b0dddaef135205963aa03bc9685ac894300f

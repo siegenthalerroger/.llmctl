@@ -596,14 +596,12 @@ def install_reproducibly(export: Path, name: str) -> None:
     """Materialise a scratch export's dependencies and prove they are the
     committed ones.
 
-    Not `apm install --frozen`, for two reasons. It checks the wrong thing: a
-    frozen install only verifies that every dependency in apm.yml *appears* in
-    the lockfile, keyed by repo and subpath -- never at which commit -- so a pin
-    moved without a lockfile refresh passes it and packs the old code. And it
-    still cannot restore packages/baseline from a cold cache: the error names the
-    manifestless repo-root package blader/humanizer, and on 0.31.0 it appears
-    only while the package declares MCP servers (TODO 4l has the evidence and
-    what is still unestablished). Seen on APM 0.28.0 and again on 0.31.0.
+    Explicitly `--no-frozen`: a plain `apm install` runs frozen by itself
+    whenever `CI` is set and a lockfile exists. Frozen would not be wrong in
+    principle -- it refuses a manifest commit that differs from the locked one
+    -- but it also refuses any lockfile that differs from what the running APM
+    would write, which a lockfile committed by an older APM does until
+    `meta-update-repo` refreshes it.
 
     What makes the build reproducible is this: every pin is a full commit SHA,
     so a plain install cannot resolve anything new, and the lockfile's resolved
@@ -623,7 +621,7 @@ def install_reproducibly(export: Path, name: str) -> None:
         )
 
     before = workspace.locked_of(workspace.read_lock(export / "apm.lock.yaml") or {})
-    run(["apm", "install", "--target", "claude"], export)
+    run(["apm", "install", "--no-frozen", "--target", "claude"], export)
     after = workspace.locked_of(workspace.read_lock(export / "apm.lock.yaml") or {})
 
     moved = workspace.diff_pins(before, after)
@@ -635,16 +633,61 @@ def install_reproducibly(export: Path, name: str) -> None:
         )
 
 
+# APM 0.39.2 audits a `skills: ["*"]` selection on a package whose SKILL.md sits
+# at its repository root (blader/humanizer) as if the package held no skill, so
+# `skill-subset-consistency` fails although install deployed that one skill:
+# install treats such a package as a single skill and ignores the selection,
+# while audit reads the same "nothing to select" answer as "nothing present".
+# TODO 3i tracks it; delete this tolerance once APM fixes it.
+SUBSET_CHECK = "skill-subset-consistency"
+FALSE_SUBSET = re.compile(
+    r"(?P<repo>\S+): recorded skill subset path\(s\) not found in package tree: \*"
+)
+
+
+def audit_failures(report: dict, export: Path) -> tuple[list[str], list[str]]:
+    """Split a JSON audit report's failures into real ones and the known false positive.
+
+    A `skill-subset-consistency` detail is tolerated only when it names a `*`
+    selection, the export's lockfile records exactly that selection for the
+    package, and the materialised package has its SKILL.md at the root. Every
+    other failing check, and every other detail of that one, is real.
+    """
+    lock = workspace.read_lock(export / "apm.lock.yaml") or {}
+    star = {
+        str(dep["repo_url"]).lower()
+        for dep in lock.get("dependencies") or []
+        if dep.get("repo_url") and list(dep.get("skill_subset") or []) == ["*"]
+    }
+    failures: list[str] = []
+    tolerated: list[str] = []
+    for check in report.get("checks") or []:
+        if check.get("passed"):
+            continue
+        name = str(check.get("name"))
+        details = [str(d) for d in check.get("details") or []] or [str(check.get("message"))]
+        for detail in details:
+            match = FALSE_SUBSET.fullmatch(detail) if name == SUBSET_CHECK else None
+            repo = match["repo"].lower() if match else ""
+            if repo in star and (export / "apm_modules" / repo / "SKILL.md").is_file():
+                tolerated.append(detail)
+            else:
+                failures.append(f"{name}: {detail}")
+    return failures, tolerated
+
+
 def audit_export(export: Path, name: str, log: Log) -> None:
     """Scan the materialised upstream content before it is packed.
 
     A pin fixes which content arrives, not what it does, and this content ships
     to plugin hosts. `apm audit --ci` reads the deployed files for critical
     hidden Unicode -- tag characters and bidi overrides, invisible to a reviewer
-    and not to a tokenizer -- and for drift from the lockfile's hashes.
+    and not to a tokenizer -- and for drift from the lockfile's hashes. It runs
+    with `--no-fail-fast`, so a tolerated false positive (see `audit_failures`)
+    never hides a check that would otherwise not have run.
     """
     result = subprocess.run(
-        ["apm", "audit", "--ci", "--no-policy"],
+        ["apm", "audit", "--ci", "--no-policy", "--no-fail-fast", "--format", "json"],
         cwd=str(export),
         capture_output=True,
         check=False,
@@ -652,17 +695,22 @@ def audit_export(export: Path, name: str, log: Log) -> None:
         encoding="utf-8",
         errors="replace",
     )
-    if result.returncode != 0:
-        findings = [
-            line.strip()
-            for line in result.stdout.split("\n")
-            if line.strip().startswith(("[x]", "[!]"))
-        ]
+    output = (result.stdout + result.stderr).strip()[-500:]
+    try:
+        report = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise PackError(f"{name}: apm audit gave no JSON report:\n{output}") from exc
+    if not isinstance(report, dict):
+        raise PackError(f"{name}: apm audit gave no JSON report:\n{output}")
+    failures, tolerated = audit_failures(report, export)
+    if failures or (result.returncode != 0 and not tolerated):
         raise PackError(
             "{}: apm audit rejected the materialised content:\n{}".format(
-                name, "\n".join(findings[:6]) or result.stdout[-500:]
+                name, "\n".join(failures[:6]) or output
             )
         )
+    for detail in tolerated:
+        log(f"       audit: tolerated APM false positive (TODO 3i): {detail}")
     log("       audit: clean")
 
 

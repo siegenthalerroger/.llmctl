@@ -24,7 +24,13 @@ dependencies:
     - mattpocock/skills/skills/productivity/grill-me#2ab958093e83e0ec752e6c1c5932da465bf23e0c
     # blader/humanizer (MIT) — prose de-slopping for README/CONTRIBUTING/PRD
     # text: 33 numbered patterns from Wikipedia's "Signs of AI writing".
-    - blader/humanizer#523374dee72d67c7b2b5f858ea0094ffda49c3ac
+    # Object form for `skills: ["*"]`: the repo is a Claude-format plugin, which
+    # APM otherwise installs whole as a native plugin -- left out of `apm pack`
+    # bundles, and reported not to load in worktrees or `claude -p`. `*`
+    # deploys its one skill loose, plus any it adds later.
+    - git: blader/humanizer
+      ref: 523374dee72d67c7b2b5f858ea0094ffda49c3ac
+      skills: ["*"]
 
   # Universal dev MCPs, kept in the global baseline.
   mcp:
@@ -41,10 +47,3 @@ dependencies:
       url: https://mcp.context7.com/mcp
       headers:
         CONTEXT7_API_KEY: "${CONTEXT7_API_KEY}"
-      # Codex sends `headers` as static text, so the placeholder would go out
-      # literally (microsoft/apm#2984). `env_http_headers` makes Codex read the
-      # key from its environment, and it wins over the static copy. Other
-      # targets receive the key too; Claude Code ignores it.
-      extra:
-        env_http_headers:
-          CONTEXT7_API_KEY: CONTEXT7_API_KEY
