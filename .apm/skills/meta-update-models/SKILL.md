@@ -20,10 +20,10 @@ metadata:
 Reads a `metadata.modelProfile` block from any customization file that supports the top-level `model` frontmatter field and produces **three** things:
 
 1. **The Claude Code fields** — a single `model:` alias and an `effort:` value, resolved **deterministically** from the profile (no network needed).
-2. **The Copilot CLI fields** — `reasoning-effort:` (deterministic, Step A3) and `metadata.models.copilot`, an ordered list of Copilot model IDs resolved from the live catalogue (Part B). Both are functional: the packer renders them into the Copilot copy of an agent.
+2. **The Copilot CLI and Codex fields** — `reasoning-effort:` (deterministic, Step A3), `metadata.models.copilot`, an ordered list of Copilot model IDs, and `metadata.models.codex`, one OpenAI model slug, both resolved from the live catalogues (Part B). All are functional: the packer renders them into the Copilot copy and the Codex role of an agent.
 3. **A non-functional candidate comment for the other providers** — the rest of the Part B ranking, kept for reference; no harness reads it.
 
-> **Why the split:** Claude Code and Copilot CLI both read the top-level `model:` key. Claude Code takes a single alias (`sonnet`/`opus`/`haiku`/`fable`), a full `claude-…` ID or `inherit`, and fails the subagent on anything else (probed: `model_not_found`, no fallback). Copilot takes a model ID or an ordered list of them (`claude-haiku-4.5`, `gpt-6.2-sol`) and silently falls back when none is available. No single value serves both, so the top-level `model:` stays Claude's and the Copilot list lives in `metadata.models.copilot`, where only the packer's renderer reads it and writes it as `model:` into the Copilot copy. `reasoning-effort` does not collide with Claude's `effort`, so it is written at the top level and also reaches Copilot through `apm install`.
+> **Why the split:** Claude Code and Copilot CLI both read the top-level `model:` key. Claude Code takes a single alias (`sonnet`/`opus`/`haiku`/`fable`), a full `claude-…` ID or `inherit`, and fails the subagent on anything else (probed: `model_not_found`, no fallback). Copilot takes a model ID or an ordered list of them (`claude-haiku-4.5`, `gpt-6.2-sol`) and silently falls back when none is available. No single value serves both, so the top-level `model:` stays Claude's and the Copilot list lives in `metadata.models.copilot`, where only the packer's renderer reads it and writes it as `model:` into the Copilot copy. Codex reads `model` from a role TOML and accepts any string there unchecked, so its slug lives in `metadata.models.codex` for the same reason. `reasoning-effort` does not collide with Claude's `effort`, so it is written at the top level and also reaches Copilot through `apm install`.
 
 `cost`, `latency`, and `specialisation` are abstract tiers. The active fields map them via the fixed tables below; the candidate list maps them to each provider's pricing/entitlement model at run-time (approximate — see Step C2).
 
@@ -51,7 +51,7 @@ This skill owns the `modelProfile` semantics and the resolution maps. Two author
 | `.apm/skills/meta-update-models/SKILL.md` | Step 1 profile example, Part A maps, Part B filter rules |
 | `packages/baseline/.apm/skills/meta-steering/references/agent-guide.md` | Model field section (defers to this skill) |
 | `packages/baseline/.apm/skills/meta-steering/references/agent-frontmatter.md` | `metadata.modelProfile` schema table + `model`/`effort`/`reasoning-effort`/`metadata.models` field docs |
-| `src/llmctl/agent_render.py` | The value vocabularies the gate and the renderer enforce (`CLAUDE_MODEL`, `COPILOT_MODEL_ID`, the effort levels) — code, so change it with its tests |
+| `src/llmctl/agent_render.py` | The value vocabularies the gate and the renderer enforce (`CLAUDE_MODEL`, `MODEL_ID`, the effort levels) — code, so change it with its tests |
 
 `CONTRIBUTING.md` only points here; it restates nothing. Before starting, catch any other location with `grep -rn "specialisation" --include='*.md' packages .apm CONTRIBUTING.md` — the deploy mirrors and `apm_modules/` are copies, not locations.
 
@@ -118,7 +118,7 @@ Fetch the model catalogue from **every supported provider** concurrently. The UR
 | --- | --- |
 | **GitHub Copilot** | Model ID (the Copilot CLI reference's "Supported models" table; otherwise the display name lowercased with spaces as `-`, e.g. `GPT-6.1 Terra` → `gpt-6.1-terra`), release status, retirement date and suggested alternative (the supported-models page's retirement history), multiplier where one is published, plan inclusion, task guidance. The CLI table lags retirements, so the retirement history wins |
 | **Claude Code** | Current Claude model names/families, availability or entitlement notes, usage/cost notes, and model-role guidance from Anthropic docs |
-| **OpenAI Codex** | Current OpenAI model names/families available through Codex, including non-Codex models, plus availability or entitlement notes, usage/cost notes, preview status, and model-role guidance |
+| **OpenAI Codex** | Current OpenAI model names/families available through Codex, including non-Codex models, plus availability or entitlement notes, usage/cost notes, preview status, and model-role guidance. For the slug, run `codex debug models` on a current Codex: each entry's `slug`, `visibility` (`list` only), `description` (the vendor's task guidance; "Legacy" and "Previous generation" rank below current models) and `supported_reasoning_levels` |
 | **KiloCode** | `id`, `name`, `isFree`, context length, pricing fields, release status, and training date/knowledge cutoff fields when present |
 
 > To add a new provider: fetch its model docs, add the URL to `metadata.provenance.authoritativeSpec` in this file, and add its entitlement/cost-band mapping to Step B2.
@@ -165,7 +165,7 @@ All model names in this section are illustrative examples only. Always use the c
 
 - **GitHub Copilot:** the model **ID**, not the display name — `claude-haiku-4.5`, `gpt-6.2-sol` — because these entries become a functional `model:` list. A model retired or scheduled to retire before the next refresh is replaced by its suggested alternative from the retirement history, resolved to the newest GA model of that family ("Latest GPT Terra model" → `gpt-6.1-terra`).
 - **Claude Code:** exact accepted unify-provider display name, append ` (unify-chat-provider)`. Usually omits vendor prefixes.
-- **OpenAI Codex:** exact accepted unify-provider display name, append ` (unify-chat-provider)`. Usually omits vendor prefixes.
+- **OpenAI Codex:** exact accepted unify-provider display name, append ` (unify-chat-provider)`. Usually omits vendor prefixes. The `metadata.models.codex` entry is the catalogue `slug` instead (`gpt-6.2-sol`), never a display name.
 - **KiloCode / unify-backed non-Copilot entries:** start from the API/provider display name, **strip** vendor prefixes such as `Anthropic: `, `OpenAI: `, `Google: `, `xAI: `, `MiniMax: `, `Xiaomi: ` unless existing workspace usage shows the prefix is required, then append ` (unify-chat-provider)`.
 
 The same model family can legitimately have different accepted strings across providers — e.g. the Copilot ID `gpt-6-luna` and `GPT-6 Luna (unify-chat-provider)` must not be normalized to match.
@@ -187,7 +187,7 @@ Combine the filtered, suffixed lists into a single ordered pool (the pool the ha
 
 **Count rules:** include ≥1 Claude Code-backed, ≥1 OpenAI-backed via Codex, and ≥1 Copilot model when each still has a candidate after filtering; 0 KiloCode by default for non-`FREE` profiles; take the **top 1–8 models total**.
 
-**Split the pool.** The Copilot entries, in pool order, become `metadata.models.copilot`: Copilot tries them in that order and uses the first the user can access. Everything else stays in the comment.
+**Split the pool.** The Copilot entries, in pool order, become `metadata.models.copilot`: Copilot tries them in that order and uses the first the user can access. The top OpenAI-backed entry also becomes `metadata.models.codex`, as its slug; a role names one model and has no fallback, so pick one whose `supported_reasoning_levels` include the agent's `reasoning-effort`. Codex has no free model, so a `FREE` profile gets no `metadata.models.codex` and the role runs on the session model. Everything except the Copilot entries stays in the comment.
 
 ---
 
@@ -208,6 +208,7 @@ reasoning-effort: high # = effort (Step A3)
 metadata:
   models:
     copilot: [claude-sonnet-5.5, gpt-6.2-sol]   # Part B, Copilot IDs in pool order
+    codex: gpt-6.2-sol                          # Part B, top OpenAI entry as a Codex slug
   modelProfile:
     ...
 ```
@@ -215,6 +216,7 @@ metadata:
 Rules:
 - `model:` is a bare single value (alias / full ID / `inherit`), **not** a YAML array, and never a Copilot ID: Claude Code would fail the subagent. The gate refuses both.
 - `metadata.models.copilot` holds model **IDs** only. The renderer writes it as the Copilot copy's `model:`; no harness reads it from the source.
+- `metadata.models.codex` is one OpenAI slug, a string, never a list and never a Claude value: Codex would send it to OpenAI as written. The renderer writes it as the Codex role's `model`; without it the role carries no `model`.
 - The comment is a **YAML comment block**, never an active field. Preserve the "NON-FUNCTIONAL, for reference only" label so no future edit promotes it to a live array. It holds no `(copilot)` lines any more.
 - If an old array-style `model: [...]` exists, replace the whole thing with this shape.
 - Do **not** modify any other frontmatter fields. Do **not** remove `metadata.modelProfile` — it is the source of truth for future updates.
@@ -238,7 +240,7 @@ metadata:
 
 - `model:` → `haiku` (cost `LOW`, Step A1).
 - `effort:` and `reasoning-effort:` → `low` (not REASONING; latency `LOW`, Steps A2–A3).
-- Part B (illustrative — real IDs come from live docs): the Copilot entries become `metadata.models.copilot`; the top Claude and OpenAI coding models stay in the comment.
+- Part B (illustrative — real IDs come from live docs): the Copilot entries become `metadata.models.copilot`; the top OpenAI coding model becomes `metadata.models.codex` by slug; the top Claude and OpenAI coding models stay in the comment.
 
 **Result:**
 
@@ -255,13 +257,14 @@ reasoning-effort: low
 metadata:
   models:
     copilot: [example-copilot-coding-model]
+    codex: example-openai-coding-model
 ```
 
 **Reasoning output:**
 - `model: haiku` / `effort: low` / `reasoning-effort: low` — cost `LOW` → `haiku`; non-reasoning, latency `LOW` → `low`.
 - `+ example-copilot-coding-model` — coding-specialized Copilot model within the `LOW` band.
 - `+ Example Claude Coding Model (unify-chat-provider)` — best low-latency Claude coding fit.
-- `+ Example OpenAI Codex Model (unify-chat-provider)` — CODE-specialized over a cheaper generic mini within band.
+- `+ Example OpenAI Codex Model (unify-chat-provider)` — CODE-specialized over a cheaper generic mini within band; its slug `example-openai-coding-model` is the Codex model, and it supports `low`.
 - `- Example Free Model (unify-chat-provider)` — profile is non-`FREE`; free candidate not materially stronger.
 
 ## Bulk Updates
@@ -269,10 +272,10 @@ metadata:
 To update all supported customization files:
 
 1. List all relevant customization files (`*.agent.md`, `SKILL.md`, `*.prompt.md`, `*.instructions.md`) under `packages/` and `.apm/`, skipping `apm_modules/` and the deploy mirrors (`.claude/`, `.agents/`, `.codex/`, `.github/`). A `modelProfile` inside a fenced example in a reference page is documentation, not a target
-2. Keep only files that both contain `metadata.modelProfile` and support the top-level `model` frontmatter field; capture each file's current `model:`/`effort:`/`reasoning-effort:`, `metadata.models.copilot` and candidate comment from disk
+2. Keep only files that both contain `metadata.modelProfile` and support the top-level `model` frontmatter field; capture each file's current `model:`/`effort:`/`reasoning-effort:`, `metadata.models` and candidate comment from disk
 3. For each target file, run Steps 1, A1–A2, B1–B5, C
 4. Re-read or diff every changed file, then run `uv run llmctl-check --repo . --only frontmatter`, before preparing the final response
-5. Report a summary table: file → old (model/effort) → new (model/effort) → Copilot list delta → candidate-comment delta
+5. Report a summary table: file → old (model/effort) → new (model/effort) → Copilot list delta → Codex slug delta → candidate-comment delta
 
 ## Constraints
 
@@ -281,12 +284,12 @@ To update all supported customization files:
 - Preserve all other frontmatter fields exactly as-is
 - Never claim a file was "updated" until the edit has been applied and verified on disk
 - If a target file changes after the initial read, re-read it before editing
-- If the docs are unreachable, still write the deterministic fields (`model:`, `effort:`, `reasoning-effort:`); report the error and leave `metadata.models.copilot` and the candidate comment unchanged
+- If the docs are unreachable, still write the deterministic fields (`model:`, `effort:`, `reasoning-effort:`); report the error and leave `metadata.models` and the candidate comment unchanged. The Codex slug may still be resolved from `codex debug models` alone; say so in the report
 - Commit nothing without confirmation. A commit's scope is the one package it touches, or `meta` for the root `.apm/`; a bulk update across packages is one commit per package
 
 ## Provider-Specific Considerations
 
-These apply to the **candidate comment list** (Part B) only.
+These apply to Part B: the candidate comment and the `metadata.models` entries.
 
 ### KiloCode Integration
 
@@ -307,7 +310,7 @@ These apply to the **candidate comment list** (Part B) only.
 ### OpenAI Codex Integration
 
 1. **Entitlement check**: Derive available OpenAI models from user context + current Codex/OpenAI docs. Do not treat GA models as `FREE` unless documented zero-burn through Codex.
-2. **Model Identification**: Select from the full OpenAI catalogue available through Codex, not only names containing `Codex`. Append `(unify-chat-provider)`.
+2. **Model Identification**: Select from the full OpenAI catalogue available through Codex, not only names containing `Codex`. Append `(unify-chat-provider)` in the comment; `metadata.models.codex` takes the catalogue `slug`. The catalogue carries no prices, so place a model in a cost band by its family's size class, as for Copilot (Step B2), and say the band was inferred.
 3. **Task Compatibility**: code → coding-specialized/agentic family first; low latency → lightest that still fits; deep reasoning → strongest within cost tier; reasoning-heavy planning → full reasoning models over mini by default.
 
 ### Copilot Integration

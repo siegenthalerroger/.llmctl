@@ -19,6 +19,7 @@ reasoning-effort: high
 metadata:
   models:
     copilot: [claude-sonnet-5, gpt-6.2-sol]
+    codex: gpt-6.2-sol
   modelProfile:
     specialisation: NONE
     cost: MEDIUM
