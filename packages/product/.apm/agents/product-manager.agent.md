@@ -23,6 +23,7 @@ reasoning-effort: high
 metadata:
   models:
     copilot: [claude-sonnet-5, gpt-6.1-terra]
+    codex: gpt-6.2-sol
   provenance:
     adaptedFrom:
       - url: "https://github.com/github/awesome-copilot/blob/main/agents/prd.agent.md"

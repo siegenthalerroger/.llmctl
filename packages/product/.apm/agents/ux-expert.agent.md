@@ -22,6 +22,7 @@ reasoning-effort: low
 metadata:
   models:
     copilot: [claude-sonnet-5]
+    codex: gpt-6.2-sol
   provenance:
     adaptedFrom:
       - url: "https://github.com/github/awesome-copilot/blob/main/agents/se-ux-ui-designer.agent.md"
