@@ -410,6 +410,57 @@ def copy_copilot_components(bundle_dir: Path) -> None:
             (target_dir / path.name).write_text(text, encoding="utf-8", newline="\n")
 
 
+def copilot_hooks(claude_hooks: dict[str, Any]) -> dict[str, Any]:
+    """APM's packed Claude-format hooks.json in Copilot CLI's own hook format.
+
+    A bundle that declares the Agent Plugins schema has its hooks read by
+    Copilot only from `com.github.copilot/hooks/hooks.json` (the CLI logs that
+    the root file "is no longer read"), and Copilot's format is flat:
+    `{"version": 1, "hooks": {event: [{"type": "command", ...}]}}` rather than
+    Claude's matcher groups. A camelCase event gets Copilot's camelCase payload
+    with no `hook_event_name`, which is how the hook scripts here tell Copilot
+    from Claude and Codex; an event with a matcher keeps its PascalCase name,
+    for which Copilot applies Claude's matcher semantics. The command runs
+    under bash with `${CLAUDE_PLUGIN_ROOT}` falling back from `PLUGIN_ROOT`, the
+    variable the Agent Plugins spec defines.
+    """
+    events: dict[str, list[dict[str, Any]]] = {}
+    for event, groups in (claude_hooks.get("hooks") or {}).items():
+        for group in groups or []:
+            matcher = group.get("matcher")
+            name = event if matcher else event[:1].lower() + event[1:]
+            for hook in group.get("hooks") or []:
+                if hook.get("type") != "command":
+                    raise PackError(
+                        f"hook type {hook.get('type')!r} on {event} has no Copilot equivalent"
+                    )
+                command = str(hook["command"]).replace(
+                    "${CLAUDE_PLUGIN_ROOT}", "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}"
+                )
+                entry: dict[str, Any] = {"type": "command", "bash": command}
+                if matcher:
+                    entry["matcher"] = matcher
+                if "timeout" in hook:
+                    entry["timeoutSec"] = hook["timeout"]
+                events.setdefault(name, []).append(entry)
+    return {"version": 1, "hooks": events}
+
+
+def write_copilot_hooks(bundle_dir: Path) -> bool:
+    """Write the bundle's hooks where Copilot reads them under Agent Plugins."""
+    manifest = read_claude_manifest(bundle_dir)
+    declared = manifest.get("hooks")
+    if not isinstance(declared, str):
+        return False
+    source = (bundle_dir / declared).resolve()
+    if not source.is_file():
+        raise PackError(f"{bundle_dir.name}: the Claude manifest declares missing hooks {declared}")
+    with source.open(encoding="utf-8") as handle:
+        hooks = copilot_hooks(json.load(handle))
+    write_json(bundle_dir / COPILOT_DIR / "hooks" / "hooks.json", hooks)
+    return True
+
+
 def agent_plugin_server(name: str, config: dict[str, Any]) -> dict[str, Any]:
     """One `.mcp.json` server in the closed Agent Plugins `mcp.json` shape."""
     kind = config.get("type", "stdio" if "command" in config else None)
@@ -473,6 +524,7 @@ def write_harness_components(bundle_dir: Path, servers: Sequence[str]) -> list[s
     """Everything a bundle carries for Copilot alongside APM's Claude layout."""
     agents = render_copilot_agents(bundle_dir, servers)
     copy_copilot_components(bundle_dir)
+    write_copilot_hooks(bundle_dir)
     write_agent_plugin_mcp(bundle_dir)
     return agents
 

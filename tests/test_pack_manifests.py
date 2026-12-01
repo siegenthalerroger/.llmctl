@@ -147,6 +147,69 @@ class BundleTest(unittest.TestCase):
         self.assertIn("bad.agent.md", str(caught.exception))
 
 
+CLAUDE_HOOKS = {
+    "hooks": {
+        "SessionStart": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": 'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/a.py"',
+                        "timeout": 10,
+                    }
+                ]
+            }
+        ],
+        "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "guard"}]}],
+    }
+}
+
+
+COPILOT_HOOK_COMMAND = 'python3 "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}/hooks/scripts/a.py"'
+
+
+class CopilotHooksTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def test_claude_hooks_become_copilot_hooks(self) -> None:
+        self.assertEqual(
+            pm.copilot_hooks(CLAUDE_HOOKS),
+            {
+                "version": 1,
+                "hooks": {
+                    # camelCase: Copilot's own payload, which the scripts tell apart.
+                    "sessionStart": [
+                        {
+                            "type": "command",
+                            "bash": COPILOT_HOOK_COMMAND,
+                            "timeoutSec": 10,
+                        }
+                    ],
+                    # A matcher keeps PascalCase, where Copilot applies Claude's semantics.
+                    "PreToolUse": [{"type": "command", "bash": "guard", "matcher": "Bash"}],
+                },
+            },
+        )
+
+    def test_hooks_follow_the_claude_manifest(self) -> None:
+        out = bundle(self.root)
+        self.assertFalse(pm.write_copilot_hooks(out))
+        manifest = {**CLAUDE_MANIFEST, "hooks": "./hooks.json"}
+        write(out, ".claude-plugin/plugin.json", json.dumps(manifest))
+        with self.assertRaises(pm.PackError):
+            pm.write_copilot_hooks(out)
+        write(out, "hooks.json", json.dumps(CLAUDE_HOOKS))
+        self.assertTrue(pm.write_copilot_hooks(out))
+        written = load(out / pm.COPILOT_DIR / "hooks" / "hooks.json")
+        self.assertEqual(written["version"], 1)
+
+    def test_a_hook_copilot_cannot_run_stops_the_pack(self) -> None:
+        prompt = {"hooks": {"Stop": [{"hooks": [{"type": "prompt", "prompt": "x"}]}]}}
+        with self.assertRaises(pm.PackError):
+            pm.copilot_hooks(prompt)
+
+
 class PiPackageTest(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
