@@ -160,7 +160,7 @@ Skills and commands are the main content to expect from these bundles everywhere
 
 A read-only agent keeps its shell on every assistant, so it relies on its own instructions not to change files through it.
 
-In the Copilot CLI and app, an agent with tool limits can use only the MCP servers these plugins bring, plus GitHub's; servers you added yourself are left out. Agents without limits keep all of yours. In Pi, agents get no MCP tools unless you use pi-mcp-adapter.
+In Pi, the Explore agent has no shell and no search tool, so it can only read files it is pointed at. In the Copilot CLI and app, an agent with tool limits can use only the MCP servers these plugins bring, plus GitHub's; servers you added yourself are left out. Agents without limits keep all of yours. In Pi, agents get no MCP tools unless you use pi-mcp-adapter.
 
 To run an agent on a model of your choosing in Pi, set it in `~/.pi/agent/settings.json`:
 
