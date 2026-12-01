@@ -21,6 +21,7 @@ reasoning-effort: high
 metadata:
   models:
     copilot: [claude-opus-5.5, gpt-5.3-codex]
+    codex: gpt-6.2-astra
   provenance:
     adaptedFrom:
       - url: "https://github.com/obra/superpowers/blob/main/skills/requesting-code-review/code-reviewer.md"
