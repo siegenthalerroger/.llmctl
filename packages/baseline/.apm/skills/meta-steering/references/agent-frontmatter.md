@@ -28,7 +28,7 @@ name: "Security Audit Agent"
 
 **Type:** Array of strings. **Required:** No (all tools when omitted).
 
-**Dual-deployed files:** follow [agent-guide.md, Tools field](./agent-guide.md#tools-field) — omit it unless every entry is a Copilot-aliased Claude tool name. Vocabulary and patterns for Copilot-only files: [agent-tools.md](./agent-tools.md).
+**Dual-deployed files:** follow [agent-guide.md, Tools field](./agent-guide.md#tools-field) — prefer `disallowedTools`, and write `tools` only from Copilot-aliased Claude tool names and MCP tools (`mcp__server`, `mcp__server__tool`). Vocabulary and patterns for Copilot-only files: [agent-tools.md](./agent-tools.md).
 
 ### `model`, `effort` and `reasoning-effort`
 
@@ -36,8 +36,9 @@ name: "Security Audit Agent"
 
 - **Claude Code** (primary harness): `model` is a single alias (`sonnet`/`opus`/`haiku`/`fable`), a full `claude-…` ID, or `inherit` (default); any other value fails the subagent. `effort` is `low`/`medium`/`high`/`xhigh`/`max`.
 - **Copilot CLI** reads the same `model` key: one Copilot model ID or an ordered list, falling back to the session model when none is available, or deselecting the agent under `model-policy: required`. Its effort key is `reasoning-effort` (`none`…`max`). It logs `models`, `reasoningEffort` and `modelPolicy` as unknown and ignores them, though its reference table lists them.
+- **Codex** reads `model` from a role TOML: one OpenAI slug, accepted unchecked. Its effort key is `model_reasoning_effort`.
 
-Because the `model` values collide, this repo writes Claude's value in `model`, the same level in `effort` and `reasoning-effort`, and the Copilot list in [`metadata.models.copilot`](#metadatamodels), which the packer renders into the agent's Copilot copy as `model`. All of it is resolved from `metadata.modelProfile` by the `meta-update-models` skill, which owns the maps. The remaining providers are a **non-functional comment**:
+Because the `model` values collide, this repo writes Claude's value in `model`, the same level in `effort` and `reasoning-effort`, and the other harnesses' models in [`metadata.models`](#metadatamodels), which the packer renders into the agent's Copilot copy and Codex role as `model`. All of it is resolved from `metadata.modelProfile` by the `meta-update-models` skill, which owns the maps. The remaining providers are a **non-functional comment**:
 
 ```yaml
 # Claude Code fields
@@ -51,6 +52,7 @@ reasoning-effort: high # = effort
 metadata:
   models:
     copilot: [example-copilot-model-id]
+    codex: example-openai-slug
 ```
 
 ### `include-custom-instructions`
@@ -125,9 +127,10 @@ This repository's private conventions. Copilot cloud accepts `metadata` for anno
 
 #### `metadata.models`
 
-**Type:** Object of lists. Per-harness model selections whose values would collide in the shared `model` key. Only the packer reads it; no harness does.
+**Type:** Object. Per-harness model selections whose values would collide in the shared `model` key. Only the packer reads it; no harness does. Both entries are written by `meta-update-models`.
 
-- `copilot`: ordered Copilot model IDs (`claude-haiku-4.5`, `gpt-6.2-sol`, not display names), rendered as the `model` list of the agent's Copilot copy. Written by `meta-update-models`; the frontmatter gate refuses anything but a list of IDs.
+- `copilot`: ordered Copilot model IDs (`claude-haiku-4.5`, `gpt-6.2-sol`, not display names), rendered as the `model` list of the agent's Copilot copy. The frontmatter gate refuses anything but a list of IDs.
+- `codex`: one OpenAI model slug as Codex's model catalogue lists it (`gpt-6.2-sol`), rendered as the `model` of the agent's Codex role. A role has no fallback list, so it is a string. The gate refuses a list, a display name and any Claude value, which Codex would send to OpenAI as written. Absent, the role carries no `model` and runs on the session model.
 
 #### `metadata.modelProfile`
 
@@ -195,6 +198,8 @@ disallowedTools: Edit, Write, NotebookEdit  # read-only agent
 
 APM 0.39.2 compiles an agent to TOML carrying `name`, `description`, `model`, `model_reasoning_effort` and the body as `developer_instructions`. Codex also accepts `sandbox_mode` and `mcp_servers` ([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)); APM drops them. A Claude alias in `model` (`haiku`, `sonnet`, `opus`) reaches the TOML as written, with an install warning, and Codex does not recognise Claude models; what Codex then does with it is not established. Author a control the agent depends on (typically `sandbox_mode: read-only`) in source as case 2, with a YAML comment that APM does not deliver it, and restate it in the body.
 
+The marketplace bundle renders a complete role instead ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)): `model` from [`metadata.models.codex`](#metadatamodels), `model_reasoning_effort` from `reasoning-effort` (else `effort`), and `sandbox_mode` from the source's own value, else `read-only` when Edit and Write are denied. The gate refuses a `sandbox_mode` other than `read-only`, `workspace-write` or `danger-full-access`. Codex 0.172.0 loads the role but runs a spawned role in its parent's sandbox (openai/codex#45482), so the body rule stays the guard.
+
 ## Minimal Frontmatter Example
 
 ```yaml
@@ -221,7 +226,7 @@ handoffs:
 # Claude Code fields
 model: sonnet
 effort: high
-disallowedTools: Edit, Write, NotebookEdit   # rendered for Copilot and Pi too
+disallowedTools: Edit, Write, NotebookEdit   # rendered for Copilot, Pi and Codex too
 permissionMode: plan   # ignored on a plugin agent; applies through apm install
 # Copilot CLI fields
 reasoning-effort: high
@@ -233,6 +238,7 @@ sandbox_mode: read-only
 metadata:
   models:
     copilot: [example-copilot-model-id]
+    codex: example-openai-slug
   provenance:
     authoritativeSpec:
       - "https://code.claude.com/docs/en/sub-agents"
@@ -245,7 +251,7 @@ metadata:
 ---
 ```
 
-No `tools:`, no `target:`, no `license:`. The body must say "Read-only: never create, edit or delete files": `apm install` and Codex receive no rendering of `disallowedTools`, only Codex would read `sandbox_mode`, and a kept shell can write on every harness.
+No `tools:`, no `target:`, no `license:`. The body must say "Read-only: never create, edit or delete files": `apm install` delivers no rendering of `disallowedTools`, a spawned Codex role keeps its parent's sandbox, and a kept shell can write on every harness.
 
 ## Validation Rules
 
@@ -253,8 +259,8 @@ The frontmatter gate (`llmctl-check-frontmatter`) enforces rules 3 and 4; the re
 
 1. **description**: present, single-line, shaped per [agent-guide.md](./agent-guide.md#description-length)
 2. **name**: present, unique, no `:`
-3. **tools** / **disallowedTools**: `tools` absent in a dual-deployed file, or only Copilot-aliased Claude tool names; both renderable for Copilot and Pi (no single MCP tool denied)
-4. **model** / **effort** / **reasoning-effort** / **metadata.models.copilot**: resolved by `meta-update-models` from `metadata.modelProfile`; `model` a Claude value, `metadata.models.copilot` a list of Copilot IDs
+3. **tools** / **disallowedTools**: `tools` absent in a dual-deployed file, or only Copilot-aliased Claude tool names and MCP tools; every `disallowedTools` entry mapped. A denied single MCP tool is a warning: Copilot drops the whole server
+4. **model** / **effort** / **reasoning-effort** / **metadata.models** / **sandbox_mode**: resolved by `meta-update-models` from `metadata.modelProfile`; `model` a Claude value, `metadata.models.copilot` a list of Copilot IDs, `metadata.models.codex` one non-Claude slug, `sandbox_mode` a Codex value
 5. **target**: `vscode` or `github-copilot` if present
 6. **infer**, **user-invocable**, **disable-model-invocation**: booleans, consistent with the description's invocation claim
 7. **handoffs**: follow the [handoff schema](./agent-handoff.md#handoff-properties)
