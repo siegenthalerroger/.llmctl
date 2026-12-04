@@ -169,7 +169,7 @@ def write_agent_plugin_manifest(bundle_dir: Path, category: str, license_express
     manifest: dict[str, Any] = {"$schema": AGENT_PLUGINS_SCHEMA, **_manifest_identity(base)}
     manifest["license"] = license_expression
     interface = _codex_interface(base, bundle_dir, category, legacy_manifest=False)
-    manifest["extensions"] = {"com.openai": {"interface": interface}}
+    manifest["extensions"] = {CODEX_DIR: {"interface": interface}}
     write_json(bundle_dir / "plugin.json", manifest)
 
 
@@ -243,13 +243,16 @@ def render_agents(
     target_dir: Path,
     suffix: str,
     render: Callable[[agent_render.Agent], agent_render.Rendered],
+    *,
+    relink: bool,
     log: Log = print,
 ) -> list[str]:
     """Write one harness's copy of every agent in `source_dir` to `target_dir`.
 
     Returns the agent stems written. Logs the files written and what the
-    harness cannot express. `source_dir` is a bundle's `agents/`, so an error
-    names the bundle and the file.
+    harness cannot express. `relink` rewrites relative Markdown links for the
+    new location; a TOML copy has none. `source_dir` is a bundle's `agents/`,
+    so an error names the bundle and the file.
     """
     if not source_dir.is_dir():
         return []
@@ -265,7 +268,7 @@ def render_agents(
         for warning in rendered.warnings:
             log(f"       warning: {stem}: {warning}")
         text = rendered.text
-        if suffix.endswith(".md"):
+        if relink:
             text = markdown_links.relink(text, source_dir=source_dir, target_dir=target_dir)
         (target_dir / f"{stem}{suffix}").write_text(text, encoding="utf-8", newline="\n")
         stems.append(stem)
@@ -284,25 +287,29 @@ def render_copilot_agents(
         bundle_dir / COPILOT_DIR / "agents",
         ".agent.md",
         lambda agent: agent_render.render_copilot(agent, mcp_servers=mcp_servers),
-        log,
+        relink=True,
+        log=log,
     )
 
 
 def render_codex_agents(
     bundle_dir: Path, plugin_id_by_server: Mapping[str, str], log: Log = print
 ) -> list[str]:
-    """Write each agent as a Codex role TOML, ahead of Codex plugins reading them.
+    """Write each agent as a Codex role TOML; return the stems written.
 
     `com.openai/` is the Agent Plugins client-extension directory for Codex's
     namespace (Codex already reads `extensions.com.openai` from the manifest).
-    Until Codex plugins carry agents, a user copies these into `.codex/agents/`.
+    Codex does not read agents from a plugin yet; the roles written to
+    `com.openai/agents/` are there for when it does. Until then a user copies
+    them into `.codex/agents/`.
     """
     return render_agents(
         bundle_dir / "agents",
         bundle_dir / CODEX_DIR / "agents",
         ".toml",
         lambda agent: agent_render.render_codex(agent, plugin_id_by_server=plugin_id_by_server),
-        log,
+        relink=False,
+        log=log,
     )
 
 
@@ -316,11 +323,11 @@ def copy_copilot_components(bundle_dir: Path) -> None:
     its reference documents the location; they are shipped there regardless,
     so they work the day it does.
     """
-    for source, target in (("commands", "commands"), ("instructions", "rules")):
-        source_dir = bundle_dir / source
+    for source_name, copilot_name in (("commands", "commands"), ("instructions", "rules")):
+        source_dir = bundle_dir / source_name
         if not source_dir.is_dir():
             continue
-        target_dir = bundle_dir / COPILOT_DIR / target
+        target_dir = bundle_dir / COPILOT_DIR / copilot_name
         target_dir.mkdir(parents=True, exist_ok=True)
         for path in sorted(source_dir.glob("*.md")):
             text = markdown_links.relink(
@@ -430,14 +437,17 @@ def write_harness_components(
 
 def write_pi_agents(marketplace: Path, bundles: Sequence[str], log: Log = print) -> list[str]:
     """Render every bundle's agents into the flat directory pi-subagents reads."""
-    target = marketplace / PI_AGENTS_DIR
-    if target.exists():
-        shutil.rmtree(target)
-    target.mkdir(parents=True)
+    agents_dir = marketplace / PI_AGENTS_DIR
+    if agents_dir.exists():
+        shutil.rmtree(agents_dir)
+    agents_dir.mkdir(parents=True)
     owners: dict[str, str] = {}
     for bundle in bundles:
         source_dir = marketplace / "plugins" / bundle / "agents"
-        for stem in render_agents(source_dir, target, ".md", agent_render.render_pi, log):
+        stems = render_agents(
+            source_dir, agents_dir, ".md", agent_render.render_pi, relink=True, log=log
+        )
+        for stem in stems:
             if stem in owners:
                 raise LayoutError(
                     f"agent {stem!r} is in both {owners[stem]} and {bundle}; pi-subagents "

@@ -148,12 +148,14 @@ CLAUDE_TO_PI: Final[Mapping[str, tuple[str, ...]]] = {
     "Agent": ("subagent",),
 }
 
-# The Claude tools whose denial makes an agent read-only, which is the one
-# restriction Codex can enforce (`sandbox_mode`). It has no per-tool switch
-# for the others.
-FILE_WRITERS: Final = frozenset({"Edit", "Write"})
-CODEX_SANDBOXED: Final = frozenset({"Edit", "MultiEdit", "Write", "NotebookEdit"})
-CODEX_SANDBOXES: Final = ("read-only", "workspace-write", "danger-full-access")
+# Denying both makes an agent read-only, the one restriction Codex can enforce
+# (`sandbox_mode`). It has no per-tool switch for anything narrower.
+READ_ONLY_IF_DENIED: Final = frozenset({"Edit", "Write"})
+# Every Claude tool that writes a file. Codex's read-only sandbox blocks all of
+# them, so an allowlist naming none of them is read-only, and denying them on a
+# read-only role needs no warning.
+FILE_WRITE_TOOLS: Final = frozenset({"Edit", "MultiEdit", "Write", "NotebookEdit"})
+CODEX_SANDBOX_MODES: Final = ("read-only", "workspace-write", "danger-full-access")
 
 # Keys Copilot CLI logs as "unknown field ignored" -> the key to write instead.
 # reasoningEffort and modelPolicy are documented spellings the CLI does not
@@ -228,12 +230,12 @@ class Restrictions:
     denied_mcp: tuple[McpRef, ...] = ()
 
     @property
-    def allowlist(self) -> bool:
+    def has_allowlist(self) -> bool:
         return bool(self.allowed or self.allowed_mcp)
 
     @property
     def restricted(self) -> bool:
-        return self.allowlist or bool(self.denied or self.denied_mcp)
+        return self.has_allowlist or bool(self.denied or self.denied_mcp)
 
 
 def agent_stem(path: Path) -> str:
@@ -381,12 +383,14 @@ def _copilot_groups(restrictions: Restrictions, *, names_subagents: bool) -> set
     already withholds every group it leaves out.
     """
     allowed = {CLAUDE_TO_COPILOT[name] for name in restrictions.allowed}
-    groups = allowed if restrictions.allowlist else set(COPILOT_GROUPS)
+    groups = allowed if restrictions.has_allowlist else set(COPILOT_GROUPS)
     groups -= {CLAUDE_TO_COPILOT[name] for name in restrictions.denied}
-    # A Copilot subagent can hand work to another agent; one that may not edit
-    # or run commands must not be able to delegate the edit instead. An agent
-    # that names its subagents or allows `Task` is delegating on purpose.
-    if not {"edit", "execute"} <= groups and not (names_subagents or "agent" in allowed):
+    # A Copilot subagent can hand work to another agent, so an agent denied either
+    # editing or running commands must not get that done by delegating. An agent that
+    # names its subagents (`agents:`) or allows `Task` delegates on purpose and keeps it.
+    can_edit_and_run = {"edit", "execute"} <= groups
+    delegates_on_purpose = names_subagents or "agent" in allowed
+    if not can_edit_and_run and not delegates_on_purpose:
         groups.discard("agent")
     return groups
 
@@ -401,7 +405,7 @@ def _copilot_mcp_entries(
     from a restricted agent on Copilot, and a single denied MCP tool can only
     drop its whole server.
     """
-    if restrictions.allowlist:
+    if restrictions.has_allowlist:
         mcp = set(restrictions.allowed_mcp)
     else:
         mcp = {McpRef(server) for server in {*mcp_servers, COPILOT_GITHUB_MCP}}
@@ -502,7 +506,7 @@ def render_pi(agent: Agent) -> Rendered:
     effort = pi_effort(meta)
     if effort is not None:
         pairs.append(("thinking", effort))
-    if restrictions.allowlist:
+    if restrictions.has_allowlist:
         denied_servers = {ref.server for ref in restrictions.denied_mcp if ref.tool is None}
         tools = {tool for name in restrictions.allowed for tool in CLAUDE_TO_PI[name]}
         tools |= {
@@ -573,16 +577,17 @@ def codex_effort(meta: Mapping[str, object]) -> str | None:
 def codex_sandbox(restrictions: Restrictions, *, explicit: object) -> str | None:
     """The role's `sandbox_mode`: `explicit`, the source's own, else read-only for no writes.
 
-    An agent writes nothing when it denies both file writers, or when its
-    allowlist names neither. Codex cannot take any narrower restriction.
+    An agent writes nothing when it denies every tool in `READ_ONLY_IF_DENIED`,
+    or when its allowlist names none of `FILE_WRITE_TOOLS`. Codex cannot take
+    any narrower restriction.
     """
     if explicit is not None:
-        if explicit not in CODEX_SANDBOXES:
-            raise RenderError(f"`sandbox_mode` must be one of {', '.join(CODEX_SANDBOXES)}")
+        if explicit not in CODEX_SANDBOX_MODES:
+            raise RenderError(f"`sandbox_mode` must be one of {', '.join(CODEX_SANDBOX_MODES)}")
         return str(explicit)
-    if restrictions.denied >= FILE_WRITERS:
+    if restrictions.denied >= READ_ONLY_IF_DENIED:
         return "read-only"
-    if restrictions.allowlist and not CODEX_SANDBOXED & set(restrictions.allowed):
+    if restrictions.has_allowlist and not FILE_WRITE_TOOLS & set(restrictions.allowed):
         return "read-only"
     return None
 
@@ -590,9 +595,9 @@ def codex_sandbox(restrictions: Restrictions, *, explicit: object) -> str | None
 def render_codex(agent: Agent, *, plugin_id_by_server: Mapping[str, str]) -> Rendered:
     """The Codex role TOML for an agent.
 
-    Codex plugins carry no agents yet (openai/codex#18988), so this copy waits
-    in the bundle for that; until then it is what a user copies into
-    `.codex/agents/`. Keys are Codex's own (`codex-rs` config schema): the role
+    Codex does not read agents from a plugin yet (openai/codex#18988); this copy
+    waits in the bundle for when it does, and until then is what a user copies
+    into `.codex/agents/`. Keys are Codex's own (`codex-rs` config schema): the role
     file takes `name`, `description` and any config key, and rejects unknown
     ones. `plugin_id_by_server` maps an MCP server to the `<plugin>@<marketplace>`
     that contributes it: a bundled server's tool policy lives under that plugin.
@@ -620,7 +625,7 @@ def render_codex(agent: Agent, *, plugin_id_by_server: Mapping[str, str]) -> Ren
         role["sandbox_mode"] = sandbox
     if sandbox == "read-only":
         # A read-only sandbox already blocks the file-writing tools.
-        unenforced -= CODEX_SANDBOXED
+        unenforced -= FILE_WRITE_TOOLS
     if unenforced:
         names = ", ".join(sorted(unenforced))
         warnings.append(f"Codex has no per-tool switch, so the role keeps {names}")
@@ -647,7 +652,7 @@ def _codex_policy_by_server(
     disabled: set[str] = set()
     enabled_tools: dict[str, set[str]] = {}
     disabled_tools: dict[str, set[str]] = {}
-    if restrictions.allowlist:
+    if restrictions.has_allowlist:
         whole = {ref.server for ref in restrictions.allowed_mcp if ref.tool is None}
         for ref in restrictions.allowed_mcp:
             if ref.tool and ref.server not in whole:

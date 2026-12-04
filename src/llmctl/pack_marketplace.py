@@ -7,7 +7,11 @@ across a `..` boundary:
 
   1. per package  export packages/<dir> to scratch, stamp the version, install
                   and prove the committed lockfile is what was materialised,
-                  `apm pack` into <marketplace>/plugins/<name>-<version>/
+                  `apm pack` into <marketplace>/plugins/<name>-<version>/,
+                  then write the other harnesses' copies beside APM's Claude
+                  layout: the root Agent Plugins manifest, mcp.json, the
+                  Copilot agents, commands, rules and hooks, and the Codex
+                  manifest and roles (`harness_layout.write_harness_components`)
   2. marketplace  emit apm.yml from apm.marketplace.yml plus one entry per
                   package's apm.yml, copy the other `*.marketplace.*`
                   sources, delete everything that is not expected output,
