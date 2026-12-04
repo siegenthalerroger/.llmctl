@@ -305,7 +305,13 @@ To update all supported customization files:
 - Preserve all other frontmatter fields exactly as-is
 - Never claim a file was "updated" until the edit has been applied and verified on disk
 - If a target file changes after the initial read, re-read it before editing
-- If the docs are unreachable, still write the deterministic fields (`model:`, `effort:`, `reasoning-effort:`); report the error and leave `metadata.models` and the candidate comment unchanged. The Codex slug may still be resolved from `codex debug models` alone; say so in the report
+- If any Step B1 web fetch fails, the pool cannot be ranked, so what is written depends only on whether `codex debug models` answers:
+
+  | Local Codex catalogue | Write | Leave unchanged | Report |
+  |---|---|---|---|
+  | Answers | Part A fields; `metadata.models.codex`, from Steps B3–B5 over the catalogue's OpenAI entries alone, with the cost band inferred from the family's size class | `metadata.models.copilot`, the candidate comment | the failed fetch, and that the Codex slug came from the local catalogue alone |
+  | Fails or is not installed | Part A fields | all of `metadata.models`, the candidate comment | the failed fetch and the catalogue error |
+
 - Commit nothing without confirmation. A commit's scope is the one package it touches, or `meta` for the root `.apm/`; a bulk update across packages is one commit per package
 
 ## Provider-Specific Considerations
