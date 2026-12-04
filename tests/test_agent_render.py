@@ -160,6 +160,24 @@ class CopilotToolsTest(unittest.TestCase):
         )
         self.assertEqual((result, warnings), (["github/get_issue"], []))
 
+    def test_a_server_allowed_whole_and_by_tool_is_listed_once(self) -> None:
+        self.assertEqual(
+            copilot_tools_for(tools=["mcp__context7", "mcp__context7__query-docs"]),
+            (["context7/*"], []),
+        )
+
+    def test_denying_a_tool_of_a_server_allowed_whole_drops_the_server(self) -> None:
+        result, warnings = copilot_tools_for(
+            tools=["Read", "mcp__context7", "mcp__context7__query-docs"],
+            disallowedTools="mcp__context7__query-docs",
+        )
+        self.assertEqual(result, ["read"])
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("context7/query-docs", warnings[0])
+
+    def test_denying_every_allowed_tool_leaves_an_empty_list(self) -> None:
+        self.assertEqual(copilot_tools_for(tools=["Read"], disallowedTools="Read"), ([], []))
+
 
 class RenderCopilotTest(unittest.TestCase):
     def test_copilot_copy_carries_only_keys_copilot_reads(self) -> None:
@@ -186,6 +204,18 @@ class RenderCopilotTest(unittest.TestCase):
     def test_without_copilot_models_the_session_model_applies(self) -> None:
         meta = frontmatter_of(ar.render_copilot(agent_with(model="sonnet"), mcp_servers=[]).text)
         self.assertNotIn("model", meta)
+
+    def test_model_policy_is_kept_beside_the_model_list(self) -> None:
+        source = agent_with(
+            **{"model-policy": "required"}, metadata={"models": {"copilot": ["gpt-6.2-sol"]}}
+        )
+        meta = frontmatter_of(ar.render_copilot(source, mcp_servers=[]).text)
+        self.assertEqual((meta["model-policy"], meta["model"]), ("required", ["gpt-6.2-sol"]))
+
+    def test_an_empty_allowlist_stays_an_empty_list(self) -> None:
+        source = agent_with(tools=["Read"], disallowedTools="Read")
+        meta = frontmatter_of(ar.render_copilot(source, mcp_servers=[]).text)
+        self.assertEqual(meta["tools"], [])
 
     def test_reasoning_effort_wins_over_effort(self) -> None:
         source = agent_with(effort="high", **{"reasoning-effort": "medium"})
@@ -238,6 +268,10 @@ class RenderPiTest(unittest.TestCase):
         # Denial: the exact name Pi registers, every non-word character as `_`.
         self.assertEqual(head["excludeTools"], "mcp__git_hub__create_issue")
         self.assertEqual(rendered.warnings, ())
+
+    def test_a_server_allowed_whole_and_by_tool_is_selected_once(self) -> None:
+        source = agent_with(tools=["mcp__ctx", "mcp__ctx__query"])
+        self.assertEqual(frontmatter_of(ar.render_pi(source).text)["tools"], "mcp:ctx")
 
     def test_a_whole_server_denial_is_a_warning_on_pi(self) -> None:
         rendered = ar.render_pi(agent_with(disallowedTools="mcp__github"))

@@ -177,6 +177,7 @@ COPILOT_KEEP: Final = (
     "user-invocable",
     "disable-model-invocation",
     "mcp-servers",
+    "model-policy",
 )
 
 # Copilot's built-in GitHub server, present in every session.
@@ -236,6 +237,23 @@ class Restrictions:
     @property
     def restricted(self) -> bool:
         return self.has_allowlist or bool(self.denied or self.denied_mcp)
+
+
+# What an allowlist grants one MCP server: every tool, or only the named ones.
+_ALL_TOOLS: Final = "*"
+_McpAllowance: TypeAlias = Literal["*"] | frozenset[str]
+
+
+def _mcp_allowances(refs: Iterable[McpRef]) -> dict[str, _McpAllowance]:
+    """Each server once: all its tools if any ref names the whole server, else the named ones."""
+    allowances: dict[str, _McpAllowance] = {}
+    for ref in refs:
+        current = allowances.get(ref.server, frozenset())
+        if ref.tool is None or not isinstance(current, frozenset):
+            allowances[ref.server] = _ALL_TOOLS
+        else:
+            allowances[ref.server] = current | {ref.tool}
+    return allowances
 
 
 def agent_stem(path: Path) -> str:
@@ -401,27 +419,40 @@ def _copilot_mcp_entries(
     """The `server/tool` entries a restricted agent keeps, and warnings.
 
     Copilot has no denylist, so a `disallowedTools` agent gets every MCP server
-    known at pack time. A server the user added themselves is therefore missing
-    from a restricted agent on Copilot, and a single denied MCP tool can only
-    drop its whole server.
+    known at pack time as `server/*`, and a server the user added themselves is
+    missing from a restricted agent on Copilot. Denying one tool removes it
+    where the allowlist names tools; where it grants `server/*`, Copilot cannot
+    express "all but one", so the whole server goes, with a warning.
     """
+    allowances: dict[str, _McpAllowance]
     if restrictions.has_allowlist:
-        mcp = set(restrictions.allowed_mcp)
+        allowances = _mcp_allowances(restrictions.allowed_mcp)
     else:
-        mcp = {McpRef(server) for server in {*mcp_servers, COPILOT_GITHUB_MCP}}
+        allowances = dict.fromkeys({*mcp_servers, COPILOT_GITHUB_MCP}, _ALL_TOOLS)
     warnings: list[str] = []
     for ref in restrictions.denied_mcp:
+        allowance = allowances.get(ref.server)
+        if allowance is None:
+            continue
         if ref.tool is None:
-            mcp = {kept for kept in mcp if kept.server != ref.server}
-        elif ref in mcp:
-            mcp.discard(ref)
-        elif McpRef(ref.server) in mcp:
-            mcp.discard(McpRef(ref.server))
+            del allowances[ref.server]
+        elif isinstance(allowance, frozenset):
+            if remaining := allowance - {ref.tool}:
+                allowances[ref.server] = remaining
+            else:
+                del allowances[ref.server]
+        else:
+            del allowances[ref.server]
             warnings.append(
                 f"Copilot cannot deny one MCP tool; `{ref.server}/{ref.tool}` is denied by "
                 f"dropping the whole `{ref.server}` server from the agent's allowlist"
             )
-    return [f"{ref.server}/{ref.tool or '*'}" for ref in sorted(mcp)], warnings
+    entries = [
+        f"{server}/{tool}"
+        for server, allowance in sorted(allowances.items())
+        for tool in (sorted(allowance) if isinstance(allowance, frozenset) else [_ALL_TOOLS])
+    ]
+    return entries, warnings
 
 
 def render_copilot(agent: Agent, *, mcp_servers: Iterable[str]) -> Rendered:
@@ -448,6 +479,9 @@ def _copilot_frontmatter(pairs: Sequence[tuple[str, object]]) -> str:
     for key, value in pairs:
         if isinstance(value, bool):
             lines.append(f"{key}: {'true' if value else 'false'}")
+        elif isinstance(value, list) and not value:
+            # A bare `tools:` would read back as null, not as an empty allowlist.
+            lines.append(f"{key}: []")
         elif isinstance(value, list):
             lines.append(f"{key}:")
             lines.extend(f"  - {json.dumps(str(item), ensure_ascii=False)}" for item in value)
@@ -509,11 +543,13 @@ def render_pi(agent: Agent) -> Rendered:
     if restrictions.has_allowlist:
         denied_servers = {ref.server for ref in restrictions.denied_mcp if ref.tool is None}
         tools = {tool for name in restrictions.allowed for tool in CLAUDE_TO_PI[name]}
-        tools |= {
-            f"mcp:{ref.server}/{ref.tool}" if ref.tool else f"mcp:{ref.server}"
-            for ref in restrictions.allowed_mcp
-            if ref.server not in denied_servers
-        }
+        for server, allowance in _mcp_allowances(restrictions.allowed_mcp).items():
+            if server in denied_servers:
+                continue
+            if isinstance(allowance, frozenset):
+                tools |= {f"mcp:{server}/{tool}" for tool in allowance}
+            else:
+                tools.add(f"mcp:{server}")
         pairs.append(("tools", ", ".join(sorted(tools))))
     excluded = {tool for name in restrictions.denied for tool in CLAUDE_TO_PI[name]}
     excluded |= {_pi_mcp_name(ref.server, ref.tool) for ref in restrictions.denied_mcp if ref.tool}
@@ -653,16 +689,12 @@ def _codex_policy_by_server(
     enabled_tools: dict[str, set[str]] = {}
     disabled_tools: dict[str, set[str]] = {}
     if restrictions.has_allowlist:
-        whole = {ref.server for ref in restrictions.allowed_mcp if ref.tool is None}
-        for ref in restrictions.allowed_mcp:
-            if ref.tool and ref.server not in whole:
-                enabled_tools.setdefault(ref.server, set()).add(ref.tool)
+        allowances = _mcp_allowances(restrictions.allowed_mcp)
+        for server, allowance in allowances.items():
+            if isinstance(allowance, frozenset):
+                enabled_tools[server] = set(allowance)
         # Claude's allowlist removes every MCP server it does not name.
-        disabled |= {
-            server
-            for server in known_servers
-            if server not in whole and server not in enabled_tools
-        }
+        disabled |= {server for server in known_servers if server not in allowances}
     for ref in restrictions.denied_mcp:
         if ref.tool is None:
             disabled.add(ref.server)
