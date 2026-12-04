@@ -16,8 +16,13 @@ description: "Probe agent. ALWAYS invoke for probes."
 
 
 def check(extra: str) -> tuple[list[str], list[str]]:
+    """(errors, warnings) for the probe agent with `extra` added to its frontmatter."""
     text = "---\n" + BASE + textwrap.dedent(extra) + "---\n\nBody.\n"
     return cf.validate("packages/p/.apm/agents/probe.agent.md", "agent", text)
+
+
+def errors_for(extra: str) -> list[str]:
+    return check(extra)[0]
 
 
 class AgentRulesTest(unittest.TestCase):
@@ -42,7 +47,7 @@ class AgentRulesTest(unittest.TestCase):
                 self.assertTrue(any("`model`" in e for e in errors), errors)
         for value in ("haiku", "inherit", "claude-opus-5-5", "opus[1m]"):
             with self.subTest(value=value):
-                self.assertEqual(check(f"model: {value}\n")[0], [])
+                self.assertEqual(errors_for(f"model: {value}\n"), [])
 
     def test_copilot_models_are_ids_in_a_list(self) -> None:
         errors, _ = check("metadata:\n  models:\n    copilot: ['Claude Haiku 4.5 (copilot)']\n")
@@ -51,18 +56,26 @@ class AgentRulesTest(unittest.TestCase):
         self.assertTrue(any("must be a list" in e for e in errors), errors)
 
     def test_effort_levels_are_checked_per_harness(self) -> None:
-        self.assertTrue(check("effort: none\n")[0])
-        self.assertEqual(check("reasoning-effort: none\n")[0], [])
-        self.assertTrue(check("reasoning-effort: extreme\n")[0])
+        self.assertTrue(errors_for("effort: none\n"), "Claude must refuse effort: none")
+        # One `reasoning-effort` reaches Copilot, Pi and Codex, so each harness that lacks
+        # the level says so: Copilot takes `none`, Pi spells it `off`, Codex has neither.
+        errors = errors_for("reasoning-effort: none\n")
+        self.assertEqual(len(errors), 2, errors)
+        self.assertTrue(errors_for("reasoning-effort: extreme\n"), "no harness has `extreme`")
+        self.assertEqual(errors_for("reasoning-effort: xhigh\n"), [])
         _, warnings = check("effort: high\nreasoning-effort: low\n")
         self.assertTrue(any("differs" in w for w in warnings), warnings)
 
     def test_tool_restrictions_must_be_renderable(self) -> None:
         for extra in ("tools: [read, search]\n", "tools: [Read, Agent]\n"):
             with self.subTest(extra=extra):
-                self.assertTrue(check(extra)[0])
-        self.assertEqual(check("tools: [Read, Grep, Task]\n")[0], [])
-        self.assertEqual(check("tools: [Read, mcp__github__get_issue]\n"), ([], []))
+                self.assertTrue(errors_for(extra), f"{extra!r} must be refused")
+        self.assertEqual(errors_for("tools: [Read, Grep, Task]\n"), [])
+        errors, warnings = check("tools: [Read, mcp__github__get_issue]\n")
+        self.assertEqual(errors, [])
+        # Codex has no switch for built-in tools, which the gate reports as packing does.
+        self.assertEqual(len(warnings), 1, warnings)
+        self.assertIn("Codex cannot limit built-in tools", warnings[0])
 
     def test_a_single_mcp_tool_denial_warns_about_the_copilot_fallback(self) -> None:
         errors, warnings = check("disallowedTools: mcp__github__create_issue\n")

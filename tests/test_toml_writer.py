@@ -19,9 +19,7 @@ class TomlWriterTest(unittest.TestCase):
             "unicode": "naïve — ✓",
             "controls": "bell\x07 escape\x1b delete\x7f",
             "dotted.key": "needs quoting",
-            "": "x",
         }
-        data.pop("")
         self.assertEqual(tomllib.loads(toml_writer.dumps(data)), data)
 
     def test_nested_tables_round_trip(self) -> None:
@@ -47,6 +45,10 @@ class TomlWriterTest(unittest.TestCase):
         for value in ([1, 2], 1.5, None):
             with self.subTest(value=value), self.assertRaises(toml_writer.TomlError):
                 toml_writer.dumps({"k": value})
+
+    def test_an_empty_key_is_refused(self) -> None:
+        with self.assertRaises(toml_writer.TomlError):
+            toml_writer.dumps({"": "x"})
 
 
 if __name__ == "__main__":

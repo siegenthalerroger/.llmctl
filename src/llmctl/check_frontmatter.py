@@ -22,13 +22,11 @@ import json
 import os
 import re
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Literal, NamedTuple
 
 import typer
-from ruamel.yaml import YAML
-from ruamel.yaml.error import YAMLError
 
 from . import agent_render as ar
 from . import provenance as prov
@@ -196,67 +194,64 @@ def description_rules(
     return errors, warnings, multiline
 
 
-def agent_rules(frontmatter: str) -> tuple[list[str], list[str]]:
-    """(errors, warnings) for the agent keys each harness reads differently.
+def agent_rules(text: str, *, stem: str) -> tuple[list[str], list[str]]:
+    """(errors, warnings) for the agent keys the packer renders per harness.
 
-    Unlike the rest of this module these need the parsed values -- a list, a
-    nested `metadata` key -- so the frontmatter is loaded as YAML here. The
-    vocabulary is the renderer's, so what passes here is what the packer can
-    render for Copilot and Pi.
+    Covers `model`, `effort`, `reasoning-effort`, `metadata.models.*`,
+    `sandbox_mode` and `tools`/`disallowedTools`. A value no harness can run
+    is an error; a value that renders lossily is a warning. Unlike the rest of
+    this module these need parsed values, so the file is parsed the way the
+    packer parses it. Claude's own keys are checked here, since APM ships them
+    verbatim; what Copilot, Pi and Codex read is checked by running their
+    renderers (`agent_render.lint`), so what passes here is what the packer
+    can render. See frontmatter-deploy.md, "Bundle renderings", for what each
+    copy keeps.
     """
     try:
-        meta = YAML(typ="safe").load(frontmatter) or {}
-    except YAMLError as error:
-        return [f"frontmatter is not valid YAML: {error}"], []
-    if not isinstance(meta, dict):
-        return ["frontmatter is not a YAML mapping"], []
-
+        agent = ar.parse_agent(text, stem=stem)
+    except ar.RenderError as error:
+        return [str(error)], []
     errors: list[str] = []
     warnings: list[str] = []
+    for found, noted in (
+        claude_agent_rules(agent.meta),
+        copilot_agent_rules(agent.meta),
+        ar.lint(agent),
+    ):
+        errors.extend(found)
+        warnings.extend(noted)
+    return errors, warnings
+
+
+def claude_agent_rules(meta: Mapping[str, object]) -> tuple[list[str], list[str]]:
+    """Claude Code's own keys, `model` and `effort`, which no renderer reads."""
+    errors: list[str] = []
     model = meta.get("model")
     if model is not None and not (isinstance(model, str) and ar.CLAUDE_MODEL.match(model)):
         errors.append(
-            f"`model` is {model!r}, which Claude Code cannot run: it takes a single alias, "
-            "a `claude-…` ID or `inherit`, and fails on anything else. Copilot reads the "
-            "same key, so put Copilot model IDs under `metadata.models.copilot`"
+            f"`model` {model!r} is not a Claude Code model: use an alias such as `sonnet`, "
+            "a `claude-…` ID or `inherit`. Copilot reads the same key, so put Copilot "
+            "model IDs under `metadata.models.copilot`"
         )
     effort = meta.get("effort")
-    if effort is not None and effort not in ar.CLAUDE_EFFORTS:
-        errors.append(f"`effort` {effort!r} is not one of {', '.join(ar.CLAUDE_EFFORTS)}")
-    reasoning = meta.get("reasoning-effort")
-    if reasoning is not None and reasoning not in ar.COPILOT_EFFORTS:
-        errors.append(
-            f"`reasoning-effort` {reasoning!r} is not one of {', '.join(ar.COPILOT_EFFORTS)}"
-        )
-    elif reasoning is not None and effort is not None and reasoning != effort:
+    if effort is not None and effort not in ar.EFFORTS["claude"]:
+        errors.append(f"`effort` {effort!r} is not one of {', '.join(ar.EFFORTS['claude'])}")
+    return errors, []
+
+
+def copilot_agent_rules(meta: Mapping[str, object]) -> tuple[list[str], list[str]]:
+    """Copilot spellings that load but do nothing, and a `reasoning-effort` unlike `effort`."""
+    warnings: list[str] = []
+    reasoning, effort = meta.get("reasoning-effort"), meta.get("effort")
+    if reasoning is not None and effort is not None and reasoning != effort:
         warnings.append(
-            f"`reasoning-effort` ({reasoning}) differs from `effort` ({effort}); "
-            "the same agent then thinks harder on one harness than the other"
+            f"`reasoning-effort` ({reasoning}, Copilot/Pi/Codex) differs from `effort` "
+            f"({effort}, Claude Code); the agent thinks at different depths per harness"
         )
-    try:
-        models = ar.copilot_models(meta)
-        ar.codex_model(meta)
-        ar.codex_sandbox(meta)
-        # Every server the agent restricts counts as installed, so a denied
-        # single MCP tool reports the Copilot fallback it will get when packed.
-        limits = ar.restrictions(meta)
-        servers = {ref.server for ref in (*limits.allowed_mcp, *limits.denied_mcp)}
-        _, fallbacks = ar.copilot_tools(meta, servers)
-    except ar.RenderError as error:
-        errors.append(str(error))
-    else:
-        for name in models:
-            if not ar.MODEL_ID.match(name):
-                errors.append(
-                    f"`metadata.models.copilot` entry {name!r} is not a model ID; "
-                    "Copilot matches IDs such as `claude-sonnet-5.5`, not display names"
-                )
-        warnings.extend(fallbacks)
-        warnings.extend(ar.pi_warnings(meta))
-    for key, use in ar.COPILOT_IGNORED.items():
+    for key, use in ar.COPILOT_IGNORED_KEY_REPLACEMENTS.items():
         if key in meta:
             warnings.append(f"Copilot CLI ignores `{key}`; use `{use}`")
-    return errors, warnings
+    return [], warnings
 
 
 def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[str]]:
@@ -288,7 +283,7 @@ def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[s
     warnings.extend(noted)
 
     if kind == "agent":
-        found, noted = agent_rules(frontmatter)
+        found, noted = agent_rules(text, stem=ar.agent_stem(Path(path)))
         errors.extend(found)
         warnings.extend(noted)
 

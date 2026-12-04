@@ -1,17 +1,27 @@
 """Render one agent source file into the copies Copilot CLI, Pi and Codex read.
 
-One `*.agent.md` reaches every harness, and three of its keys mean different
-things to each: `model` (a Claude alias, a Copilot model list, a Pi
-`provider/model`, an OpenAI slug), the tool restriction (Claude tool names,
-Copilot alias groups, Pi tool names, a Codex sandbox) and the effort level
-(`effort`, `reasoning-effort`, `thinking`, `model_reasoning_effort`). APM copies
-the file verbatim and has declined to translate it (microsoft/apm#3324,
+One `*.agent.md` reaches every harness, but three of its settings are spelled
+differently on each:
+
+| Harness | `model` written from      | effort key               | tool restriction               |
+|---------|---------------------------|--------------------------|--------------------------------|
+| Claude  | `model` (an alias)        | `effort`                 | `tools` / `disallowedTools`    |
+| Copilot | `metadata.models.copilot` | `reasoning-effort`       | `tools`: groups, `server/tool` |
+| Pi      | nothing: session model    | `thinking`               | `tools` / `excludeTools`       |
+| Codex   | `metadata.models.codex`   | `model_reasoning_effort` | `sandbox_mode`, MCP policy     |
+
+APM copies the file verbatim and has declined to translate it (microsoft/apm#3324,
 #2483), so the packer writes a per-harness copy into the bundle and points only
-that harness's manifest at it.
+that harness's manifest at it. The Claude row is the source, which APM ships
+as is; the other three each have a section below.
+
+Each harness accessor (`copilot_models`, `pi_effort`, `codex_sandbox`, ...)
+checks the values it reads against that harness's vocabulary and raises
+`RenderError`. The frontmatter gate calls `lint`, which runs the renderers
+themselves, so the gate and the packer cannot disagree about a value.
 
 Everything here is pure: text in, text out, plus the warnings a pack should
 print where a harness cannot express a restriction. The packer owns the files.
-
 Which key does what on which harness was established by running each one, not
 from documentation alone -- see the deploy matrix in the meta-steering skill.
 """
@@ -19,12 +29,12 @@ from documentation alone -- see the deploy matrix in the meta-steering skill.
 from __future__ import annotations
 
 import json
-import os
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal, TypeAlias
 
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
@@ -32,30 +42,34 @@ from ruamel.yaml.error import YAMLError
 from . import toml_writer
 
 __all__ = [
-    "CLAUDE_EFFORTS",
     "CLAUDE_MODEL",
     "CLAUDE_TO_COPILOT",
     "CLAUDE_TO_PI",
     "COPILOT_ALIASED",
-    "COPILOT_EFFORTS",
-    "COPILOT_IGNORED",
+    "COPILOT_IGNORED_KEY_REPLACEMENTS",
+    "EFFORTS",
     "MODEL_ID",
     "Agent",
+    "Harness",
     "McpRef",
     "RenderError",
     "Rendered",
     "Restrictions",
+    "agent_stem",
+    "codex_effort",
     "codex_model",
     "codex_sandbox",
+    "copilot_effort",
     "copilot_models",
     "copilot_tools",
+    "lint",
     "parse_agent",
+    "parse_restrictions",
+    "pi_effort",
     "pi_warnings",
-    "relink",
     "render_codex",
     "render_copilot",
     "render_pi",
-    "restrictions",
     "tool_names",
 ]
 
@@ -65,6 +79,8 @@ class RenderError(Exception):
 
 
 # --- Vocabulary ------------------------------------------------------------
+
+Harness: TypeAlias = Literal["claude", "copilot", "pi", "codex"]
 
 # What Claude Code accepts in a subagent's `model`. Anything else -- a Copilot
 # `claude-sonnet-5.5`, an OpenAI slug -- is sent to the API as written and the
@@ -78,8 +94,16 @@ CLAUDE_MODEL: Final = re.compile(
 # "(copilot)" suffix.
 MODEL_ID: Final = re.compile(r"^[a-z0-9][a-z0-9._/:-]*$")
 
-CLAUDE_EFFORTS: Final = ("low", "medium", "high", "xhigh", "max")
-COPILOT_EFFORTS: Final = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
+# The effort levels each harness accepts. Copilot's and Pi's are their CLIs'
+# closed lists (Copilot CLI 1.0.117, pi-subagents 0.90.0). Codex takes any
+# level the model advertises; this is the union over Codex 0.172.0's bundled
+# catalogue, and meta-update-models checks the chosen model's own list.
+EFFORTS: Final[Mapping[Harness, tuple[str, ...]]] = {
+    "claude": ("low", "medium", "high", "xhigh", "max"),
+    "copilot": ("none", "minimal", "low", "medium", "high", "xhigh", "max"),
+    "pi": ("off", "minimal", "low", "medium", "high", "xhigh", "max"),
+    "codex": ("low", "medium", "high", "xhigh", "max", "ultra"),
+}
 
 # Claude tool name -> the Copilot alias group that covers it. The groups and
 # their Claude aliases are Copilot's documented table; `Agent` is Claude's
@@ -105,6 +129,8 @@ COPILOT_ALIASED: Final = frozenset(CLAUDE_TO_COPILOT) - {"Agent"}
 COPILOT_GROUPS: Final = ("read", "search", "edit", "execute", "web", "todo", "agent")
 
 # Claude tool name -> the Pi tool names pi-subagents uses for the same thing.
+# An empty tuple means Pi has no equivalent tool, so allowing or denying it
+# changes nothing on Pi.
 CLAUDE_TO_PI: Final[Mapping[str, tuple[str, ...]]] = {
     "Read": ("read",),
     "NotebookRead": (),
@@ -129,9 +155,11 @@ FILE_WRITERS: Final = frozenset({"Edit", "Write"})
 CODEX_SANDBOXED: Final = frozenset({"Edit", "MultiEdit", "Write", "NotebookEdit"})
 CODEX_SANDBOXES: Final = ("read-only", "workspace-write", "danger-full-access")
 
-# Copilot CLI logs these as "unknown field ignored": the documented spelling
-# and the one the CLI reads differ.
-COPILOT_IGNORED: Final[Mapping[str, str]] = {
+# Keys Copilot CLI logs as "unknown field ignored" -> the key to write instead.
+# reasoningEffort and modelPolicy are documented spellings the CLI does not
+# read; models belongs under metadata.models.copilot, which the packer renders
+# as Copilot's model list.
+COPILOT_IGNORED_KEY_REPLACEMENTS: Final[Mapping[str, str]] = {
     "models": "metadata.models.copilot",
     "reasoningEffort": "reasoning-effort",
     "modelPolicy": "model-policy",
@@ -155,10 +183,11 @@ COPILOT_GITHUB_MCP: Final = "github-mcp-server"
 # `mcp__<server>`, `mcp__<server>__*` or `mcp__<server>__<tool>`, with the
 # server named as its package's `dependencies.mcp` declares it. The first `__`
 # after the prefix ends the server name.
-_MCP: Final = re.compile(r"^mcp__(?P<server>[A-Za-z0-9._-]+?)(?:__(?P<tool>[A-Za-z0-9._*-]+))?$")
-_PI_UNSAFE: Final = re.compile(r"[^A-Za-z0-9_]")
-_LINK: Final = re.compile(r"(\]\s*)\(([^)\s]+)\)")
-_FENCE: Final = re.compile(r"^---[ \t]*$", re.MULTILINE)
+_MCP_TOOL_NAME: Final = re.compile(
+    r"^mcp__(?P<server>[A-Za-z0-9._-]+?)(?:__(?P<tool>[A-Za-z0-9._*-]+))?$"
+)
+_PI_NAME_UNSAFE_CHAR: Final = re.compile(r"[^A-Za-z0-9_]")
+_FRONTMATTER_FENCE: Final = re.compile(r"^---[ \t]*$", re.MULTILINE)
 
 
 # --- Parsing ---------------------------------------------------------------
@@ -207,22 +236,31 @@ class Restrictions:
         return self.allowlist or bool(self.denied or self.denied_mcp)
 
 
+def agent_stem(path: Path) -> str:
+    """The agent's name as every harness copy is named: the file name minus `.agent.md`/`.md`."""
+    return path.name.removesuffix(".md").removesuffix(".agent")
+
+
 def parse_agent(text: str, *, stem: str) -> Agent:
-    """Split an agent file into frontmatter and body; the body is kept byte-exact."""
+    """Split an agent file into frontmatter and body; the body is kept byte-exact.
+
+    The packer and the frontmatter gate both read agents through this, and
+    both name the file in front of the error.
+    """
     if not text.startswith("---"):
-        raise RenderError(f"{stem}: no frontmatter")
-    fences = _FENCE.finditer(text)
+        raise RenderError("no frontmatter")
+    fences = _FRONTMATTER_FENCE.finditer(text)
     opening, closing = next(fences, None), next(fences, None)
     if opening is None or closing is None or opening.start() != 0:
-        raise RenderError(f"{stem}: frontmatter is not closed")
+        raise RenderError("frontmatter is not closed")
     raw = text[opening.end() : closing.start()]
     body = text[closing.end() :].removeprefix("\n")
     try:
         meta = YAML(typ="safe").load(raw) or {}
     except YAMLError as error:
-        raise RenderError(f"{stem}: frontmatter is not valid YAML: {error}") from error
+        raise RenderError(f"frontmatter is not valid YAML: {error}") from error
     if not isinstance(meta, dict):
-        raise RenderError(f"{stem}: frontmatter is not a mapping")
+        raise RenderError("frontmatter is not a YAML mapping")
     return Agent(stem=stem, meta=meta, body=body)
 
 
@@ -238,14 +276,14 @@ def tool_names(value: object) -> list[str]:
 
 
 def _mcp_ref(name: str) -> McpRef | None:
-    match = _MCP.match(name)
+    match = _MCP_TOOL_NAME.match(name)
     if not match:
         return None
     tool = match.group("tool")
     return McpRef(match.group("server"), None if tool in (None, "*") else tool)
 
 
-def restrictions(meta: Mapping[str, object]) -> Restrictions:
+def parse_restrictions(meta: Mapping[str, object]) -> Restrictions:
     """Parse `tools` and `disallowedTools` into Claude tool names and MCP references.
 
     `tools` may name only Claude tools Copilot aliases, plus MCP tools: any
@@ -275,14 +313,242 @@ def restrictions(meta: Mapping[str, object]) -> Restrictions:
     return Restrictions(tuple(allowed), tuple(allowed_mcp), frozenset(denied), tuple(denied_mcp))
 
 
+def _metadata_model(meta: Mapping[str, object], harness: Harness) -> object:
+    metadata = meta.get("metadata")
+    models = metadata.get("models") if isinstance(metadata, dict) else None
+    return models.get(harness) if isinstance(models, dict) else None
+
+
+def _effort(meta: Mapping[str, object], harness: Harness) -> str | None:
+    """The effort level for Copilot, Pi and Codex, checked against `harness`'s levels.
+
+    `reasoning-effort` (Copilot's wider scale) when set, else Claude's `effort`:
+    one value for all three, so it has to be a level each of them accepts.
+    """
+    value = meta.get("reasoning-effort", meta.get("effort"))
+    if value is None:
+        return None
+    if str(value) not in EFFORTS[harness]:
+        raise RenderError(
+            f"effort {value!r} is not a {harness} level ({', '.join(EFFORTS[harness])})"
+        )
+    return str(value)
+
+
+# --- Copilot ---------------------------------------------------------------
+
+
 def copilot_models(meta: Mapping[str, object]) -> list[str]:
-    """`metadata.models.copilot`, the resolved Copilot model list, or []."""
+    """`metadata.models.copilot`, the Copilot model list, or []."""
     value = _metadata_model(meta, "copilot")
     if value is None:
         return []
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise RenderError("`metadata.models.copilot` must be a list of model IDs")
+    for name in value:
+        if not MODEL_ID.match(name):
+            raise RenderError(
+                f"`metadata.models.copilot` entry {name!r} is not a model ID; "
+                "Copilot matches IDs such as `claude-sonnet-5.5`, not display names"
+            )
     return list(value)
+
+
+def copilot_effort(meta: Mapping[str, object]) -> str | None:
+    """The Copilot copy's `reasoning-effort`."""
+    return _effort(meta, "copilot")
+
+
+def copilot_tools(
+    restrictions: Restrictions, mcp_servers: Iterable[str], *, names_subagents: bool
+) -> tuple[list[str] | None, list[str]]:
+    """The Copilot `tools` list for an agent (None to leave it unrestricted), and warnings.
+
+    `mcp_servers` are the servers known at pack time; `names_subagents` is
+    whether the source lists the agents it hands work to (`agents:`).
+    """
+    if not restrictions.restricted:
+        return None, []
+    groups = _copilot_groups(restrictions, names_subagents=names_subagents)
+    entries, warnings = _copilot_mcp_entries(restrictions, mcp_servers)
+    return [group for group in COPILOT_GROUPS if group in groups] + entries, warnings
+
+
+def _copilot_groups(restrictions: Restrictions, *, names_subagents: bool) -> set[str]:
+    """The alias groups a restricted agent keeps.
+
+    No `strict-tools-list`: probed on Copilot CLI 1.0.117, a list without it
+    already withholds every group it leaves out.
+    """
+    allowed = {CLAUDE_TO_COPILOT[name] for name in restrictions.allowed}
+    groups = allowed if restrictions.allowlist else set(COPILOT_GROUPS)
+    groups -= {CLAUDE_TO_COPILOT[name] for name in restrictions.denied}
+    # A Copilot subagent can hand work to another agent; one that may not edit
+    # or run commands must not be able to delegate the edit instead. An agent
+    # that names its subagents or allows `Task` is delegating on purpose.
+    if not {"edit", "execute"} <= groups and not (names_subagents or "agent" in allowed):
+        groups.discard("agent")
+    return groups
+
+
+def _copilot_mcp_entries(
+    restrictions: Restrictions, mcp_servers: Iterable[str]
+) -> tuple[list[str], list[str]]:
+    """The `server/tool` entries a restricted agent keeps, and warnings.
+
+    Copilot has no denylist, so a `disallowedTools` agent gets every MCP server
+    known at pack time. A server the user added themselves is therefore missing
+    from a restricted agent on Copilot, and a single denied MCP tool can only
+    drop its whole server.
+    """
+    if restrictions.allowlist:
+        mcp = set(restrictions.allowed_mcp)
+    else:
+        mcp = {McpRef(server) for server in {*mcp_servers, COPILOT_GITHUB_MCP}}
+    warnings: list[str] = []
+    for ref in restrictions.denied_mcp:
+        if ref.tool is None:
+            mcp = {kept for kept in mcp if kept.server != ref.server}
+        elif ref in mcp:
+            mcp.discard(ref)
+        elif McpRef(ref.server) in mcp:
+            mcp.discard(McpRef(ref.server))
+            warnings.append(
+                f"Copilot cannot deny one MCP tool; `{ref.server}/{ref.tool}` is denied by "
+                f"dropping the whole `{ref.server}` server from the agent's allowlist"
+            )
+    return [f"{ref.server}/{ref.tool or '*'}" for ref in sorted(mcp)], warnings
+
+
+def render_copilot(agent: Agent, *, mcp_servers: Iterable[str]) -> Rendered:
+    """The Copilot CLI copy of an agent, frontmatter rewritten, body unchanged."""
+    meta = agent.meta
+    pairs: list[tuple[str, object]] = [(key, meta[key]) for key in COPILOT_KEEP if key in meta]
+    models = copilot_models(meta)
+    if models:
+        pairs.append(("model", models))
+    effort = copilot_effort(meta)
+    if effort is not None:
+        pairs.append(("reasoning-effort", effort))
+    tools, warnings = copilot_tools(
+        parse_restrictions(meta), mcp_servers, names_subagents=bool(meta.get("agents"))
+    )
+    if tools is not None:
+        pairs.append(("tools", tools))
+    return Rendered(_copilot_frontmatter(pairs) + agent.body, tuple(warnings))
+
+
+def _copilot_frontmatter(pairs: Sequence[tuple[str, object]]) -> str:
+    """A `---`-fenced block with every string JSON-quoted, which is valid YAML as written."""
+    lines = ["---"]
+    for key, value in pairs:
+        if isinstance(value, bool):
+            lines.append(f"{key}: {'true' if value else 'false'}")
+        elif isinstance(value, list):
+            lines.append(f"{key}:")
+            lines.extend(f"  - {json.dumps(str(item), ensure_ascii=False)}" for item in value)
+        elif isinstance(value, dict):
+            lines.append(f"{key}: {json.dumps(value, ensure_ascii=False)}")
+        else:
+            lines.append(f"{key}: {json.dumps(str(value), ensure_ascii=False)}")
+    lines.append("---")
+    return "\n".join(lines) + "\n"
+
+
+# --- Pi --------------------------------------------------------------------
+
+
+def pi_effort(meta: Mapping[str, object]) -> str | None:
+    """The Pi copy's `thinking`."""
+    return _effort(meta, "pi")
+
+
+def _pi_mcp_name(server: str, tool: str) -> str:
+    """The name Pi registers an MCP tool under, which `excludeTools` matches exactly."""
+    return f"mcp__{_PI_NAME_UNSAFE_CHAR.sub('_', server)}__{_PI_NAME_UNSAFE_CHAR.sub('_', tool)}"
+
+
+def pi_warnings(restrictions: Restrictions) -> list[str]:
+    """What a Pi copy cannot carry: `excludeTools` takes exact names, not a whole server.
+
+    This matters only with pi-mcp-adapter, which hands a subagent without
+    `tools` its configured MCP tools; Pi's built-in MCP gives a subagent only
+    the tools its `mcp:` selectors name (pi-subagents 0.90.0, observed).
+    """
+    return [
+        f"Pi cannot exclude a whole MCP server; with pi-mcp-adapter, `{ref.server}` "
+        "stays available to the agent"
+        for ref in restrictions.denied_mcp
+        if ref.tool is None
+    ]
+
+
+def render_pi(agent: Agent) -> Rendered:
+    """The pi-subagents copy of an agent.
+
+    No `model`: Pi model IDs depend on the provider the user is signed into, so
+    the agent inherits the session model unless the user sets
+    `agentOverrides.<name>.model`.
+
+    An MCP allowlist entry becomes pi-subagents' `mcp:server/tool` selector,
+    and an MCP denial the exact name Pi registers the tool under.
+    """
+    meta = agent.meta
+    restrictions = parse_restrictions(meta)
+    pairs: list[tuple[str, str]] = [
+        ("name", agent.stem),
+        ("description", _pi_string(str(meta.get("description", "")))),
+    ]
+    effort = pi_effort(meta)
+    if effort is not None:
+        pairs.append(("thinking", effort))
+    if restrictions.allowlist:
+        denied_servers = {ref.server for ref in restrictions.denied_mcp if ref.tool is None}
+        tools = {tool for name in restrictions.allowed for tool in CLAUDE_TO_PI[name]}
+        tools |= {
+            f"mcp:{ref.server}/{ref.tool}" if ref.tool else f"mcp:{ref.server}"
+            for ref in restrictions.allowed_mcp
+            if ref.server not in denied_servers
+        }
+        pairs.append(("tools", ", ".join(sorted(tools))))
+    excluded = {tool for name in restrictions.denied for tool in CLAUDE_TO_PI[name]}
+    excluded |= {_pi_mcp_name(ref.server, ref.tool) for ref in restrictions.denied_mcp if ref.tool}
+    if excluded:
+        pairs.append(("excludeTools", ", ".join(sorted(excluded))))
+    skills = tool_names(meta.get("skills"))
+    if skills:
+        pairs.append(("skills", ", ".join(skills)))
+        pairs.append(("inheritSkills", "true"))
+    if "include-custom-instructions" in meta:
+        inherit = bool(meta["include-custom-instructions"])
+        pairs.append(("inheritProjectContext", "true" if inherit else "false"))
+    return Rendered(_pi_frontmatter(pairs) + agent.body, tuple(pi_warnings(restrictions)))
+
+
+def _pi_frontmatter(pairs: Sequence[tuple[str, str]]) -> str:
+    """A `---`-fenced block of `key: value` lines, written as pi-subagents reads them.
+
+    Values go out unquoted (strings are quoted by `_pi_string` where needed):
+    pi-subagents parses frontmatter line by line, not as YAML.
+    """
+    return "\n".join(["---", *(f"{key}: {value}" for key, value in pairs), "---"]) + "\n"
+
+
+def _pi_string(value: str) -> str:
+    """`value` in double quotes for pi-subagents' frontmatter.
+
+    pi-subagents reads frontmatter line by line and strips outer quotes without
+    unescaping, so a quote, backslash or newline cannot be expressed and is
+    rejected.
+    """
+    if any(char in value for char in '"\\\n'):
+        raise RenderError(
+            f"pi-subagents cannot read a quote, backslash or newline in {value[:40]!r}"
+        )
+    return f'"{value}"'
+
+
+# --- Codex -----------------------------------------------------------------
 
 
 def codex_model(meta: Mapping[str, object]) -> str | None:
@@ -299,221 +565,43 @@ def codex_model(meta: Mapping[str, object]) -> str | None:
     return value
 
 
-def codex_sandbox(meta: Mapping[str, object]) -> str | None:
-    """The role's `sandbox_mode`: the source's own value, else read-only for a no-write agent.
+def codex_effort(meta: Mapping[str, object]) -> str | None:
+    """The Codex role's `model_reasoning_effort`."""
+    return _effort(meta, "codex")
+
+
+def codex_sandbox(restrictions: Restrictions, *, explicit: object) -> str | None:
+    """The role's `sandbox_mode`: `explicit`, the source's own, else read-only for no writes.
 
     An agent writes nothing when it denies both file writers, or when its
     allowlist names neither. Codex cannot take any narrower restriction.
     """
-    value = meta.get("sandbox_mode")
-    if value is not None:
-        if value not in CODEX_SANDBOXES:
+    if explicit is not None:
+        if explicit not in CODEX_SANDBOXES:
             raise RenderError(f"`sandbox_mode` must be one of {', '.join(CODEX_SANDBOXES)}")
-        return str(value)
-    limits = restrictions(meta)
-    if limits.denied >= FILE_WRITERS:
+        return str(explicit)
+    if restrictions.denied >= FILE_WRITERS:
         return "read-only"
-    if limits.allowlist and not CODEX_SANDBOXED & set(limits.allowed):
+    if restrictions.allowlist and not CODEX_SANDBOXED & set(restrictions.allowed):
         return "read-only"
     return None
 
 
-def _metadata_model(meta: Mapping[str, object], harness: str) -> object:
-    metadata = meta.get("metadata")
-    models = metadata.get("models") if isinstance(metadata, dict) else None
-    return models.get(harness) if isinstance(models, dict) else None
-
-
-def _effort(meta: Mapping[str, object]) -> str | None:
-    value = meta.get("reasoning-effort", meta.get("effort"))
-    return None if value is None else str(value)
-
-
-# --- Copilot ---------------------------------------------------------------
-
-
-def copilot_tools(
-    meta: Mapping[str, object], servers: Iterable[str]
-) -> tuple[list[str] | None, list[str]]:
-    """The Copilot `tools` list for an agent (None to leave it unrestricted), and warnings.
-
-    Copilot has no denylist, so a `disallowedTools` agent gets an allowlist:
-    every alias group it keeps plus every MCP server known at pack time. A
-    server the user added themselves is therefore missing from a restricted
-    agent on Copilot, and a single denied MCP tool can only drop its whole
-    server. No `strict-tools-list`: probed on Copilot CLI 1.0.117, a list
-    without it already withholds every group it leaves out.
-    """
-    limits = restrictions(meta)
-    if not limits.restricted:
-        return None, []
-    warnings: list[str] = []
-    if limits.allowlist:
-        groups = {CLAUDE_TO_COPILOT[name] for name in limits.allowed}
-        mcp = set(limits.allowed_mcp)
-    else:
-        groups = set(COPILOT_GROUPS)
-        mcp = {McpRef(server) for server in {*servers, COPILOT_GITHUB_MCP}}
-    groups -= {CLAUDE_TO_COPILOT[name] for name in limits.denied}
-    # A Copilot subagent can hand work to another agent; one that may not edit
-    # or run commands must not be able to delegate the edit instead. An agent
-    # that names its subagents (`agents:`) or allows `Task` is delegating on
-    # purpose.
-    delegates = bool(meta.get("agents")) or "agent" in {
-        CLAUDE_TO_COPILOT[n] for n in limits.allowed
-    }
-    if not {"edit", "execute"} <= groups and not delegates:
-        groups.discard("agent")
-
-    for ref in limits.denied_mcp:
-        if ref.tool is None:
-            mcp = {kept for kept in mcp if kept.server != ref.server}
-        elif ref in mcp:
-            mcp.discard(ref)
-        elif McpRef(ref.server) in mcp:
-            mcp.discard(McpRef(ref.server))
-            warnings.append(
-                f"Copilot cannot deny one MCP tool; `{ref.server}/{ref.tool}` is denied by "
-                f"dropping the whole `{ref.server}` server from the agent's allowlist"
-            )
-    entries = [f"{ref.server}/{ref.tool or '*'}" for ref in sorted(mcp)]
-    return [group for group in COPILOT_GROUPS if group in groups] + entries, warnings
-
-
-def render_copilot(agent: Agent, *, servers: Iterable[str]) -> Rendered:
-    """The Copilot CLI copy of an agent, frontmatter rewritten, body unchanged."""
-    meta = agent.meta
-    pairs: list[tuple[str, object]] = [(key, meta[key]) for key in COPILOT_KEEP if key in meta]
-    models = copilot_models(meta)
-    if models:
-        pairs.append(("model", models))
-    effort = _effort(meta)
-    if effort is not None:
-        if effort not in COPILOT_EFFORTS:
-            raise RenderError(f"{agent.stem}: effort {effort!r} is not a Copilot level")
-        pairs.append(("reasoning-effort", effort))
-    tools, warnings = copilot_tools(meta, servers)
-    if tools is not None:
-        pairs.append(("tools", tools))
-    return Rendered(_emit_yaml(pairs) + agent.body, _named(agent.stem, warnings))
-
-
-def _emit_yaml(pairs: Sequence[tuple[str, object]]) -> str:
-    """Frontmatter with every string JSON-quoted, which is valid YAML as written."""
-    lines = ["---"]
-    for key, value in pairs:
-        if isinstance(value, bool):
-            lines.append(f"{key}: {'true' if value else 'false'}")
-        elif isinstance(value, list):
-            lines.append(f"{key}:")
-            lines.extend(f"  - {json.dumps(str(item), ensure_ascii=False)}" for item in value)
-        elif isinstance(value, dict):
-            lines.append(f"{key}: {json.dumps(value, ensure_ascii=False)}")
-        else:
-            lines.append(f"{key}: {json.dumps(str(value), ensure_ascii=False)}")
-    lines.append("---")
-    return "\n".join(lines) + "\n"
-
-
-def _named(stem: str, warnings: Iterable[str]) -> tuple[str, ...]:
-    return tuple(f"{stem}: {warning}" for warning in warnings)
-
-
-# --- Pi --------------------------------------------------------------------
-
-
-def _pi_mcp_name(server: str, tool: str) -> str:
-    """The name Pi registers an MCP tool under, which `excludeTools` matches exactly."""
-    return f"mcp__{_PI_UNSAFE.sub('_', server)}__{_PI_UNSAFE.sub('_', tool)}"
-
-
-def pi_warnings(meta: Mapping[str, object]) -> list[str]:
-    """What a Pi copy cannot carry: `excludeTools` takes exact names, not a whole server.
-
-    This matters only with pi-mcp-adapter, which hands a subagent without
-    `tools` its configured MCP tools; Pi's built-in MCP gives a subagent only
-    the tools its `mcp:` selectors name (pi-subagents 0.90.0, observed).
-    """
-    return [
-        f"Pi cannot exclude a whole MCP server; with pi-mcp-adapter, `{ref.server}` "
-        "stays available to the agent"
-        for ref in restrictions(meta).denied_mcp
-        if ref.tool is None
-    ]
-
-
-def render_pi(agent: Agent) -> Rendered:
-    """The pi-subagents copy of an agent.
-
-    No `model`: Pi model IDs depend on the provider the user is signed into, so
-    the agent inherits the session model unless the user sets
-    `agentOverrides.<name>.model`. An MCP allowlist entry is pi-subagents'
-    `mcp:server/tool` selector; an MCP denial is the exact name Pi registers.
-    pi-subagents reads frontmatter line by line and strips outer quotes
-    without unescaping, hence the string check.
-    """
-    meta = agent.meta
-    limits = restrictions(meta)
-    pairs: list[tuple[str, str]] = [
-        ("name", agent.stem),
-        ("description", _pi_string(agent.stem, str(meta.get("description", "")))),
-    ]
-    effort = _effort(meta)
-    if effort is not None:
-        pairs.append(("thinking", effort))
-    if limits.allowlist:
-        denied_servers = {ref.server for ref in limits.denied_mcp if ref.tool is None}
-        tools = {tool for name in limits.allowed for tool in CLAUDE_TO_PI[name]}
-        tools |= {
-            f"mcp:{ref.server}/{ref.tool}" if ref.tool else f"mcp:{ref.server}"
-            for ref in limits.allowed_mcp
-            if ref.server not in denied_servers
-        }
-        pairs.append(("tools", ", ".join(sorted(tools))))
-    excluded = {tool for name in limits.denied for tool in CLAUDE_TO_PI[name]}
-    excluded |= {_pi_mcp_name(ref.server, ref.tool) for ref in limits.denied_mcp if ref.tool}
-    if excluded:
-        pairs.append(("excludeTools", ", ".join(sorted(excluded))))
-    skills = tool_names(meta.get("skills"))
-    if skills:
-        pairs.append(("skills", ", ".join(skills)))
-        pairs.append(("inheritSkills", "true"))
-    if "include-custom-instructions" in meta:
-        inherit = bool(meta["include-custom-instructions"])
-        pairs.append(("inheritProjectContext", "true" if inherit else "false"))
-    lines = ["---", *(f"{key}: {value}" for key, value in pairs), "---"]
-    text = "\n".join(lines) + "\n" + agent.body
-    return Rendered(text, _named(agent.stem, pi_warnings(meta)))
-
-
-def _pi_string(stem: str, value: str) -> str:
-    if any(char in value for char in '"\\\n'):
-        raise RenderError(
-            f"{stem}: pi-subagents cannot read a quote, backslash or newline in {value[:40]!r}"
-        )
-    return f'"{value}"'
-
-
-# --- Codex -----------------------------------------------------------------
-
-
-def render_codex(agent: Agent, *, plugin_of: Mapping[str, str]) -> Rendered:
+def render_codex(agent: Agent, *, plugin_id_by_server: Mapping[str, str]) -> Rendered:
     """The Codex role TOML for an agent.
 
     Codex plugins carry no agents yet (openai/codex#18988), so this copy waits
     in the bundle for that; until then it is what a user copies into
     `.codex/agents/`. Keys are Codex's own (`codex-rs` config schema): the role
     file takes `name`, `description` and any config key, and rejects unknown
-    ones. `plugin_of` maps an MCP server to the `<plugin>@<marketplace>` that
-    contributes it: a bundled server's tool policy lives under that plugin.
+    ones. `plugin_id_by_server` maps an MCP server to the `<plugin>@<marketplace>`
+    that contributes it: a bundled server's tool policy lives under that plugin.
     """
     meta = agent.meta
-    limits = restrictions(meta)
+    restrictions = parse_restrictions(meta)
     instructions = agent.body.strip()
     if not instructions:
-        raise RenderError(
-            f"{agent.stem}: Codex requires a non-empty body as developer_instructions"
-        )
+        raise RenderError("Codex requires a non-empty body as developer_instructions")
     role: dict[str, object] = {
         "name": agent.stem,
         "description": str(meta.get("description", "")),
@@ -522,47 +610,55 @@ def render_codex(agent: Agent, *, plugin_of: Mapping[str, str]) -> Rendered:
     model = codex_model(meta)
     if model:
         role["model"] = model
-    effort = _effort(meta)
+    effort = codex_effort(meta)
     if effort is not None:
         role["model_reasoning_effort"] = effort
     warnings: list[str] = []
-    lost = set(limits.denied)
-    sandbox = codex_sandbox(meta)
+    unenforced = set(restrictions.denied)
+    sandbox = codex_sandbox(restrictions, explicit=meta.get("sandbox_mode"))
     if sandbox is not None:
         role["sandbox_mode"] = sandbox
     if sandbox == "read-only":
-        lost -= CODEX_SANDBOXED
-    if lost:
-        names = ", ".join(sorted(lost))
+        # A read-only sandbox already blocks the file-writing tools.
+        unenforced -= CODEX_SANDBOXED
+    if unenforced:
+        names = ", ".join(sorted(unenforced))
         warnings.append(f"Codex has no per-tool switch, so the role keeps {names}")
-    if limits.allowed:
+    if restrictions.allowed:
         warnings.append(
             "Codex cannot limit built-in tools to an allowlist; only the MCP part applies"
         )
 
-    policies = _codex_mcp_policies(limits, plugin_of, warnings)
+    policies, unplaced = _codex_policy_by_plugin(restrictions, plugin_id_by_server)
+    warnings.extend(unplaced)
     if policies:
         role["plugins"] = policies
-    return Rendered(toml_writer.dumps(role), _named(agent.stem, warnings))
+    return Rendered(toml_writer.dumps(role), tuple(warnings))
 
 
-def _codex_server_policies(
-    limits: Restrictions, known: Iterable[str]
+def _codex_policy_by_server(
+    restrictions: Restrictions, *, known_servers: Iterable[str]
 ) -> dict[str, dict[str, object]]:
-    """Each restricted MCP server's Codex policy: `enabled`, `enabled_tools`, `disabled_tools`."""
+    """Each restricted MCP server's Codex policy: `enabled`, `enabled_tools`, `disabled_tools`.
+
+    `known_servers` are the servers some package declares, the ones an
+    allowlist has to switch off by name.
+    """
     disabled: set[str] = set()
     enabled_tools: dict[str, set[str]] = {}
     disabled_tools: dict[str, set[str]] = {}
-    if limits.allowlist:
-        whole = {ref.server for ref in limits.allowed_mcp if ref.tool is None}
-        for ref in limits.allowed_mcp:
+    if restrictions.allowlist:
+        whole = {ref.server for ref in restrictions.allowed_mcp if ref.tool is None}
+        for ref in restrictions.allowed_mcp:
             if ref.tool and ref.server not in whole:
                 enabled_tools.setdefault(ref.server, set()).add(ref.tool)
         # Claude's allowlist removes every MCP server it does not name.
         disabled |= {
-            server for server in known if server not in whole and server not in enabled_tools
+            server
+            for server in known_servers
+            if server not in whole and server not in enabled_tools
         }
-    for ref in limits.denied_mcp:
+    for ref in restrictions.denied_mcp:
         if ref.tool is None:
             disabled.add(ref.server)
         else:
@@ -580,45 +676,55 @@ def _codex_server_policies(
     return policies
 
 
-def _codex_mcp_policies(
-    limits: Restrictions, plugin_of: Mapping[str, str], warnings: list[str]
-) -> dict[str, object]:
-    """The role's `plugins.<plugin>.mcp_servers.<server>` tables.
+def _codex_policy_by_plugin(
+    restrictions: Restrictions, plugin_id_by_server: Mapping[str, str]
+) -> tuple[dict[str, object], list[str]]:
+    """The role's `plugins.<plugin>.mcp_servers.<server>` tables, and warnings.
 
     A bundled MCP server is contributed by a plugin, and Codex keeps its tool
     policy under that plugin rather than under a top-level `mcp_servers` entry,
     which would have to define the server's transport.
     """
     by_plugin: dict[str, dict[str, object]] = {}
-    for server, policy in _codex_server_policies(limits, plugin_of).items():
-        plugin = plugin_of.get(server)
+    warnings: list[str] = []
+    policies = _codex_policy_by_server(restrictions, known_servers=plugin_id_by_server.keys())
+    for server, policy in policies.items():
+        plugin = plugin_id_by_server.get(server)
         if plugin is None:
             warnings.append(
                 f"MCP server `{server}` is not declared by any package; Codex policy skipped"
             )
             continue
         by_plugin.setdefault(plugin, {})[server] = policy
-    return {plugin: {"mcp_servers": servers} for plugin, servers in by_plugin.items()}
+    return {plugin: {"mcp_servers": servers} for plugin, servers in by_plugin.items()}, warnings
 
 
-# --- Links -----------------------------------------------------------------
+# --- Every harness ----------------------------------------------------------
 
 
-def relink(text: str, *, source_dir: Path, target_dir: Path) -> str:
-    """Rewrite relative Markdown links so they resolve from `target_dir`.
+def lint(agent: Agent) -> tuple[list[str], list[str]]:
+    """(errors, warnings) the three renderers produce for `agent`, without a pack.
 
-    A copy one level deeper (`com.github.copilot/commands/`) would otherwise
-    point its `../skills/...` links at a directory that does not exist.
-    URLs, anchors and absolute paths are left alone.
+    It runs the renderers themselves, so the frontmatter gate cannot pass what
+    the packer would refuse. The package's MCP servers are unknown here, so the
+    servers the agent names count as installed; a denied single MCP tool then
+    yields the same Copilot warning as packing.
     """
-
-    def fix(match: re.Match[str]) -> str:
-        target = match.group(2)
-        if re.match(r"^(?:[a-z][a-z0-9+.-]*:|#|/)", target):
-            return match.group(0)
-        path, sep, fragment = target.partition("#")
-        resolved = os.path.normpath(source_dir / path)
-        moved = Path(os.path.relpath(resolved, target_dir)).as_posix()
-        return f"{match.group(1)}({moved}{sep}{fragment})"
-
-    return _LINK.sub(fix, text)
+    try:
+        restrictions = parse_restrictions(agent.meta)
+    except RenderError as error:
+        return [str(error)], []
+    named = sorted({ref.server for ref in (*restrictions.allowed_mcp, *restrictions.denied_mcp)})
+    renderers: tuple[Callable[[Agent], Rendered], ...] = (
+        partial(render_copilot, mcp_servers=named),
+        render_pi,
+        partial(render_codex, plugin_id_by_server=dict.fromkeys(named, "lint@lint")),
+    )
+    errors: list[str] = []
+    warnings: list[str] = []
+    for render in renderers:
+        try:
+            warnings.extend(render(agent).warnings)
+        except RenderError as error:
+            errors.append(str(error))
+    return list(dict.fromkeys(errors)), list(dict.fromkeys(warnings))
