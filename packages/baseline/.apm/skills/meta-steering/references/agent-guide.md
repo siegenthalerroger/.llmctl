@@ -57,24 +57,24 @@ One `*.agent.md` serves every target, so every key reaches every Copilot runtime
 - `disallowedTools`, `permissionMode`, `maxTurns`
 - `skills`, `mcpServers`, `hooks`, `memory`, `background`, `isolation`, `color`, `initialPrompt`, `omitClaudeMd`, `experimental`
 
-**Codex contract:** TOML `name`, `description`, `developer_instructions`, plus session keys such as `model`, `model_reasoning_effort`, `sandbox_mode` and `mcp_servers`. APM 0.39.2 delivers `name`, `description`, `model`, `model_reasoning_effort` and the body; a Claude alias in `model` arrives as written (see [Codex fields](./agent-frontmatter.md#codex-fields)). The marketplace bundle renders a complete role instead, with `model` from `metadata.models.codex` ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)), which waits there until Codex plugins carry agents. Author a valid native control such as `sandbox_mode: read-only` in source anyway (case 2 on Claude and Copilot; the bundle's role uses it), with a comment that APM does not deliver it, and restate the intent in the body.
+**Codex contract:** TOML `name`, `description`, `developer_instructions`, plus session keys such as `model`, `model_reasoning_effort`, `sandbox_mode` and `mcp_servers`. APM 0.39.2 delivers `name`, `description`, `model`, `model_reasoning_effort` and the body; a Claude alias in `model` arrives as written (see [Codex fields](./agent-frontmatter.md#codex-fields)). The packer writes a complete role into the marketplace bundle instead, with `model` from `metadata.models.codex` ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)), which waits there until Codex plugins carry agents. Author a valid native control such as `sandbox_mode: read-only` in source anyway (case 2 on Claude and Copilot; the bundle's role uses it), with a comment that APM does not deliver it, and restate the intent in the body.
 
 **Dual discovery of `.claude/agents/`.** Copilot CLI loads project agents from ".github/agents/ or .claude/agents/", and "The `.github/agents/` convention takes precedence over `.claude/agents/` at the same level." VS Code also reads `.claude/agents/` and "maps Claude-specific tool names to the corresponding VS Code tools." APM writes both directories, so each Copilot runtime discovers two copies of every agent. CLI precedence picks the `.github/` copy; whether VS Code lists both is not established. Keep the two copies identical (never hand-edit a deployed one) so whichever wins behaves the same.
 
 ### Tools field
 
-**Restrict with `disallowedTools:`. Write `tools:` only for an agent that must have exactly a fixed set, and then only from names every route reads the same way:** Claude Code tool names that Copilot documents as aliases, and MCP tools (`mcp__server`, `mcp__server__tool`). The frontmatter gate refuses any other entry.
+**Restrict with `disallowedTools:`. Write `tools:` only for an agent that must have exactly a fixed set, and then only from:** Claude Code tool names that Copilot documents as aliases (safe on every route), and MCP tools (`mcp__server`, `mcp__server__tool`; rendered per harness in the marketplace bundle, lost on Copilot through `apm install`). The frontmatter gate refuses any other entry.
 
-- **Why a denylist.** Claude's `tools:` is a strict allowlist: it drops everything it does not list, including MCP tools, `Skill` and `ToolSearch`. It refuses to spawn when no entry resolves ("would be spawned with zero tools — refusing", verified against a live harness), and when only some entries resolve it spawns quietly with just those ([Claude Code errors](https://code.claude.com/docs/en/errors)). `disallowedTools:` removes only what it names, keeps the rest, and renders for every harness: the Copilot copy's `tools` allowlist, the Pi copy's `excludeTools`, the Codex role's `sandbox_mode` and MCP policies ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)). Example: `disallowedTools: Edit, Write, NotebookEdit` for a read-only agent.
+- **Why a denylist.** Claude's `tools:` is a strict allowlist: it drops everything it does not list, including MCP tools, `Skill` and `ToolSearch`. It refuses to spawn when no entry resolves ("would be spawned with zero tools — refusing", verified against a live harness), and when only some entries resolve it spawns quietly with just those ([Claude Code errors](https://code.claude.com/docs/en/errors)). `disallowedTools:` removes only what it names, keeps the rest, and renders for every harness ([what each copy gets](./frontmatter-deploy.md#bundle-renderings)). Example: `disallowedTools: Edit, Write, NotebookEdit` for a read-only agent.
 - **Why only aliases (case 3 otherwise).** APM copies agent frontmatter verbatim, so through `apm install` Claude and Copilot receive the same `tools:` value. A Copilot-vocabulary list (`read`, `search`, `server/tool`) resolves to nothing on Claude. Copilot documents case-insensitive compatible aliases (`Bash`/`shell` → `execute`, `Read` → `read`, `Edit`/`Write`/`NotebookEdit` → `edit`, `Grep`/`Glob` → `search`, `WebSearch`/`WebFetch` → `web`, `TodoWrite` → `todo`, `Task` → `agent`) and states "All unrecognized tool names are ignored" ([configuration reference](https://docs.github.com/en/copilot/reference/custom-agents-configuration#tool-aliases)), so a list of those names means the same on both. Claude's current `Agent` tool is **not** in the table (`Task` is). Tracked at microsoft/apm [#2108](https://github.com/microsoft/apm/issues/2108).
-- **MCP tools in `tools:`.** The bundle renders `mcp__server__tool` as Copilot's `server/tool` and Pi's `mcp:server/tool` (both observed enforced). Through `apm install`, Copilot ignores the `mcp__…` names, so the agent loses those tools there. On Pi with its built-in MCP, a selected server the user has not configured fails the agent's launch.
-- **Denying MCP.** `mcp__server` denies a whole server on every harness. `mcp__server__tool` denies one tool on Claude, Pi and Codex. Copilot cannot deny one tool, so the bundle drops the whole server from that agent's allowlist and the pack logs a warning.
-- **Copilot allowlist gap (accepted).** Copilot agents have no denylist, so the renderer inverts `disallowedTools` into a `tools` allowlist. That list can only name MCP servers known at pack time: every package's `dependencies.mcp` plus `github-mcp-server`. A restricted agent on Copilot therefore loses the user's own MCP servers. An unrestricted agent gets no `tools` key and keeps everything. The source is written for Claude first, so the gap stays.
+- **MCP tools in `tools:`.** The packer renders them for each harness (observed enforced on Copilot and Pi). Through `apm install`, Copilot ignores the `mcp__…` names, so the agent loses those tools there. On Pi with its built-in MCP, a selected server the user has not configured fails the agent's launch.
+- **Denying MCP.** `mcp__server` denies a whole server, `mcp__server__tool` one tool. Copilot cannot deny one tool, so it loses the whole server, with a warning.
+- **Copilot allowlist gap (accepted).** A restricted agent on Copilot loses the user's own MCP servers; see [bundle renderings](./frontmatter-deploy.md#bundle-renderings).
 - **Restate the restriction in the body.** `apm install` delivers no rendering, a Codex role does not yet get its own sandbox on spawn, and an agent that keeps its shell can write through it on every harness.
 - **Copilot effect:** in a marketplace bundle, the rendered `tools` list is enforced (observed: a read-only agent had no edit tool and no delegation tool). Through `apm install` there is no rendering, and with `tools:` absent Copilot grants all tools.
 - **Resolution order (Claude):** "If both are set, `disallowedTools` is applied first, then `tools` is resolved against the remaining pool."
 - **Spawn allowlist (Claude):** `Agent(worker, researcher)` inside `tools` restricts which subagents may be spawned **only** for an agent run as the main thread with `claude --agent`; "In a subagent definition … any type list inside the parentheses is ignored." It lives in `tools:`, so it never belongs in a dual-deployed file.
-- **Codex:** `apm install` drops `tools` and `disallowedTools` with a warning. The bundle's Codex role carries what Codex can express: `sandbox_mode = "read-only"` when Edit and Write are denied, and per-server MCP policies. Any other denied tool stays available there, with a pack warning.
+- **Codex:** `apm install` drops `tools` and `disallowedTools` with a warning. The bundle's Codex role can switch off writes and MCP servers or tools, nothing finer; any other denied tool stays available, with a packer warning.
 
 ### Model field
 
@@ -85,11 +85,11 @@ So the source keeps Claude's value in `model`, and the other harnesses get their
 | Harness | Model | Effort |
 |---|---|---|
 | Claude Code | top-level `model` (alias) | `effort` |
-| Copilot CLI | `metadata.models.copilot`, rendered as the Copilot copy's `model` list | `reasoning-effort` (same value) |
-| Codex | `metadata.models.codex`, one slug, rendered as the role's `model`; absent for a `FREE` profile, so the role runs on the session model | rendered as `model_reasoning_effort` |
-| Pi | none: the user sets `agentOverrides.<name>.model` | rendered as `thinking` |
+| Copilot CLI | `metadata.models.copilot` (a list) → the Copilot copy's `model` | `reasoning-effort` (same value as `effort`) |
+| Codex | `metadata.models.codex` (one slug) → the role's `model`; absent when `modelProfile.cost` is `FREE` (Codex has no free model), so the role runs on the session model | `reasoning-effort` (else `effort`) → `model_reasoning_effort` |
+| Pi | none: the user sets `agentOverrides.<name>.model` | `reasoning-effort` (else `effort`) → `thinking` |
 
-The remaining providers stay a **non-functional comment**. Do not restate the maps here; the frontmatter gate refuses a non-Claude `model`, a `metadata.models.copilot` that is not a list of IDs, and a `metadata.models.codex` that is not one non-Claude slug.
+The unify-chat-provider candidates stay a **non-functional comment**. Do not restate the maps here; the frontmatter gate refuses a non-Claude `model`, a `metadata.models.copilot` that is not a list of IDs, a `metadata.models.codex` that is not one non-Claude slug, and an effort level one of the harnesses lacks (one `reasoning-effort` reaches Copilot, Pi and Codex).
 
 ### Dual-compatible frontmatter example
 
@@ -103,17 +103,18 @@ include-custom-instructions: true   # Copilot CLI; case 2 elsewhere
 model: sonnet          # from modelProfile (meta-update-models)
 effort: low            # from modelProfile (meta-update-models)
 disallowedTools: Edit, Write, NotebookEdit   # rendered for Copilot, Pi and Codex too
-# Copilot CLI fields
-reasoning-effort: low  # = effort (meta-update-models)
-# Codex fields — APM does not deliver these to Codex today (case 2)
+# Codex fields — rendered into the bundle's Codex role; `apm install` does not deliver them
 sandbox_mode: read-only
-# Other providers — NON-FUNCTIONAL, for reference only.
+# Copilot CLI, Pi and Codex fields (rendered by the packer)
+reasoning-effort: low  # = effort (meta-update-models)
+# unify-chat-provider candidates — NON-FUNCTIONAL, for reference only.
 # Regenerated by meta-update-models from metadata.modelProfile:
 #   - Example Claude Model (unify-chat-provider)
+# Metadata fields — the packer renders `models` for Copilot CLI and Codex
 metadata:
   models:
-    copilot: [example-copilot-model-id]   # rendered as the Copilot copy's `model`
-    codex: example-openai-slug            # rendered as the Codex role's `model`
+    copilot: [example-copilot-model-id]   # the Copilot copy's `model`
+    codex: example-openai-slug            # the Codex role's `model`
   modelProfile:
     specialisation: NONE
     cost: MEDIUM
