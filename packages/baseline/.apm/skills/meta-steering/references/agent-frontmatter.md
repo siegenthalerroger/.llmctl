@@ -267,7 +267,7 @@ The frontmatter gate (`llmctl-check-frontmatter`) enforces rules 3 and 4; the re
 3. **tools** / **disallowedTools**:
    - `tools`: absent in a dual-deployed file, or only Copilot-aliased Claude tool names and MCP tools
    - `disallowedTools`: every entry mapped
-   - a denied single MCP tool is a warning: Copilot drops the whole server
+   - a denied single MCP tool of a server the Copilot copy grants whole (`s/*`) is a warning: Copilot drops that server
 4. **model** / **effort** / **reasoning-effort** / **metadata.models**: resolved by `meta-update-models` from `metadata.modelProfile`
    - `model`: a Claude alias, `claude-…` ID or `inherit`
    - `effort` / `reasoning-effort`: the same level, one every harness accepts (`low`…`max`)
