@@ -15,7 +15,7 @@ APM copies the file verbatim and has declined to translate it (microsoft/apm#332
 that harness's manifest at it. The Claude row is the source, which APM ships
 as is; the other three each have a section below.
 
-Each harness accessor (`copilot_models`, `pi_effort`, `codex_sandbox`, ...)
+Each harness accessor (`copilot_models`, `pi_effort`, `codex_role_sandbox_mode`, ...)
 checks the values it reads against that harness's vocabulary and raises
 `RenderError`. The frontmatter gate calls `lint`, which runs the renderers
 themselves, so the gate and the packer cannot disagree about a value.
@@ -58,7 +58,7 @@ __all__ = [
     "agent_stem",
     "codex_effort",
     "codex_model",
-    "codex_sandbox",
+    "codex_role_sandbox_mode",
     "copilot_effort",
     "copilot_models",
     "copilot_tools",
@@ -148,12 +148,12 @@ CLAUDE_TO_PI: Final[Mapping[str, tuple[str, ...]]] = {
     "Agent": ("subagent",),
 }
 
-# Denying both makes an agent read-only, the one restriction Codex can enforce
-# (`sandbox_mode`). It has no per-tool switch for anything narrower.
+# Denying both renders a Codex role with `sandbox_mode = "read-only"`, the only
+# switch a role has for built-in tools; there is none for anything narrower.
 READ_ONLY_IF_DENIED: Final = frozenset({"Edit", "Write"})
-# Every Claude tool that writes a file. Codex's read-only sandbox blocks all of
-# them, so an allowlist naming none of them is read-only, and denying them on a
-# read-only role needs no warning.
+# Every Claude tool that writes a file. An allowlist naming none of them also
+# renders `read-only`, and a role written as `read-only` needs no warning for
+# denying them, since that mode covers all of them.
 FILE_WRITE_TOOLS: Final = frozenset({"Edit", "MultiEdit", "Write", "NotebookEdit"})
 CODEX_SANDBOX_MODES: Final = ("read-only", "workspace-write", "danger-full-access")
 
@@ -610,12 +610,14 @@ def codex_effort(meta: Mapping[str, object]) -> str | None:
     return _effort(meta, "codex")
 
 
-def codex_sandbox(restrictions: Restrictions, *, explicit: object) -> str | None:
-    """The role's `sandbox_mode`: `explicit`, the source's own, else read-only for no writes.
+def codex_role_sandbox_mode(restrictions: Restrictions, *, explicit: object) -> str | None:
+    """The `sandbox_mode` value to write into the role TOML, or None to write none.
 
-    An agent writes nothing when it denies every tool in `READ_ONLY_IF_DENIED`,
-    or when its allowlist names none of `FILE_WRITE_TOOLS`. Codex cannot take
-    any narrower restriction.
+    `explicit`, the source's own `sandbox_mode`, wins. Without it, emit
+    `read-only` when both Edit and Write are denied (`READ_ONLY_IF_DENIED`) or
+    the allowlist contains no file-writing tool (`FILE_WRITE_TOOLS`). This only
+    chooses the value written: Codex 0.172.0 runs a spawned role in its
+    parent's sandbox (openai/codex#45482).
     """
     if explicit is not None:
         if explicit not in CODEX_SANDBOX_MODES:
@@ -656,11 +658,11 @@ def render_codex(agent: Agent, *, plugin_id_by_server: Mapping[str, str]) -> Ren
         role["model_reasoning_effort"] = effort
     warnings: list[str] = []
     unenforced = set(restrictions.denied)
-    sandbox = codex_sandbox(restrictions, explicit=meta.get("sandbox_mode"))
+    sandbox = codex_role_sandbox_mode(restrictions, explicit=meta.get("sandbox_mode"))
     if sandbox is not None:
         role["sandbox_mode"] = sandbox
     if sandbox == "read-only":
-        # A read-only sandbox already blocks the file-writing tools.
+        # `read-only` covers the file-writing tools, so denying them needs no warning.
         unenforced -= FILE_WRITE_TOOLS
     if unenforced:
         names = ", ".join(sorted(unenforced))
