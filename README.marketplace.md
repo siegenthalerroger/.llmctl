@@ -132,7 +132,7 @@ Start a new session after installation. `/agents` lists the plugin's agents as `
 
 ### Pi
 
-[Pi](https://github.com/earendil-works/pi) installs the whole marketplace as one package: every plugin's skills and commands, and its agents. It cannot install a single plugin; turn off what you do not want with `pi config`. Agents need the [pi-subagents](https://github.com/nicobailon/pi-subagents) extension.
+[Pi](https://github.com/earendil-works/pi) installs the whole marketplace as one package, with the skills, commands and agents of every plugin. It cannot install a single plugin; turn off what you do not want with `pi config`. Agents need the [pi-subagents](https://github.com/nicobailon/pi-subagents) extension.
 
 ```sh
 pi install git:github.com/siegenthalerroger/.llmctl-marketplace
@@ -141,10 +141,10 @@ pi install npm:pi-subagents
 
 ### APM
 
-[APM](https://github.com/microsoft/apm#installation) installs these plugins from their source packages rather than from this marketplace: that is the full deploy, with each assistant's native agents, rules and MCP configuration. Recent APM versions also refuse or park the bundles here for some assistants. Follow the [source README's APM instructions](https://github.com/siegenthalerroger/.llmctl#deploy), for example:
+[APM](https://github.com/microsoft/apm#installation) installs these plugins from their source packages, not from this marketplace. That is the full deploy, with each assistant's native agents, rules and MCP configuration. Recent APM versions can install the bundles here only for GitHub Copilot. Follow the [source README's APM instructions](https://github.com/siegenthalerroger/.llmctl#deploy). A plugin's source directory is its name without `llmctl-`; for example, for `llmctl-baseline`:
 
 ```sh
-apm install siegenthalerroger/.llmctl/packages/ops --target claude
+apm install siegenthalerroger/.llmctl/packages/baseline --target claude
 ```
 
 ## What to expect
@@ -154,21 +154,23 @@ Skills and commands are the main content to expect from these bundles everywhere
 | Assistant | Agents | Model and effort per agent | Tool limits per agent |
 | --- | --- | --- | --- |
 | Claude Code, Claude Desktop, Cowork | Yes (not in Claude chat) | Yes | Yes |
-| GitHub Copilot CLI and app | Yes | Yes, from the agent's model list; if you have none of them, your session's model | Yes |
-| Pi, with pi-subagents | Yes | Effort yes; model is your session's unless you set one (below) | Yes |
-| Codex, ChatGPT desktop | Not yet: Codex plugins cannot carry agents. Each plugin with agents includes them as Codex agent files in `com.openai/agents/`; copy one into your project's `.codex/agents/` | Yes, once copied | No: Codex runs an agent with your session's permissions |
+| GitHub Copilot CLI and app | Yes | Yes¹ | Yes |
+| Pi, with pi-subagents | Yes | Effort only² | Yes |
+| Codex, ChatGPT desktop | Manual copy³ | Yes, once copied | No |
 
-A read-only agent keeps its shell on every assistant, so it relies on its own instructions not to change files through it.
+Plan and Code Reviewer are meant to be read-only but keep their shell, so only their own instructions stop them changing files through it. Explore has no shell on Claude, Copilot or Pi.
 
-In Pi, the Explore agent has no shell and no search tool, so it can only read files it is pointed at. In the Copilot CLI and app, an agent with tool limits can use only the MCP servers these plugins bring, plus GitHub's; servers you added yourself are left out. Agents without limits keep all of yours. In Pi, agents get no MCP tools unless you use pi-mcp-adapter.
+**GitHub Copilot.** ¹ Each agent uses the first model in its list that you can use, otherwise your session's model; `/subagents` changes it per agent. An agent with tool limits sees only these plugins' MCP servers plus GitHub's; agents without limits keep all of yours.
 
-To run an agent on a model of your choosing in Pi, set it in `~/.pi/agent/settings.json`:
+**Pi.** ² Agents run on your session's model unless you set one in `~/.pi/agent/settings.json`:
 
 ```json
 { "subagents": { "agentOverrides": { "explore": { "model": "provider/model-id" } } } }
 ```
 
-In the Copilot CLI, `/subagents` sets each agent's model.
+Explore has no shell or search tool there, so it can only read files it is pointed at. Agents get no MCP tools without pi-mcp-adapter.
+
+**Codex.** ³ Codex plugins cannot carry agents yet. Each plugin with agents includes them as Codex agent files: copy one from `plugins/<plugin>-<version>/com.openai/agents/<agent>.toml` in this repository into your project's `.codex/agents/`. Codex runs the agent with your session's permissions.
 
 ## Always-on instructions
 
