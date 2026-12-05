@@ -151,11 +151,11 @@ def update_package(
     because HEAD is not the tag its upstream publishes.
     """
     before = pins_at_head(ws, package.directory)
-    manifest_path = package.path / "apm.yml"
+    manifest_path = package.worktree_path / "apm.yml"
 
     problem = ""
     if not review_only:
-        result = apm(["update", "--yes", "--target", "claude"], package.path)
+        result = apm(["update", "--yes", "--target", "claude"], package.worktree_path)
         if result.returncode != 0:
             # It writes the manifest only after resolving every pin, so a
             # failure leaves the package as it was. Report it and carry on with
@@ -185,14 +185,14 @@ def update_package(
             log(f"       {label(key)}: no annotated tag upstream, moved to HEAD {head[:12]}")
             bumped = True
         if bumped:
-            result = apm(["install", "--target", "claude"], package.path)
+            result = apm(["install", "--target", "claude"], package.worktree_path)
             if result.returncode != 0:
                 raise WorkspaceError(
                     f"apm install failed in packages/{package.directory}\n{tail(result)}"
                 )
 
     after = workspace.pins_of(workspace.read_yaml(manifest_path))
-    lock = workspace.read_lock(package.path / "apm.lock.yaml")
+    lock = workspace.read_lock(package.worktree_path / "apm.lock.yaml")
     drift = workspace.diff_pins(
         after,
         workspace.locked_of(lock or {}),
@@ -232,7 +232,7 @@ def audit(package: Package, log: Log = print) -> None:
     arrives rather than what it does. This is the deterministic half of looking:
     the rest is reading the diff below.
     """
-    result = apm(["audit", "--ci", "--no-policy", "--no-fail-fast"], package.path)
+    result = apm(["audit", "--ci", "--no-policy", "--no-fail-fast"], package.worktree_path)
     if result.returncode == 0:
         log("       audit: clean")
     else:
@@ -319,7 +319,7 @@ def preview(packages: Sequence[Package], log: Log = print) -> None:
     for package in packages:
         log(f"\n[{package.directory}]")
         for command in (["outdated"], ["update", "--dry-run"]):
-            result = apm(command, package.path)
+            result = apm(command, package.worktree_path)
             log("  $ apm {}".format(" ".join(command)))
             for line in (result.stdout or "").split("\n"):
                 if line.strip():
@@ -365,7 +365,7 @@ def main(
             if found and installed:
                 audit(entry)
             if installed:
-                clean_install_output(entry.path)
+                clean_install_output(entry.worktree_path)
             moved.extend(found)
             print(f"       {len(found)} pin(s) moved")
     except WorkspaceError as exc:

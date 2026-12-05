@@ -241,7 +241,9 @@ def fetch_tags(repo: Path | str, log: Log | None = None) -> None:
 @dataclass(frozen=True)
 class Package:
     directory: str  # packages/<directory>
-    path: Path  # absolute, in the worktree even when `ref` is set
+    # Absolute, and in the worktree even when `ref` is set: read a package
+    # taken from git through `package_files`, never through this path.
+    worktree_path: Path
     name: str  # apm.yml `name:`
     manifest: dict  # the parsed apm.yml (round-trip map)
     ref: str | None = None  # the git commit the package was read at; None: the worktree
@@ -268,7 +270,11 @@ def packages(ws: Path | str, *, ref: str | None = None) -> list[Package]:
         name = data.get("name") if data else None
         if not name:
             raise WorkspaceError(f"{manifest}: missing name")
-        found.append(Package(entry.name, entry.resolve(), str(name), data))
+        found.append(
+            Package(
+                directory=entry.name, worktree_path=entry.resolve(), name=str(name), manifest=data
+            )
+        )
     return found
 
 
@@ -284,7 +290,13 @@ def _packages_at(ws: Path, ref: str) -> list[Package]:
             raise WorkspaceError(f"{ws / rel} at {ref}: missing name")
         directory = rel.split("/")[1]
         found.append(
-            Package(directory, (ws / "packages" / directory).resolve(), str(name), data, ref)
+            Package(
+                directory=directory,
+                worktree_path=(ws / "packages" / directory).resolve(),
+                name=str(name),
+                manifest=data,
+                ref=ref,
+            )
         )
     return found
 
@@ -319,8 +331,8 @@ def package_files(ws: Path | str, package: Package, pattern: str) -> dict[str, s
         found = files_at(ws, package.ref, prefix + pattern)
         return {rel.removeprefix(prefix): text for rel, text in found.items()}
     return {
-        path.relative_to(package.path).as_posix(): path.read_text(encoding="utf-8")
-        for path in sorted(package.path.glob(pattern))
+        path.relative_to(package.worktree_path).as_posix(): path.read_text(encoding="utf-8")
+        for path in sorted(package.worktree_path.glob(pattern))
         if path.is_file()
     }
 

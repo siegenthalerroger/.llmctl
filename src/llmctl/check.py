@@ -168,7 +168,7 @@ def gate_lockfiles(ctx: Context) -> Outcome:
                     package.directory, ", ".join(floating)
                 )
             )
-        lock = workspace.read_lock(package.path / "apm.lock.yaml")
+        lock = workspace.read_lock(package.worktree_path / "apm.lock.yaml")
         if lock is None:
             problems.append(
                 f"{package.directory}: no apm.lock.yaml -- packing installs from it, so "

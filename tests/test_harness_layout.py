@@ -195,18 +195,21 @@ class McpPluginIdsTest(unittest.TestCase):
     PACKAGES = (
         workspace.Package(
             directory="a",
-            path=Path("a"),
+            worktree_path=Path("a"),
             name="llmctl-a",
             manifest={"dependencies": {"mcp": [{"name": "zeta"}]}},
         ),
         workspace.Package(
             directory="b",
-            path=Path("b"),
+            worktree_path=Path("b"),
             name="llmctl-b",
             manifest={"dependencies": {"mcp": ["alpha"]}},
         ),
         workspace.Package(
-            directory="c", path=Path("c"), name="llmctl-c", manifest={"dependencies": {"mcp": []}}
+            directory="c",
+            worktree_path=Path("c"),
+            name="llmctl-c",
+            manifest={"dependencies": {"mcp": []}},
         ),
     )
 
@@ -222,7 +225,7 @@ class McpPluginIdsTest(unittest.TestCase):
     def test_a_server_declared_by_two_packages_stops_the_pack(self) -> None:
         second_owner = workspace.Package(
             directory="d",
-            path=Path("d"),
+            worktree_path=Path("d"),
             name="llmctl-d",
             manifest={"dependencies": {"mcp": ["zeta"]}},
         )
