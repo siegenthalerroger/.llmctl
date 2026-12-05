@@ -76,6 +76,21 @@ class AgentRulesTest(unittest.TestCase):
         # Codex has no switch for built-in tools, which the gate reports as packing does.
         self.assertEqual(len(warnings), 1, warnings)
         self.assertIn("Codex cannot limit built-in tools", warnings[0])
+        # An allowlist naming only MCP tools still withholds every built-in tool.
+        errors, warnings = check("tools: [mcp__docs__search]\n")
+        self.assertEqual(errors, [])
+        self.assertTrue(any("Codex cannot limit built-in tools" in w for w in warnings), warnings)
+
+    def test_an_empty_tools_key_is_refused(self) -> None:
+        for extra in ("tools: []\n", "tools:\n", 'tools: ""\n'):
+            with self.subTest(extra=extra):
+                self.assertEqual(
+                    errors_for(extra),
+                    [
+                        "`tools` is present but names no tool; omit it to keep every tool, "
+                        "or list the tools the agent may use"
+                    ],
+                )
 
     def test_a_single_mcp_tool_denial_warns_about_the_copilot_fallback(self) -> None:
         errors, warnings = check("disallowedTools: mcp__github__create_issue\n")

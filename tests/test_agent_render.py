@@ -63,7 +63,7 @@ def frontmatter_of(rendered: str) -> dict:
 
 
 def agent_with(**meta: object) -> ar.Agent:
-    return ar.Agent(stem="a", meta={"name": "A", "description": "d", **meta}, body="Body.\n")
+    return ar.Agent.from_meta({"name": "A", "description": "d", **meta}, stem="a", body="Body.\n")
 
 
 def copilot_tools_for(**meta: object) -> tuple[list[str] | None, list[str]]:
@@ -96,9 +96,9 @@ class RestrictionsTest(unittest.TestCase):
                 "disallowedTools": "Bash, mcp__github, mcp__context7__resolve, mcp__x__*",
             }
         )
-        self.assertEqual(restrictions.allowed, ("Read",))
+        self.assertEqual(restrictions.allowed_builtin_tools, ("Read",))
         self.assertEqual(restrictions.allowed_mcp, (ar.McpRef("docs", "search"),))
-        self.assertEqual(restrictions.denied, frozenset({"Bash"}))
+        self.assertEqual(restrictions.denied_builtin_tools, frozenset({"Bash"}))
         self.assertEqual(
             restrictions.denied_mcp,
             (ar.McpRef("github"), ar.McpRef("context7", "resolve"), ar.McpRef("x")),
@@ -113,6 +113,27 @@ class RestrictionsTest(unittest.TestCase):
         for label, meta in cases.items():
             with self.subTest(label), self.assertRaises(ar.RenderError):
                 ar.parse_restrictions(meta)
+
+    def test_a_tools_key_that_names_nothing_is_refused_not_read_as_absent(self) -> None:
+        for value in ("[]", '""', "", "[' ']"):
+            source = read_only_source(f"tools: {value}\n")
+            with (
+                self.subTest(value=value),
+                self.assertRaisesRegex(ar.RenderError, "`tools` is present but names no"),
+            ):
+                parse(source)
+
+    def test_the_agent_carries_the_restriction_parse_agent_read(self) -> None:
+        agent = parse(READ_ONLY)
+        self.assertEqual(agent.restrictions, ar.parse_restrictions(agent.meta))
+        self.assertTrue(agent.restrictions.restricted)
+
+    def test_a_list_of_the_wrong_type_names_its_field(self) -> None:
+        for field in ("tools", "disallowedTools"):
+            with self.subTest(field), self.assertRaisesRegex(ar.RenderError, f"`{field}` must"):
+                agent_with(**{field: 42})
+        errors, _ = ar.lint(agent_with(skills=42))
+        self.assertEqual(errors, ["`skills` must be a string or a list, not int"])
 
 
 class CopilotToolsTest(unittest.TestCase):
@@ -378,16 +399,22 @@ class RenderCodexTest(unittest.TestCase):
         self.assertIn("other", warnings[0])
 
     def test_an_mcp_allowlist_switches_off_unnamed_servers(self) -> None:
-        role, _ = self.role(agent_with(tools=["mcp__github__get_issue"]))
+        role, warnings = self.role(agent_with(tools=["mcp__github__get_issue"]))
         self.assertEqual(
             role["plugins"]["llmctl-baseline@market"]["mcp_servers"],
             {"context7": {"enabled": False}, "github": {"enabled_tools": ["get_issue"]}},
+        )
+        # The allowlist names no built-in tool, so Claude withholds all of them.
+        self.assertEqual(
+            warnings,
+            ("Codex cannot limit built-in tools to an allowlist; only the MCP part applies",),
         )
 
     def test_an_empty_body_is_refused(self) -> None:
         with self.assertRaises(ar.RenderError):
             ar.render_codex(
-                ar.Agent(stem="a", meta={"description": "d"}, body="  \n"), plugin_id_by_server={}
+                ar.Agent.from_meta({"description": "d"}, stem="a", body="  \n"),
+                plugin_id_by_server={},
             )
 
 
@@ -416,8 +443,12 @@ class LintTest(unittest.TestCase):
         self.assertEqual(len(warnings), 1)
         self.assertIn("dropping the whole `github` server", warnings[0])
 
-    def test_a_broken_restriction_is_reported_once(self) -> None:
-        self.assertEqual(len(ar.lint(agent_with(tools=["read"]))[0]), 1)
+    def test_an_mcp_only_allowlist_warns_that_codex_keeps_built_in_tools(self) -> None:
+        _, warnings = ar.lint(agent_with(tools=["mcp__docs__search"]))
+        self.assertIn(
+            "Codex cannot limit built-in tools to an allowlist; only the MCP part applies",
+            warnings,
+        )
 
 
 if __name__ == "__main__":

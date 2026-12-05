@@ -64,13 +64,13 @@ __all__ = [
     "copilot_tools",
     "lint",
     "parse_agent",
+    "parse_name_list",
     "parse_restrictions",
     "pi_effort",
     "pi_warnings",
     "render_codex",
     "render_copilot",
     "render_pi",
-    "tool_names",
 ]
 
 
@@ -197,15 +197,6 @@ _FRONTMATTER_FENCE: Final = re.compile(r"^---[ \t]*$", re.MULTILINE)
 
 
 @dataclass(frozen=True, slots=True)
-class Agent:
-    """One agent source: its file stem, parsed frontmatter and verbatim body."""
-
-    stem: str
-    meta: Mapping[str, object]
-    body: str
-
-
-@dataclass(frozen=True, slots=True)
 class Rendered:
     """One harness copy, and what it could not carry over."""
 
@@ -221,22 +212,46 @@ class McpRef:
     tool: str | None = None
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Restrictions:
-    """An agent's tool restriction in Claude terms: an allowlist, a denylist, or both."""
+    """An agent's tool restriction in Claude terms: an allowlist, a denylist, or both.
 
-    allowed: tuple[str, ...] = ()
+    An allowlist is `allowed_builtin_tools` and `allowed_mcp` together: one that
+    names only MCP tools still withholds every built-in tool.
+    """
+
+    allowed_builtin_tools: tuple[str, ...] = ()
     allowed_mcp: tuple[McpRef, ...] = ()
-    denied: frozenset[str] = frozenset()
+    denied_builtin_tools: frozenset[str] = frozenset()
     denied_mcp: tuple[McpRef, ...] = ()
 
     @property
     def has_allowlist(self) -> bool:
-        return bool(self.allowed or self.allowed_mcp)
+        return bool(self.allowed_builtin_tools or self.allowed_mcp)
 
     @property
     def restricted(self) -> bool:
-        return self.has_allowlist or bool(self.denied or self.denied_mcp)
+        return self.has_allowlist or bool(self.denied_builtin_tools or self.denied_mcp)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Agent:
+    """One agent source: its file stem, frontmatter, verbatim body and tool restriction.
+
+    Build it with `Agent.from_meta` (or `parse_agent`): the restriction is
+    parsed there, once, so the frontmatter gate and every renderer read the
+    same interpretation of `tools` and `disallowedTools`.
+    """
+
+    stem: str
+    meta: Mapping[str, object]
+    body: str
+    restrictions: Restrictions
+
+    @classmethod
+    def from_meta(cls, meta: Mapping[str, object], *, stem: str, body: str) -> Agent:
+        """An agent with its restriction parsed from `meta`; RenderError if that fails."""
+        return cls(stem=stem, meta=meta, body=body, restrictions=parse_restrictions(meta))
 
 
 # What an allowlist grants one MCP server: every tool, or only the named ones.
@@ -281,18 +296,21 @@ def parse_agent(text: str, *, stem: str) -> Agent:
         raise RenderError(f"frontmatter is not valid YAML: {error}") from error
     if not isinstance(meta, dict):
         raise RenderError("frontmatter is not a YAML mapping")
-    return Agent(stem=stem, meta=meta, body=body)
+    return Agent.from_meta(meta, stem=stem, body=body)
 
 
-def tool_names(value: object) -> list[str]:
-    """A tool list as Claude accepts it: a YAML list or a comma-separated string."""
+def parse_name_list(value: object, *, field: str) -> list[str]:
+    """A list of names as Claude accepts it: a YAML list or a comma-separated string.
+
+    `field` is the frontmatter key the value came from, for the error.
+    """
     if value is None:
         return []
     if isinstance(value, str):
         return [part.strip() for part in value.split(",") if part.strip()]
     if isinstance(value, list):
         return [str(part).strip() for part in value if str(part).strip()]
-    raise RenderError(f"tool list must be a string or a list, not {type(value).__name__}")
+    raise RenderError(f"`{field}` must be a string or a list, not {type(value).__name__}")
 
 
 def _mcp_ref(name: str) -> McpRef | None:
@@ -307,11 +325,20 @@ def parse_restrictions(meta: Mapping[str, object]) -> Restrictions:
     """Parse `tools` and `disallowedTools` into Claude tool names and MCP references.
 
     `tools` may name only Claude tools Copilot aliases, plus MCP tools: any
-    other name means one thing on one harness and nothing on another.
+    other name means one thing on one harness and nothing on another. A
+    `tools` key that names nothing is refused rather than read as absent: Claude
+    Code refuses to spawn an agent with zero tools, a bare `tools:` fails to load
+    on Copilot CLI 1.0.117, and `tools: []` there means no tools (agent-tools.md).
     """
     allowed: list[str] = []
     allowed_mcp: list[McpRef] = []
-    for name in tool_names(meta.get("tools")):
+    listed = parse_name_list(meta.get("tools"), field="tools")
+    if "tools" in meta and not listed:
+        raise RenderError(
+            "`tools` is present but names no tool; omit it to keep every tool, or list "
+            "the tools the agent may use"
+        )
+    for name in listed:
         if name in COPILOT_ALIASED:
             allowed.append(name)
         elif ref := _mcp_ref(name):
@@ -323,14 +350,19 @@ def parse_restrictions(meta: Mapping[str, object]) -> Restrictions:
             )
     denied: set[str] = set()
     denied_mcp: list[McpRef] = []
-    for name in tool_names(meta.get("disallowedTools")):
+    for name in parse_name_list(meta.get("disallowedTools"), field="disallowedTools"):
         if name in CLAUDE_TO_COPILOT:
             denied.add(name)
         elif ref := _mcp_ref(name):
             denied_mcp.append(ref)
         else:
             raise RenderError(f"`disallowedTools` names {name!r}, which has no mapping")
-    return Restrictions(tuple(allowed), tuple(allowed_mcp), frozenset(denied), tuple(denied_mcp))
+    return Restrictions(
+        allowed_builtin_tools=tuple(allowed),
+        allowed_mcp=tuple(allowed_mcp),
+        denied_builtin_tools=frozenset(denied),
+        denied_mcp=tuple(denied_mcp),
+    )
 
 
 def _metadata_model(meta: Mapping[str, object], harness: Harness) -> object:
@@ -400,9 +432,9 @@ def _copilot_groups(restrictions: Restrictions, *, names_subagents: bool) -> set
     No `strict-tools-list`: probed on Copilot CLI 1.0.117, a list without it
     already withholds every group it leaves out.
     """
-    allowed = {CLAUDE_TO_COPILOT[name] for name in restrictions.allowed}
+    allowed = {CLAUDE_TO_COPILOT[name] for name in restrictions.allowed_builtin_tools}
     groups = allowed if restrictions.has_allowlist else set(COPILOT_GROUPS)
-    groups -= {CLAUDE_TO_COPILOT[name] for name in restrictions.denied}
+    groups -= {CLAUDE_TO_COPILOT[name] for name in restrictions.denied_builtin_tools}
     # A Copilot subagent can hand work to another agent, so an agent denied either
     # editing or running commands must not get that done by delegating. An agent that
     # names its subagents (`agents:`) or allows `Task` delegates on purpose and keeps it.
@@ -467,7 +499,7 @@ def render_copilot(agent: Agent, *, mcp_servers: Iterable[str]) -> Rendered:
     if effort is not None:
         pairs.append(("reasoning-effort", effort))
     tools, warnings = copilot_tools(
-        parse_restrictions(meta), mcp_servers, names_subagents=bool(meta.get("agents"))
+        agent.restrictions, mcp_servers, names_subagents=bool(meta.get("agents"))
     )
     if tools is not None:
         pairs.append(("tools", tools))
@@ -533,7 +565,7 @@ def render_pi(agent: Agent) -> Rendered:
     and an MCP denial the exact name Pi registers the tool under.
     """
     meta = agent.meta
-    restrictions = parse_restrictions(meta)
+    restrictions = agent.restrictions
     pairs: list[tuple[str, str]] = [
         ("name", agent.stem),
         ("description", _pi_string(str(meta.get("description", "")))),
@@ -543,7 +575,7 @@ def render_pi(agent: Agent) -> Rendered:
         pairs.append(("thinking", effort))
     if restrictions.has_allowlist:
         denied_servers = {ref.server for ref in restrictions.denied_mcp if ref.tool is None}
-        tools = {tool for name in restrictions.allowed for tool in CLAUDE_TO_PI[name]}
+        tools = {tool for name in restrictions.allowed_builtin_tools for tool in CLAUDE_TO_PI[name]}
         for server, allowance in _mcp_allowances(restrictions.allowed_mcp).items():
             if server in denied_servers:
                 continue
@@ -552,11 +584,11 @@ def render_pi(agent: Agent) -> Rendered:
             else:
                 tools.add(f"mcp:{server}")
         pairs.append(("tools", ", ".join(sorted(tools))))
-    excluded = {tool for name in restrictions.denied for tool in CLAUDE_TO_PI[name]}
+    excluded = {tool for name in restrictions.denied_builtin_tools for tool in CLAUDE_TO_PI[name]}
     excluded |= {_pi_mcp_name(ref.server, ref.tool) for ref in restrictions.denied_mcp if ref.tool}
     if excluded:
         pairs.append(("excludeTools", ", ".join(sorted(excluded))))
-    skills = tool_names(meta.get("skills"))
+    skills = parse_name_list(meta.get("skills"), field="skills")
     if skills:
         pairs.append(("skills", ", ".join(skills)))
         pairs.append(("inheritSkills", "true"))
@@ -624,9 +656,11 @@ def codex_role_sandbox_mode(restrictions: Restrictions, *, explicit: object) -> 
         if explicit not in CODEX_SANDBOX_MODES:
             raise RenderError(f"`sandbox_mode` must be one of {', '.join(CODEX_SANDBOX_MODES)}")
         return str(explicit)
-    if restrictions.denied >= READ_ONLY_IF_DENIED:
+    if restrictions.denied_builtin_tools >= READ_ONLY_IF_DENIED:
         return "read-only"
-    if restrictions.has_allowlist and not FILE_WRITE_TOOLS & set(restrictions.allowed):
+    if restrictions.has_allowlist and not FILE_WRITE_TOOLS & set(
+        restrictions.allowed_builtin_tools
+    ):
         return "read-only"
     return None
 
@@ -642,7 +676,7 @@ def render_codex(agent: Agent, *, plugin_id_by_server: Mapping[str, str]) -> Ren
     that contributes it: a bundled server's tool policy lives under that plugin.
     """
     meta = agent.meta
-    restrictions = parse_restrictions(meta)
+    restrictions = agent.restrictions
     instructions = agent.body.strip()
     if not instructions:
         raise RenderError("Codex requires a non-empty body as developer_instructions")
@@ -658,7 +692,7 @@ def render_codex(agent: Agent, *, plugin_id_by_server: Mapping[str, str]) -> Ren
     if effort is not None:
         role["model_reasoning_effort"] = effort
     warnings: list[str] = []
-    unenforced = set(restrictions.denied)
+    unenforced = set(restrictions.denied_builtin_tools)
     sandbox = codex_role_sandbox_mode(restrictions, explicit=meta.get("sandbox_mode"))
     if sandbox is not None:
         role["sandbox_mode"] = sandbox
@@ -668,7 +702,9 @@ def render_codex(agent: Agent, *, plugin_id_by_server: Mapping[str, str]) -> Ren
     if unenforced:
         names = ", ".join(sorted(unenforced))
         warnings.append(f"Codex has no per-tool switch, so the role keeps {names}")
-    if restrictions.allowed:
+    if restrictions.has_allowlist:
+        # Claude's allowlist withholds every built-in tool it does not name, even
+        # when it names only MCP tools.
         warnings.append(
             "Codex cannot limit built-in tools to an allowlist; only the MCP part applies"
         )
@@ -750,10 +786,7 @@ def lint(agent: Agent) -> tuple[list[str], list[str]]:
     servers the agent names count as installed; a denied single MCP tool then
     yields the same Copilot warning as packing.
     """
-    try:
-        restrictions = parse_restrictions(agent.meta)
-    except RenderError as error:
-        return [str(error)], []
+    restrictions = agent.restrictions
     named = sorted({ref.server for ref in (*restrictions.allowed_mcp, *restrictions.denied_mcp)})
     renderers: tuple[Callable[[Agent], Rendered], ...] = (
         partial(render_copilot, mcp_servers=named),
