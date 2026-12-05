@@ -735,7 +735,7 @@ def pack_all(
         scratch,
         source,
         log,
-        harness_layout.mcp_plugin_ids(packages, marketplace_name),
+        harness_layout.plugin_id_by_server(packages, marketplace_name),
     )
     marketplace.mkdir(parents=True, exist_ok=True)
 

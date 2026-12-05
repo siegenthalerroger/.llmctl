@@ -16,7 +16,7 @@ who reads it and what writes it:
     │   ├── agents/*.agent.md                                     render_copilot_agents
     │   ├── commands/ rules/                                      copy_copilot_components
     │   └── hooks/hooks.json                                      write_copilot_hooks
-    └── com.openai/agents/*.toml    nothing yet (openai/codex#18988)  render_codex_agents
+    └── com.openai/agents/*.toml    Codex (not yet: #18988)       render_codex_agents
 
 The marketplace root is also the Pi package:
 
@@ -46,7 +46,7 @@ __all__ = [
     "LayoutError",
     "agent_plugin_server",
     "copilot_hooks",
-    "mcp_plugin_ids",
+    "plugin_id_by_server",
     "read_claude_manifest",
     "render_agents",
     "write_codex_manifest",
@@ -176,20 +176,21 @@ def write_agent_plugin_manifest(bundle_dir: Path, category: str, license_express
 # --- MCP -------------------------------------------------------------------
 
 
-def mcp_plugin_ids(packages: Sequence[workspace.Package], marketplace_name: str) -> dict[str, str]:
+def plugin_id_by_server(
+    packages: Sequence[workspace.Package], marketplace_name: str
+) -> dict[str, str]:
     """Every MCP server any package declares -> the `<package>@<marketplace>` contributing it.
 
-    The packer calls this `plugin_id_by_server`. Copilot needs its keys, Codex
-    its values; see `write_harness_components`.
+    Copilot needs its keys, Codex its values; see `write_harness_components`.
     """
-    plugin_id_by_server: dict[str, str] = {}
+    ids: dict[str, str] = {}
     for package in packages:
         servers = ((package.manifest.get("dependencies") or {}).get("mcp")) or []
         for server in servers:
             name = server.get("name") if isinstance(server, dict) else server
             if name:
-                plugin_id_by_server[str(name)] = f"{package.name}@{marketplace_name}"
-    return dict(sorted(plugin_id_by_server.items()))
+                ids[str(name)] = f"{package.name}@{marketplace_name}"
+    return dict(sorted(ids.items()))
 
 
 def agent_plugin_server(name: str, config: Mapping[str, Any]) -> dict[str, Any]:

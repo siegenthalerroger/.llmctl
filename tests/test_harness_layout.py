@@ -211,11 +211,11 @@ class McpPluginIdsTest(unittest.TestCase):
     )
 
     def test_servers_come_from_every_package(self) -> None:
-        self.assertEqual(list(hl.mcp_plugin_ids(self.PACKAGES, "market")), ["alpha", "zeta"])
+        self.assertEqual(list(hl.plugin_id_by_server(self.PACKAGES, "market")), ["alpha", "zeta"])
 
     def test_each_server_maps_to_the_plugin_that_declares_it(self) -> None:
         self.assertEqual(
-            hl.mcp_plugin_ids(self.PACKAGES, "market"),
+            hl.plugin_id_by_server(self.PACKAGES, "market"),
             {"alpha": "llmctl-b@market", "zeta": "llmctl-a@market"},
         )
 
