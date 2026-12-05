@@ -211,11 +211,11 @@ class McpPluginIdsTest(unittest.TestCase):
     )
 
     def test_servers_come_from_every_package(self) -> None:
-        self.assertEqual(list(hl.plugin_id_by_server(self.PACKAGES, "market")), ["alpha", "zeta"])
+        self.assertEqual(list(hl.mcp_server_plugin_ids(self.PACKAGES, "market")), ["alpha", "zeta"])
 
     def test_each_server_maps_to_the_plugin_that_declares_it(self) -> None:
         self.assertEqual(
-            hl.plugin_id_by_server(self.PACKAGES, "market"),
+            hl.mcp_server_plugin_ids(self.PACKAGES, "market"),
             {"alpha": "llmctl-b@market", "zeta": "llmctl-a@market"},
         )
 
@@ -229,7 +229,7 @@ class McpPluginIdsTest(unittest.TestCase):
         with self.assertRaisesRegex(
             hl.LayoutError, "'zeta' is declared by both llmctl-a and llmctl-d"
         ):
-            hl.plugin_id_by_server((*self.PACKAGES, second_owner), "market")
+            hl.mcp_server_plugin_ids((*self.PACKAGES, second_owner), "market")
 
 
 CLAUDE_HOOKS = {
@@ -283,20 +283,20 @@ class CopilotHooksTest(unittest.TestCase):
 
     def test_no_hooks_key_writes_no_copilot_hooks(self) -> None:
         out = bundle(self.root)
-        self.assertFalse(hl.write_copilot_hooks(out))
+        hl.write_copilot_hooks(out, hl.read_claude_manifest(out))
         self.assertFalse((out / hl.COPILOT_DIR / "hooks").exists())
 
     def test_a_missing_hooks_file_stops_the_pack(self) -> None:
         out = bundle(self.root)
         self.declare_hooks(out)
         with self.assertRaises(hl.LayoutError):
-            hl.write_copilot_hooks(out)
+            hl.write_copilot_hooks(out, hl.read_claude_manifest(out))
 
     def test_the_manifest_hooks_file_is_written_for_copilot(self) -> None:
         out = bundle(self.root)
         self.declare_hooks(out)
         write(out, "hooks.json", json.dumps(CLAUDE_HOOKS))
-        self.assertTrue(hl.write_copilot_hooks(out))
+        hl.write_copilot_hooks(out, hl.read_claude_manifest(out))
         written = load(out / hl.COPILOT_DIR / "hooks" / "hooks.json")
         self.assertEqual(written, hl.copilot_hooks(CLAUDE_HOOKS))
 
@@ -317,9 +317,10 @@ class PiPackageTest(unittest.TestCase):
 
     def test_agents_from_every_bundle_land_in_one_directory(self) -> None:
         bundles = ["llmctl-demo-2026.11.1", "llmctl-other-2026.11.1"]
+        hl.write_pi_agents(self.marketplace, bundles, log=self.logged.append)
         self.assertEqual(
-            hl.write_pi_agents(self.marketplace, bundles, self.logged.append),
-            ["explore", "reviewer"],
+            sorted(path.name for path in (self.marketplace / hl.PI_AGENTS_DIR).iterdir()),
+            ["explore.md", "reviewer.md"],
         )
         rendered = (self.marketplace / hl.PI_AGENTS_DIR / "explore.md").read_text(encoding="utf-8")
         self.assertIn("excludeTools: edit, write\n", rendered)
@@ -332,9 +333,12 @@ class PiPackageTest(unittest.TestCase):
             hl.write_pi_agents(
                 self.marketplace,
                 ["llmctl-demo-2026.11.1", "llmctl-other-2026.11.1"],
-                self.logged.append,
+                log=self.logged.append,
             )
         self.assertIn("explore", str(caught.exception))
+        # Checked before writing: no copy was written, so none was logged.
+        self.assertFalse((self.marketplace / hl.PI_AGENTS_DIR).exists())
+        self.assertEqual(self.logged, [])
 
     def test_package_json_points_pi_at_the_bundles(self) -> None:
         catalogue = {"name": "ignored", "version": "0.1.0", "marketplace": {}}

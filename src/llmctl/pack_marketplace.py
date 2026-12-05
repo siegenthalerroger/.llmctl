@@ -781,7 +781,7 @@ def read_pack_inputs(root: Path, marketplace: Path) -> PackInputs:
     catalogue = read_catalogue(root)
     name = str(catalogue.get("name", marketplace.name))
     try:
-        plugin_ids = harness_layout.plugin_id_by_server(packages, name)
+        plugin_ids = harness_layout.mcp_server_plugin_ids(packages, name)
     except harness_layout.LayoutError as error:
         raise PackError(str(error)) from error
     return PackInputs(
@@ -841,7 +841,7 @@ def _pack_from(
     bundles = [f"{n}-{v}" for n, v in versions.items()]
     write_always_on_instructions(marketplace, bundles)
     try:
-        harness_layout.write_pi_agents(marketplace, bundles, log)
+        harness_layout.write_pi_agents(marketplace, bundles, log=log)
     except harness_layout.LayoutError as error:
         raise PackError(str(error)) from error
     harness_layout.write_pi_package(marketplace, inputs.catalogue, inputs.marketplace_name)

@@ -105,7 +105,7 @@ def server_inventory(repo: Path | str, ref: str) -> ServerInventory:
     """Every MCP server some package declares at `ref`, with the package declaring it.
 
     This is the list the packer renders restricted agents against
-    (`harness_layout.plugin_id_by_server`), read from git so a tag can be compared.
+    (`harness_layout.mcp_server_plugin_ids`), read from git so a tag can be compared.
     """
     return frozenset(
         (server, package.name)
