@@ -182,15 +182,19 @@ def plugin_id_by_server(
     """Every MCP server any package declares -> the `<package>@<marketplace>` contributing it.
 
     Copilot needs its keys, Codex its values; see `write_harness_components`.
+    A server name has one owner across the marketplace: an agent names a server
+    as `mcp__<server>`, which cannot say which of two packages it means.
     """
-    ids: dict[str, str] = {}
+    owners: dict[str, str] = {}
     for package in packages:
-        servers = ((package.manifest.get("dependencies") or {}).get("mcp")) or []
-        for server in servers:
-            name = server.get("name") if isinstance(server, dict) else server
-            if name:
-                ids[str(name)] = f"{package.name}@{marketplace_name}"
-    return dict(sorted(ids.items()))
+        for name in workspace.mcp_server_names(package.manifest):
+            first = owners.setdefault(name, package.name)
+            if first != package.name:
+                raise LayoutError(
+                    f"MCP server {name!r} is declared by both {first} and {package.name}; "
+                    "agents name a server without its package, so the name must be unique"
+                )
+    return {name: f"{owner}@{marketplace_name}" for name, owner in sorted(owners.items())}
 
 
 def agent_plugin_server(name: str, config: Mapping[str, Any]) -> dict[str, Any]:

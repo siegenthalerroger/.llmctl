@@ -38,6 +38,7 @@ __all__ = [
     "label",
     "locked_of",
     "matches",
+    "mcp_server_names",
     "packages",
     "pin_of",
     "pins_of",
@@ -313,6 +314,13 @@ def pins_of(manifest: dict) -> dict[tuple[str, str], str]:
     """The git dependencies a package manifest declares, keyed like the lockfile."""
     deps = (manifest.get("dependencies") or {}).get("apm") or []
     return dict(pin_of(dep) for dep in deps)
+
+
+def mcp_server_names(manifest: Mapping[str, Any]) -> list[str]:
+    """The MCP servers a package manifest declares under `dependencies.mcp`, by name."""
+    servers = (manifest.get("dependencies") or {}).get("mcp") or []
+    names = (server.get("name") if isinstance(server, Mapping) else server for server in servers)
+    return [str(name) for name in names if name]
 
 
 def locked_of(lock: dict) -> dict[tuple[str, str], str]:

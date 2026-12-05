@@ -219,6 +219,18 @@ class McpPluginIdsTest(unittest.TestCase):
             {"alpha": "llmctl-b@market", "zeta": "llmctl-a@market"},
         )
 
+    def test_a_server_declared_by_two_packages_stops_the_pack(self) -> None:
+        second_owner = workspace.Package(
+            directory="d",
+            path=Path("d"),
+            name="llmctl-d",
+            manifest={"dependencies": {"mcp": ["zeta"]}},
+        )
+        with self.assertRaisesRegex(
+            hl.LayoutError, "'zeta' is declared by both llmctl-a and llmctl-d"
+        ):
+            hl.plugin_id_by_server((*self.PACKAGES, second_owner), "market")
+
 
 CLAUDE_HOOKS = {
     "hooks": {

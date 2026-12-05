@@ -726,6 +726,10 @@ def pack_all(
     if missing:
         raise PackError("no version for {}".format(", ".join(sorted(missing))))
 
+    try:
+        plugin_ids = harness_layout.plugin_id_by_server(packages, marketplace_name)
+    except harness_layout.LayoutError as error:
+        raise PackError(str(error)) from error
     # Workspace data, not tooling data: a private repo declares its own
     # upstreams, and holds none of this code. Absent means none.
     packer = Packer(
@@ -735,7 +739,7 @@ def pack_all(
         scratch,
         source,
         log,
-        harness_layout.plugin_id_by_server(packages, marketplace_name),
+        plugin_ids,
     )
     marketplace.mkdir(parents=True, exist_ok=True)
 
