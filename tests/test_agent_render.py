@@ -1,0 +1,455 @@
+"""What one agent source becomes in the Copilot CLI, Pi and Codex copies the packer writes."""
+
+from __future__ import annotations
+
+import textwrap
+import tomllib
+import unittest
+from pathlib import Path
+
+from ruamel.yaml import YAML
+
+from llmctl import agent_render as ar
+
+MCP_SERVERS = ["context7", "github"]
+PLUGIN_ID_BY_SERVER = {
+    "context7": "llmctl-baseline@market",
+    "github": "llmctl-baseline@market",
+}
+
+_READ_ONLY_TEMPLATE = textwrap.dedent(
+    """\
+    ---
+    name: Explore
+    description: "Fast read-only exploration. Keywords: search, read."
+    argument-hint: "What to look for"
+    include-custom-instructions: true   # Copilot CLI
+    target: vscode
+    user-invocable: false
+    agents: []
+    model: haiku
+    effort: low
+    disallowedTools: Edit, Write, NotebookEdit
+    sandbox_mode: read-only
+    {extra_keys}metadata:
+      models:
+        copilot: [claude-haiku-4.5, gpt-5.6-luna]
+        codex: gpt-6-luna
+      modelProfile:
+        cost: LOW
+    ---
+
+    **Read-only.** Never edit files. See [the guide](../skills/x/SKILL.md).
+    """
+)
+
+
+def read_only_source(extra_keys: str = "") -> str:
+    """The read-only Explore source, with `extra_keys` (whole YAML lines) before `metadata`."""
+    return _READ_ONLY_TEMPLATE.format(extra_keys=extra_keys)
+
+
+READ_ONLY = read_only_source()
+READ_ONLY_WITH_SKILLS = read_only_source("skills: [complex-research]\n")
+
+
+def parse(text: str, stem: str = "explore") -> ar.Agent:
+    return ar.parse_agent(text, stem=stem)
+
+
+def frontmatter_of(rendered: str) -> dict:
+    head = rendered.split("---\n")[1]
+    return YAML(typ="safe").load(head)
+
+
+def agent_with(**meta: object) -> ar.Agent:
+    return ar.Agent.from_meta({"name": "A", "description": "d", **meta}, stem="a", body="Body.\n")
+
+
+def copilot_tools_for(**meta: object) -> tuple[list[str] | None, list[str]]:
+    return ar.copilot_tools(
+        ar.parse_restrictions(meta), MCP_SERVERS, names_subagents=bool(meta.get("agents"))
+    )
+
+
+class ParseTest(unittest.TestCase):
+    def test_body_is_kept_byte_for_byte(self) -> None:
+        parsed = parse(READ_ONLY)
+        self.assertEqual(parsed.body, READ_ONLY.split("---\n", 2)[2])
+        self.assertEqual(parsed.meta["model"], "haiku")
+
+    def test_missing_or_broken_frontmatter_is_refused(self) -> None:
+        for text in ("no fence\n", "---\nname: x\n", "---\nname: [unclosed\n---\nbody\n"):
+            with self.subTest(text=text), self.assertRaises(ar.RenderError):
+                parse(text)
+
+    def test_the_stem_drops_agent_and_md_suffixes(self) -> None:
+        self.assertEqual(ar.agent_stem(Path("agents/code-reviewer.agent.md")), "code-reviewer")
+        self.assertEqual(ar.agent_stem(Path("agents/explore.md")), "explore")
+
+
+class RestrictionsTest(unittest.TestCase):
+    def test_restrictions_split_claude_tools_from_mcp(self) -> None:
+        restrictions = ar.parse_restrictions(
+            {
+                "tools": ["Read", "mcp__docs__search"],
+                "disallowedTools": "Bash, mcp__github, mcp__context7__resolve, mcp__x__*",
+            }
+        )
+        self.assertEqual(restrictions.allowed_builtin_tools, ("Read",))
+        self.assertEqual(restrictions.allowed_mcp, (ar.McpRef("docs", "search"),))
+        self.assertEqual(restrictions.denied_builtin_tools, frozenset({"Bash"}))
+        self.assertEqual(
+            restrictions.denied_mcp,
+            (ar.McpRef("github"), ar.McpRef("context7", "resolve"), ar.McpRef("x")),
+        )
+
+    def test_unrenderable_restrictions_are_refused(self) -> None:
+        cases = {
+            "foreign allowlist": {"tools": ["Read", "Agent"]},
+            "copilot vocabulary": {"tools": ["read", "search"]},
+            "unknown tool": {"disallowedTools": "Teleport"},
+        }
+        for label, meta in cases.items():
+            with self.subTest(label), self.assertRaises(ar.RenderError):
+                ar.parse_restrictions(meta)
+
+    def test_a_tools_key_that_names_nothing_is_refused_not_read_as_absent(self) -> None:
+        for value in ("[]", '""', "", "[' ']"):
+            source = read_only_source(f"tools: {value}\n")
+            with (
+                self.subTest(value=value),
+                self.assertRaisesRegex(ar.RenderError, "`tools` is present but names no"),
+            ):
+                parse(source)
+
+    def test_the_agent_carries_the_restriction_parse_agent_read(self) -> None:
+        agent = parse(READ_ONLY)
+        self.assertEqual(agent.restrictions, ar.parse_restrictions(agent.meta))
+        self.assertTrue(agent.restrictions.restricted)
+
+    def test_a_list_of_the_wrong_type_names_its_field(self) -> None:
+        for field in ("tools", "disallowedTools"):
+            with self.subTest(field), self.assertRaisesRegex(ar.RenderError, f"`{field}` must"):
+                agent_with(**{field: 42})
+        errors, _ = ar.lint(agent_with(skills=42))
+        self.assertEqual(errors, ["`skills` must be a string or a list, not int"])
+
+
+class CopilotToolsTest(unittest.TestCase):
+    def test_read_only_keeps_shell_but_loses_edit_and_delegation(self) -> None:
+        self.assertEqual(
+            copilot_tools_for(disallowedTools="Edit, Write, NotebookEdit")[0],
+            [
+                *("read", "search", "execute", "web", "todo"),
+                *("context7/*", "github/*", "github-mcp-server/*"),
+            ],
+        )
+
+    def test_named_subagents_keep_delegation(self) -> None:
+        result, _ = copilot_tools_for(disallowedTools="Edit, Write", agents=["Explore"])
+        self.assertIn("agent", result or [])
+
+    def test_denying_the_shell_drops_execute_and_delegation_only(self) -> None:
+        result = copilot_tools_for(disallowedTools="Bash")[0] or []
+        self.assertNotIn("execute", result)
+        self.assertNotIn("agent", result)
+        self.assertIn("edit", result)
+
+    def test_no_restriction_renders_no_tools_key(self) -> None:
+        self.assertEqual(copilot_tools_for(), (None, []))
+
+    def test_an_allowlist_maps_to_groups_and_named_mcp_tools(self) -> None:
+        self.assertEqual(copilot_tools_for(tools=["Read", "Grep"])[0], ["read", "search"])
+        self.assertEqual(copilot_tools_for(tools="Read, Task")[0], ["read", "agent"])
+        self.assertEqual(
+            copilot_tools_for(tools=["Read", "mcp__github__get_issue", "mcp__context7"])[0],
+            ["read", "context7/*", "github/get_issue"],
+        )
+
+    def test_a_whole_mcp_server_can_be_denied(self) -> None:
+        result = copilot_tools_for(disallowedTools="mcp__context7")[0] or []
+        self.assertNotIn("context7/*", result)
+        self.assertIn("github/*", result)
+
+    def test_a_single_mcp_tool_denial_drops_its_server_with_a_warning(self) -> None:
+        result, warnings = copilot_tools_for(disallowedTools="mcp__github__create_issue")
+        self.assertNotIn("github/*", result or [])
+        self.assertIn("context7/*", result or [])
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("github/create_issue", warnings[0])
+
+    def test_denying_an_allowed_mcp_tool_removes_just_that_tool(self) -> None:
+        result, warnings = copilot_tools_for(
+            tools=["mcp__github__get_issue", "mcp__github__create_issue"],
+            disallowedTools="mcp__github__create_issue",
+        )
+        self.assertEqual((result, warnings), (["github/get_issue"], []))
+
+    def test_a_server_allowed_whole_and_by_tool_is_listed_once(self) -> None:
+        self.assertEqual(
+            copilot_tools_for(tools=["mcp__context7", "mcp__context7__query-docs"]),
+            (["context7/*"], []),
+        )
+
+    def test_denying_a_tool_of_a_server_allowed_whole_drops_the_server(self) -> None:
+        result, warnings = copilot_tools_for(
+            tools=["Read", "mcp__context7", "mcp__context7__query-docs"],
+            disallowedTools="mcp__context7__query-docs",
+        )
+        self.assertEqual(result, ["read"])
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("context7/query-docs", warnings[0])
+
+    def test_denying_every_allowed_tool_leaves_an_empty_list(self) -> None:
+        self.assertEqual(copilot_tools_for(tools=["Read"], disallowedTools="Read"), ([], []))
+
+
+class RenderCopilotTest(unittest.TestCase):
+    def test_copilot_copy_carries_only_keys_copilot_reads(self) -> None:
+        rendered = ar.render_copilot(parse(READ_ONLY), mcp_servers=MCP_SERVERS)
+        meta = frontmatter_of(rendered.text)
+        self.assertEqual(
+            list(meta),
+            [
+                "name",
+                "description",
+                "include-custom-instructions",
+                "user-invocable",
+                "model",
+                "reasoning-effort",
+                "tools",
+            ],
+        )
+        self.assertEqual(meta["model"], ["claude-haiku-4.5", "gpt-5.6-luna"])
+        self.assertEqual(meta["reasoning-effort"], "low")
+        self.assertIs(meta["include-custom-instructions"], True)
+        self.assertTrue(rendered.text.endswith(parse(READ_ONLY).body))
+        self.assertEqual(rendered.warnings, ())
+
+    def test_without_copilot_models_the_session_model_applies(self) -> None:
+        meta = frontmatter_of(ar.render_copilot(agent_with(model="sonnet"), mcp_servers=[]).text)
+        self.assertNotIn("model", meta)
+
+    def test_model_policy_is_kept_beside_the_model_list(self) -> None:
+        source = agent_with(
+            **{"model-policy": "required"}, metadata={"models": {"copilot": ["gpt-6.2-sol"]}}
+        )
+        meta = frontmatter_of(ar.render_copilot(source, mcp_servers=[]).text)
+        self.assertEqual((meta["model-policy"], meta["model"]), ("required", ["gpt-6.2-sol"]))
+
+    def test_an_empty_allowlist_stays_an_empty_list(self) -> None:
+        source = agent_with(tools=["Read"], disallowedTools="Read")
+        meta = frontmatter_of(ar.render_copilot(source, mcp_servers=[]).text)
+        self.assertEqual(meta["tools"], [])
+
+    def test_reasoning_effort_wins_over_effort(self) -> None:
+        source = agent_with(effort="high", **{"reasoning-effort": "medium"})
+        meta = frontmatter_of(ar.render_copilot(source, mcp_servers=[]).text)
+        self.assertEqual(meta["reasoning-effort"], "medium")
+
+    def test_copilot_models_must_be_a_list_of_ids(self) -> None:
+        for value in ("gpt", ["Claude Haiku 4.5 (copilot)"]):
+            with self.subTest(value=value), self.assertRaises(ar.RenderError):
+                ar.render_copilot(
+                    agent_with(metadata={"models": {"copilot": value}}), mcp_servers=[]
+                )
+
+    def test_an_effort_copilot_lacks_is_refused(self) -> None:
+        with self.assertRaises(ar.RenderError):
+            ar.render_copilot(agent_with(**{"reasoning-effort": "ultra"}), mcp_servers=[])
+
+
+class RenderPiTest(unittest.TestCase):
+    def test_read_only_agent_maps_effort_to_thinking_and_denials_to_exclude_tools(self) -> None:
+        source = parse(READ_ONLY_WITH_SKILLS)
+        rendered = ar.render_pi(source)
+        head = rendered.text.split("---\n")[1]
+        self.assertEqual(
+            head,
+            textwrap.dedent(
+                """\
+                name: explore
+                description: "Fast read-only exploration. Keywords: search, read."
+                thinking: low
+                excludeTools: edit, write
+                skills: complex-research
+                inheritSkills: true
+                inheritProjectContext: true
+                """
+            ),
+        )
+        self.assertTrue(rendered.text.endswith(source.body))
+
+    def test_mcp_tools_use_pi_selectors_and_registered_names(self) -> None:
+        rendered = ar.render_pi(
+            agent_with(
+                tools=["Read", "mcp__my-docs__get-item", "mcp__ctx"],
+                disallowedTools="mcp__git.hub__create-issue",
+            )
+        )
+        head = frontmatter_of(rendered.text)
+        # Allowlist: pi-subagents' `mcp:server/tool` selector.
+        self.assertEqual(head["tools"], "mcp:ctx, mcp:my-docs/get-item, read")
+        # Denial: the exact name Pi registers, every non-word character as `_`.
+        self.assertEqual(head["excludeTools"], "mcp__git_hub__create_issue")
+        self.assertEqual(rendered.warnings, ())
+
+    def test_a_server_allowed_whole_and_by_tool_is_selected_once(self) -> None:
+        source = agent_with(tools=["mcp__ctx", "mcp__ctx__query"])
+        self.assertEqual(frontmatter_of(ar.render_pi(source).text)["tools"], "mcp:ctx")
+
+    def test_a_whole_server_denial_is_a_warning_on_pi(self) -> None:
+        rendered = ar.render_pi(agent_with(disallowedTools="mcp__github"))
+        self.assertNotIn("excludeTools", frontmatter_of(rendered.text))
+        self.assertEqual(len(rendered.warnings), 1)
+        self.assertIn("pi-mcp-adapter", rendered.warnings[0])
+
+    def test_a_denied_server_is_not_selected_on_pi(self) -> None:
+        rendered = ar.render_pi(
+            agent_with(tools=["Read", "mcp__github", "mcp__ctx"], disallowedTools="mcp__github")
+        )
+        self.assertEqual(frontmatter_of(rendered.text)["tools"], "mcp:ctx, read")
+
+    def test_strings_pi_cannot_read_are_refused(self) -> None:
+        with self.assertRaises(ar.RenderError):
+            ar.render_pi(agent_with(description='Says "hi"'))
+
+    def test_an_effort_pi_lacks_is_refused(self) -> None:
+        with self.assertRaises(ar.RenderError):
+            ar.render_pi(agent_with(**{"reasoning-effort": "none"}))
+
+
+class RenderCodexTest(unittest.TestCase):
+    def role(self, source: ar.Agent) -> tuple[dict, tuple[str, ...]]:
+        rendered = ar.render_codex(source, plugin_id_by_server=PLUGIN_ID_BY_SERVER)
+        return tomllib.loads(rendered.text), rendered.warnings
+
+    def test_read_only_agent_becomes_a_read_only_role(self) -> None:
+        role, warnings = self.role(parse(READ_ONLY))
+        self.assertEqual(
+            role,
+            {
+                "name": "explore",
+                "description": "Fast read-only exploration. Keywords: search, read.",
+                "developer_instructions": parse(READ_ONLY).body.strip(),
+                "model": "gpt-6-luna",
+                "model_reasoning_effort": "low",
+                "sandbox_mode": "read-only",
+            },
+        )
+        self.assertEqual(warnings, ())
+
+    def test_no_codex_model_means_no_model_key(self) -> None:
+        role, _ = self.role(agent_with(model="sonnet", effort="high"))
+        self.assertNotIn("model", role)
+        self.assertEqual(role["model_reasoning_effort"], "high")
+
+    def test_codex_model_must_be_one_openai_slug(self) -> None:
+        for value in ("haiku", "claude-opus-5-5", ["gpt-6.2-sol"]):
+            with self.subTest(value=value), self.assertRaises(ar.RenderError):
+                ar.render_codex(
+                    agent_with(metadata={"models": {"codex": value}}), plugin_id_by_server={}
+                )
+
+    def test_an_effort_codex_lacks_is_refused(self) -> None:
+        with self.assertRaises(ar.RenderError):
+            ar.render_codex(agent_with(**{"reasoning-effort": "minimal"}), plugin_id_by_server={})
+
+    def test_sandbox_mode_comes_from_source_or_from_a_no_write_restriction(self) -> None:
+        cases = (
+            ({"disallowedTools": "Edit, Write"}, "read-only"),
+            ({"tools": ["Read", "Grep"]}, "read-only"),
+            ({"tools": ["Read", "Edit"]}, None),
+            ({"disallowedTools": "Edit"}, None),
+            (
+                {"sandbox_mode": "workspace-write", "disallowedTools": "Edit, Write"},
+                "workspace-write",
+            ),
+        )
+        for meta, expected in cases:
+            with self.subTest(meta=meta):
+                role, _ = self.role(agent_with(**meta))
+                self.assertEqual(role.get("sandbox_mode"), expected)
+
+    def test_an_unknown_sandbox_mode_is_refused(self) -> None:
+        with self.assertRaises(ar.RenderError):
+            ar.render_codex(agent_with(sandbox_mode="read_only"), plugin_id_by_server={})
+
+    def test_tools_codex_cannot_switch_off_are_warnings(self) -> None:
+        role, warnings = self.role(agent_with(disallowedTools="Bash"))
+        self.assertNotIn("sandbox_mode", role)
+        self.assertIn("Bash", warnings[0])
+
+    def test_mcp_restrictions_live_under_the_contributing_plugin(self) -> None:
+        role, warnings = self.role(
+            agent_with(disallowedTools="mcp__github__create_issue, mcp__context7, mcp__other__x")
+        )
+        self.assertEqual(
+            role["plugins"],
+            {
+                "llmctl-baseline@market": {
+                    "mcp_servers": {
+                        "context7": {"enabled": False},
+                        "github": {"disabled_tools": ["create_issue"]},
+                    }
+                }
+            },
+        )
+        self.assertIn("other", warnings[0])
+
+    def test_an_mcp_allowlist_switches_off_unnamed_servers(self) -> None:
+        role, warnings = self.role(agent_with(tools=["mcp__github__get_issue"]))
+        self.assertEqual(
+            role["plugins"]["llmctl-baseline@market"]["mcp_servers"],
+            {"context7": {"enabled": False}, "github": {"enabled_tools": ["get_issue"]}},
+        )
+        # The allowlist names no built-in tool, so Claude withholds all of them.
+        self.assertEqual(
+            warnings,
+            ("Codex cannot limit built-in tools to an allowlist; only the MCP part applies",),
+        )
+
+    def test_an_empty_body_is_refused(self) -> None:
+        with self.assertRaises(ar.RenderError):
+            ar.render_codex(
+                ar.Agent.from_meta({"description": "d"}, stem="a", body="  \n"),
+                plugin_id_by_server={},
+            )
+
+
+class LintTest(unittest.TestCase):
+    def test_a_clean_agent_lints_clean(self) -> None:
+        self.assertEqual(ar.lint(parse(READ_ONLY)), ([], []))
+
+    def test_what_a_renderer_refuses_is_an_error(self) -> None:
+        errors, _ = ar.lint(agent_with(description='Says "hi"'))
+        self.assertEqual(len(errors), 1)
+        self.assertIn("pi-subagents", errors[0])
+
+    def test_each_harness_names_an_effort_it_lacks(self) -> None:
+        errors, _ = ar.lint(agent_with(**{"reasoning-effort": "none"}))
+        self.assertEqual(len(errors), 2, errors)
+        self.assertIn("not a pi level", errors[0])
+        self.assertIn("not a codex level", errors[1])
+
+    def test_what_a_renderer_warns_about_is_a_warning(self) -> None:
+        errors, warnings = ar.lint(agent_with(disallowedTools="Bash"))
+        self.assertEqual(errors, [])
+        self.assertTrue(any("Codex has no per-tool switch" in w for w in warnings), warnings)
+
+    def test_servers_the_agent_names_count_as_installed(self) -> None:
+        _, warnings = ar.lint(agent_with(disallowedTools="mcp__github__create_issue"))
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("dropping the whole `github` server", warnings[0])
+
+    def test_an_mcp_only_allowlist_warns_that_codex_keeps_built_in_tools(self) -> None:
+        _, warnings = ar.lint(agent_with(tools=["mcp__docs__search"]))
+        self.assertIn(
+            "Codex cannot limit built-in tools to an allowlist; only the MCP part applies",
+            warnings,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

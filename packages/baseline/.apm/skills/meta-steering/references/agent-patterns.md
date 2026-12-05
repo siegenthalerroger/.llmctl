@@ -6,7 +6,7 @@ Tool postures are for dual-deployed files ([agent-guide.md, Tools field](./agent
 
 | Persona | Purpose | Tool posture | Body anti-drift line |
 |---|---|---|---|
-| Explorer | Answer codebase questions fast | `disallowedTools: Edit, Write, NotebookEdit` | "Read-only: never create, edit or delete files." |
+| Explorer | Answer codebase questions fast | `disallowedTools: Edit, Write, NotebookEdit, Bash`: any shell can write files, bypassing the Edit/Write ban on every harness | "Read-only: never create, edit or delete files, and run no shell commands." |
 | Implementation planner | Produce a plan others execute | `disallowedTools: Edit, Write, NotebookEdit` | "Never implement; return the plan." |
 | Code reviewer | Report findings on a diff | `disallowedTools: Edit, Write, NotebookEdit` | "Do not fix; report with file references." |
 | Security auditor | Find vulnerabilities, check OWASP | Read-only denylist; web allowed | "Report findings; hand remediation to the fixer." |

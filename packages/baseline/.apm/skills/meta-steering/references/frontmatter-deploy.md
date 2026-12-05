@@ -1,6 +1,6 @@
 # Frontmatter Across Harness and Deployer
 
-**Contents:** [Three layers, not two](#three-layers-not-two) · [Classify every key](#classify-every-key) · [Degrade gracefully](#degrade-gracefully) · [The matrix](#the-matrix) · [Deployer caveats](#deployer-caveats) · [Upstream trackers](#upstream-trackers)
+**Contents:** [Three layers, not two](#three-layers-not-two) · [Classify every key](#classify-every-key) · [Degrade gracefully](#degrade-gracefully) · [The matrix](#the-matrix) · [Deployer caveats](#deployer-caveats) · [Bundle renderings](#bundle-renderings) · [Session-level permissions](#session-level-permissions) · [Upstream trackers](#upstream-trackers)
 
 Whether a frontmatter key does anything is decided in three places. Author against the first; record the second as a caveat; never let the third leak into the source.
 
@@ -13,6 +13,31 @@ Whether a frontmatter key does anything is decided in three places. Author again
 | **This repo** | What does the author intend? | The source file under `packages/*/.apm/` |
 
 "The harness ignores unknown keys" is a claim about layer 1 and says nothing about layer 2. APM filters or reshapes frontmatter per target **before** the harness reads the file, so a key can be valid for the harness and still never arrive.
+
+The deployer layer has two routes. `apm install` copies a file to each target. **The packer** (`llmctl-pack-marketplace`) builds the marketplace: each **bundle** (one per package) carries, beside APM's Claude layout, a copy of every agent rendered per harness, and the marketplace root is the Pi package (see [Bundle renderings](#bundle-renderings)). **The frontmatter gate** (`llmctl-check-frontmatter`) checks the source against what the packer can render. Where a key collides between harnesses, the bundle is the route on which each harness gets its own value:
+
+```mermaid
+---
+title: Which agent copy each harness reads, per route
+config:
+  theme: base
+---
+flowchart LR
+    accTitle: Which agent copy each harness reads, per route
+    accDescr {
+      apm install copies the source agent verbatim to Claude Code and Copilot CLI and writes a Codex TOML.
+      The packer keeps APM's Claude copy and adds a Copilot copy, a Codex role no build reads yet, and a Pi copy.
+    }
+    src["*.agent.md (source)"] --> apm["apm install: per-target copy"]
+    src --> pack["the packer: per-harness rendering"]
+    apm --> c1[".claude/agents/ → Claude Code, verbatim"]
+    apm --> g1[".github/agents/ → Copilot CLI, verbatim"]
+    apm --> x1[".codex/agents/*.toml → Codex: name, description, model, effort, body"]
+    pack --> c2["agents/ → Claude Code, APM's copy unchanged"]
+    pack --> g2["com.github.copilot/agents/ → Copilot CLI"]
+    pack --> x2["com.openai/agents/*.toml → no Codex build yet"]
+    pack --> p2["pi/agents/ → pi-subagents, marketplace route only"]
+```
 
 **Author against the harness specs, not against the deployer.** APM is how this repository deploys today. Its gaps are not the authoring standard. Where the harness spec and the deployed result disagree, the spec wins for authoring and the gap becomes a documented caveat. The reverse never applies.
 
@@ -34,7 +59,7 @@ For each key and each target the file deploys to, decide which case applies. The
 - **Case 2 is the default and the safe one.** A stripped or ignored key costs only that it did nothing on that one target. Deleting it from the source loses author intent, degrades every target that honours it, and silently stays lost after the deployer closes the gap.
 - **A dropped-keys warning is not a licence to delete.** `apm install --verbose` lists them ("frontmatter keys not supported for claude commands and were dropped: …"). That describes layer 2. Check each named key against layer 1 before touching it.
 - **Case 3 needs an observed failure, not a suspicion.** Record the error text or the documented behaviour, the harness version, and the tracker. Suspected harm is `unestablished`, and `unestablished` is treated as case 2.
-- **Do not merge case 2 into case 3.** The case 3 on record for the deployed repo is [`tools:` on a dual-deployed agent](./agent-guide.md#tools-field): omit it unless every entry is a Claude Code tool name that Copilot documents as an alias.
+- **Do not merge case 2 into case 3.** The case 3 on record for the deployed repo is [`tools:` on a dual-deployed agent](./agent-guide.md#tools-field): omit it unless every entry is a Claude Code tool name that Copilot documents as an alias, or an MCP tool.
 - **Unknown-key behaviour differs per harness, type and distribution path.**
   - Claude Code documents "any other field is ignored without an error" for rules; skills and commands are observed to behave the same. It **skips** a subagent file whose YAML is malformed, and loads a rule with malformed YAML as if it had no `paths`, which makes it always-on.
   - claude.ai skill upload, the Skills API and `package_skill.py` hard-fail on any top-level key outside the Agent Skills spec ("Unexpected key(s) in SKILL.md frontmatter"). For a skill distributed that way, Claude Code-only keys (`when_to_use`, `hooks`, `effort`, `context`, …) are case 3 **on that path**, while staying case 1 for the APM-deployed copy.
@@ -55,6 +80,8 @@ Where a key is case 2 on a target, express its behavioral intent a second time s
 
 Established on 2026-11-30 against APM 0.39.2 (`7c7f799`) with a scratch-package probe (one file per type declaring the union of every harness's keys, deployed per target, then authored and deployed frontmatter diffed). `vscode` and `agents` remain aliases for `copilot`; `--target agents` is deprecated.
 
+The agent rows for Claude Code, Copilot CLI, Codex and Pi were re-established on 2026-11-30 by **running** each harness against packed bundles, not from documentation: Claude Code 2.1.332, Copilot CLI 1.0.117, Codex 0.172.0, Pi 1.7.0 with pi-subagents 0.90.0. Where a vendor page and the running harness disagreed, the row records what the harness did.
+
 **Copilot authoring baseline: Copilot CLI.** For new Copilot behavior, use only fields documented by the CLI-specific references below. VS Code and cloud rows record compatibility, not additional fields to introduce for new Copilot authoring. Preserve existing keys valid on another deployed target; a CLI baseline is not a reason to strip them. Future convergence is an authoring preference, not an established runtime fact. An APM target name selects output paths, not a single Copilot runtime contract.
 
 The validity and classification columns were refined against vendor documentation on 2026-09-24; the deployment probe above was not repeated for each runtime. The same APM output can have different effects in CLI, VS Code Local and cloud.
@@ -66,11 +93,12 @@ The validity and classification columns were refined against vendor documentatio
 | Skill → copilot, VS Code compatibility: `name` `description` `argument-hint` `user-invocable` `disable-model-invocation` experimental `context` | Same skill output | 1 for documented fields; unestablished otherwise. Do not assume CLI supports `context: fork` | VS Code vendor doc, same APM deployment |
 | Skill → codex (`.agents/skills/`): reads `name` `description` `metadata.short-description`. Behavior sidecar is `agents/openai.yaml`, not frontmatter | All keys, byte-for-byte | 1 for discovery fields; 2 (ignored) for other frontmatter (per Codex source) | Vendor doc, Codex source, probe |
 | Skill → agent-skills (`.agents/skills/`): spec `name` `description` `license` `compatibility` `metadata` (string→string) experimental `allowed-tools` | All keys, byte-for-byte | unestablished: depends on the consumer; spec validity is not proof of a behavioral effect | Agent Skills spec, probe |
-| Agent → claude (`.claude/agents/`): `name` `description` `tools` `disallowedTools` `model` `permissionMode` `maxTurns` `skills` `mcpServers` `hooks` `memory` `background` `omitClaudeMd` `effort` `isolation` `color` `initialPrompt` `experimental` | **All keys, verbatim** | 1 for supported fields; 2 (ignored) for foreign fields; **3 for `tools:` unless every entry is a Claude Code tool name Copilot documents as an alias**. Plugin-agent restrictions are separate | Claude vendor doc, APM doc and source, probe |
-| Agent → copilot, CLI baseline (`.github/agents/`): `description` required; `name` `include-custom-instructions` `infer` `mcp-servers` `model` `models` `modelPolicy` `reasoningEffort` `tools` | All keys, verbatim. The CLI also discovers `.claude/agents/`; `.github/agents/` wins at the same level | 1 per CLI-specific reference; unestablished for fields not listed there. See the `infer` conflict below | [CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference), [CLI agents](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/create-custom-agents-for-cli), APM source, deployment probe |
+| Agent → claude (`.claude/agents/`): `name` `description` `tools` `disallowedTools` `model` `permissionMode` `maxTurns` `skills` `mcpServers` `hooks` `memory` `background` `omitClaudeMd` `effort` `isolation` `color` `initialPrompt` `experimental` | **All keys, verbatim** | 1 for supported fields; 2 (ignored, debug-log warning only) for foreign fields; **3 for `tools:` unless every entry is a Claude Code tool name Copilot documents as an alias or an MCP tool**; **3 for any `model` that is not a Claude alias, `claude-…` ID or `inherit`** (observed: the subagent fails with `model_not_found`, no fallback). On a plugin agent `permissionMode`, `hooks`, `mcpServers` and `initialPrompt` are ignored with a warning | Claude vendor doc, APM doc and source, probe, run on 2.1.332 |
+| Agent → copilot, CLI baseline (`.github/agents/`, a plugin's `com.github.copilot/agents/`): `description` required; `name` `include-custom-instructions` `infer` `user-invocable` `disable-model-invocation` `mcp-servers` `model` (one ID or an ordered list) `model-policy` `reasoning-effort` `tools` `strict-tools-list` | `apm install`: all keys, verbatim; the CLI also discovers `.claude/agents/`, and `.github/agents/` wins at the same level. Marketplace bundle: the [rendered copy](#bundle-renderings), which keeps only these keys, writes its own `tools` and no `strict-tools-list` | 1 for these. 2 (ignored, logged as "unknown field ignored") for everything else, including `models`, `reasoningEffort` and `modelPolicy` despite the reference table, and every Claude key. A Claude alias in `model` falls back to the session model with a notice; `model-policy: required` with no available model deselects the agent. `tools` without `strict-tools-list` already withholds the groups it omits. A plugin agent's ID is `<plugin>:<file stem>` and is offered beside a built-in of the same name | [CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference), [CLI agents](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/create-custom-agents-for-cli), [CLI changelog](https://github.com/github/copilot-cli/blob/main/changelog.md), run on 1.0.117 |
 | Agent → copilot, VS Code compatibility: `name` `description` `argument-hint` `tools` `agents` `model` `user-invocable` `disable-model-invocation` `target` (`vscode`/`github-copilot`) `handoffs` Local-only `hooks` | Same agent output; VS Code also discovers `.claude/agents/` | 1 for supported fields in the named runtime; 2 (ignored) for `mcp-servers` in IDE agents; unestablished for foreign keys and for duplicate handling | VS Code agent doc, GitHub configuration reference, same APM deployment |
 | Agent → copilot, cloud compatibility: `name` `description` `target` `tools` `model` `disable-model-invocation` `user-invocable` `mcp-servers` `metadata` | Same agent output | 1 for supported fields; 2 (ignored) for documented `argument-hint` and `handoffs`; unestablished for other keys | GitHub configuration reference, same APM deployment |
-| Agent → codex (`.codex/agents/*.toml`): TOML `name` `description` `developer_instructions` required, plus supported session configuration (`model`, `model_reasoning_effort`, `sandbox_mode`, `mcp_servers`, …) | `name`, `description`, `model`, `model_reasoning_effort`; body → `developer_instructions`. Other frontmatter dropped, with a warning naming each field. A Claude alias in `model` is kept as written, with a warning | 1 for delivered fields; unestablished for a Claude alias in `model` (Codex does not recognise Claude models; untested); 2 (stripped) for the rest. Keep valid native controls in source; prose cannot restore their runtime effects | Vendor doc, APM doc and source, probe |
+| Agent → codex (`.codex/agents/*.toml`): TOML `name` `description` `developer_instructions` required, plus supported session configuration (`model`, `model_reasoning_effort`, `sandbox_mode`, `mcp_servers`, …) | `apm install`: `name`, `description`, `model`, `model_reasoning_effort`; body → `developer_instructions`. Other frontmatter dropped, with a warning naming each field. A Claude alias in `model` is kept as written, with a warning. Marketplace bundle: the [rendered role](#bundle-renderings) in `com.openai/agents/`, which no Codex build reads, because a Codex **plugin** carries no agents | 1 for `model` and `model_reasoning_effort` (observed: the role ran on its own model and effort), but only for a model Codex has catalogue metadata for, and project roles load only in a trusted project. A Claude alias in `model` loads unchecked and is announced as the role's fixed model. **2 (ignored) for `sandbox_mode`**: the role file loads, but a spawned role runs with the parent's sandbox (observed: a `read-only` role wrote a file under a `workspace-write` parent; Codex re-applies the parent's permission profile after the role layer, openai/codex#45482). Per-role `plugins."<plugin>".mcp_servers` policies load; their enforcement is unestablished (openai/codex#40130 reports them broken). Keep valid native controls in source; prose cannot restore their runtime effects | Vendor doc, APM doc and source, Codex source, probe, run on Codex 0.172.0 |
+| Agent → pi, via pi-subagents (`pi/agents/` at the marketplace root): `name` `description` `model` `thinking` `tools` `excludeTools` `skills` `inheritSkills` `inheritProjectContext` | Marketplace only: the [rendered copy](#bundle-renderings). `model` is left out, because a Pi model ID depends on the user's provider | 1 for the rendered keys (observed: discovered with these values, `excludeTools` enforced, a `tools` entry `mcp:server/tool` enforced). With Pi's built-in MCP a subagent gets only the MCP tools its `mcp:` entries select, none otherwise, and a selected server the user has not configured fails the launch. Core Pi has no agents | [pi-subagents docs](https://github.com/nicobailon/pi-subagents/blob/main/docs/agents.md#mcp-tools), run on Pi 1.7.0 / pi-subagents 0.90.0 |
 | Agent → agent-skills: no agent contract | Not deployed | n/a | Probe |
 | Instruction → claude (`.claude/rules/`): `paths` only (YAML list or comma-separated string) | `paths` **generated from `applyTo`**; authored `paths` overwritten; other fields dropped; no `applyTo` → no frontmatter | deployer input for `applyTo`; 1 for the generated `paths`; 2 (stripped) for authored `paths`, `name`, `description` | [Claude rules](https://code.claude.com/docs/en/memory), APM source, probe |
 | Instruction → copilot, CLI baseline (`.github/instructions/`): `applyTo` as comma-separated globs; `excludeAgent` (`code-review`/`cloud-agent`) | All keys, verbatim | 1 for `applyTo`; `excludeAgent` is documented on the CLI page but both values name non-CLI agents; unestablished for `name`, `description`, `paths`. Do not assume description-based activation | [CLI instructions](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions), APM doc, deployment probe |
@@ -83,9 +111,9 @@ The validity and classification columns were refined against vendor documentatio
 | Prompt → codex: deprecated native custom prompts in `~/.codex/prompts/` accept `description` `argument-hint` | No prompt artifact or frontmatter deployed by APM | 2 (stripped): valid native fields are not delivered; preserve them in source. Use skills for workflows distributed to Codex through APM | [Codex custom prompts](https://learn.chatgpt.com/docs/custom-prompts), APM source, deployment probe |
 | Prompt → agent-skills: no prompt contract | Not deployed | n/a | Probe |
 
-**Documentation conflicts.** The CLI reference documents agent `infer` (default true); the shared cloud configuration reference calls it retired. Follow the CLI reference for the CLI baseline and do not claim retirement across runtimes. The CLI instruction references disagree on absolute imports; use repository-contained relative imports until that conflict is resolved. The CLI agent fields (`models`, `modelPolicy`, `include-custom-instructions`) are owned by [agent-guide.md](./agent-guide.md#tools-field) and its CLI contract section.
+**Documentation conflicts.** The CLI reference's frontmatter table lists `models`, `modelPolicy` and `reasoningEffort`; CLI 1.0.117 logs all three as unknown and reads `model` as a list, `model-policy` and `reasoning-effort` instead, as its changelog and its custom-agent how-to say. Follow the running CLI. The CLI reference documents agent `infer` (default true); the shared cloud configuration reference calls it retired. Follow the CLI reference for the CLI baseline and do not claim retirement across runtimes. The CLI instruction references disagree on absolute imports; use repository-contained relative imports until that conflict is resolved. The CLI agent fields (`model`, `model-policy`, `reasoning-effort`, `include-custom-instructions`) are owned by [agent-guide.md's CLI contract](./agent-guide.md#tool-specific-fields).
 
-Not established: generic unknown-key behavior across Copilot runtimes; CLI effects of fields absent from its specific reference; CLI loading of APM's `.github/prompts/` output; how VS Code and the CLI resolve the same agent or rule arriving from both `.github/` and `.claude/`; unknown-key handling in Codex agent TOML and `agents/openai.yaml`; the `-g` user-scope deploy. The deployment probe did not test runtime loading or resolve conflicts between vendor pages. None of these gaps is evidence of case 3.
+Established by running the CLI: it ignores and logs every agent key it does not read, and it does **not** load a plugin's `com.github.copilot/rules/` (1.0.117), though its plugin reference names that location. Not established: unknown-key behavior in Copilot runtimes other than the CLI; CLI loading of APM's `.github/prompts/` output; how VS Code and the CLI resolve the same agent or rule arriving from both `.github/` and `.claude/`; unknown-key handling in Codex agent TOML and `agents/openai.yaml`; the `-g` user-scope deploy. The deployment probe did not test runtime loading or resolve conflicts between vendor pages. None of these gaps is evidence of case 3.
 
 ## Deployer caveats
 
@@ -101,8 +129,77 @@ Not established: generic unknown-key behavior across Copilot runtimes; CLI effec
 - **APM deploys skills, agents and compiled instructions to Codex, but no prompts.** Codex's deprecated native prompt support is a separate harness capability.
 - **Skills are the only type that arrives identically on every target.** Where one file must behave the same everywhere, a skill is the most faithful carrier.
 
+## Bundle renderings
+
+APM will not translate a key per target (microsoft/apm #3324 for `model`, #2483 for OpenCode's tools and model, #2108 for agent semantics, all declined), so the packer does it for the marketplace route, from the same source file. Each bundle carries:
+
+| Harness | Reads | Output path |
+|---|---|---|
+| Claude Code, Desktop, Cowork | `.claude-plugin/plugin.json` | APM's layout (`agents/`, `skills/`, `commands/`, `hooks/`), unchanged. Claude ignores everything below (validated) |
+| Copilot CLI and app | root `plugin.json` (Agent Plugins 1.0.0, preferred over `.claude-plugin/`), `mcp.json` | `com.github.copilot/agents/<stem>.agent.md`; `commands/` and `rules/` (copies); `hooks/hooks.json`, APM's packed hooks in Copilot's format, the only place Copilot reads a bundle's hooks once it declares the Agent Plugins schema |
+| Codex | the same root manifest (its `interface` under `extensions.com.openai`), else `.codex-plugin/plugin.json` | Skills and MCP as packed; `com.openai/agents/<stem>.toml`, which no Codex build reads: plugins cannot carry agents yet (openai/codex#18988, #18308). Until then a user copies a role into `.codex/agents/` |
+| Pi | the marketplace root's `package.json` | Every bundle's skills and commands, by glob; `pi/agents/<stem>.md` for pi-subagents |
+
+Each agent copy keeps only the keys its harness reads, rendered from the source keys (`s` is an MCP server, `t` one of its tools):
+
+| Source key | Copilot copy | Pi copy | Codex role |
+|---|---|---|---|
+| `name`, `description` | kept | `name` = file stem; `description` kept | `name` = file stem; `description` kept; the body becomes `developer_instructions` |
+| `include-custom-instructions` | kept, as are `infer`, `user-invocable`, `disable-model-invocation`, `mcp-servers`, `model-policy` | `inheritProjectContext` | — |
+| `model` | not rendered: it is Claude's value | not rendered | not rendered |
+| `metadata.models.copilot` | `model` (the list) | — | — |
+| `metadata.models.codex` | — | — | `model` |
+| `reasoning-effort`, else `effort` | `reasoning-effort` | `thinking` | `model_reasoning_effort` |
+| `tools:`, Claude names | alias groups | Pi tool names | `sandbox_mode = "read-only"` if it names no file-writing tool; a warning that built-in tools stay |
+| `tools:`, `mcp__s__t` | `s/t` | `mcp:s/t` | `enabled_tools = ["t"]` for `s`; every other known server `enabled = false` |
+| `tools:`, `mcp__s` | `s/*` | `mcp:s` | every other known server `enabled = false` |
+| `disallowedTools`, Claude names | `tools`: the alias groups minus the denied ones, plus every MCP server known at pack time | `excludeTools` | `sandbox_mode = "read-only"` if Edit and Write are denied; a warning for any other denied tool |
+| `disallowedTools`, `mcp__s__t` | removes `s/t`, or drops all of `s` with a warning where the copy grants `s/*` (decision tree below) | `excludeTools: mcp__s__t` | `disabled_tools = ["t"]` for `s` |
+| `disallowedTools`, `mcp__s` | drops all of `s` | a warning: `excludeTools` takes exact names | `enabled = false` for `s` |
+| edit or shell denied, no `agents:` and no `Task` | drops the `agent` group | — | — |
+| `sandbox_mode` | — | — | `sandbox_mode`, overriding the derived one |
+| `skills` | — | `skills`, `inheritSkills: true` | — |
+
+Codex keeps an MCP policy under `plugins."<plugin>@<marketplace>".mcp_servers.<s>`, the plugin that bundles `s`. A tool name with no mapping fails the gate and stops the pack.
+
+Consequences for authoring:
+
+- **`model` stays a Claude value in source.** Copilot and Codex read the same key with values Claude rejects, so their models go in `metadata.models`, which only the packer reads. The frontmatter gate refuses anything else in `model`.
+- **`disallowedTools` is the single source for tool restriction.** A `tools:` allowlist renders too, but costs Claude more ([agent-guide.md](./agent-guide.md#tools-field)).
+- **Copilot's MCP access follows from what the agent allows.** Copilot agents have no denylist, so the packer writes an allowlist and takes denials out of it. For a server `docs`:
+  - **The agent restricts no tools:** the copy has no `tools` key and keeps every server, the user's own included.
+  - **The agent restricts tools.** What denying `mcp__docs__write` does depends on what the allowlist grants `docs`:
+    - **named tools** (`tools: [mcp__docs__read, mcp__docs__write]`): the packer keeps `docs/read`.
+    - **the whole server**, `docs/*`: from `tools: [mcp__docs]`, or from `disallowedTools` alone, which grants every server known at pack time (each package's `dependencies.mcp` plus `github-mcp-server`). Copilot cannot express "all of `docs` but one tool", so the packer drops `docs`; the packer and the frontmatter gate warn.
+    - **nothing**: an allowlist that does not name `docs`, or `disallowedTools` alone when `docs` was unknown at pack time, such as a server the user added. The agent has no `docs` tools on Copilot, denied or not. The second case is an accepted gap: the source is written for Claude first. An explicit allowlist renders as written, whether or not the packer knows the server.
+- **Copilot drops delegation from an agent denied edits or the shell,** which could otherwise hand that work to another agent. Naming subagents in `agents:` or allowing `Task` keeps it.
+- **Denying Bash on Pi leaves little.** Pi enables only `read`, `bash`, `edit` and `write` by default; `grep` and `find` are opt-in. A denylist agent without Bash therefore keeps only `read` there (observed: Explore, pi-subagents 0.90.0), while Claude and Copilot keep their search tools. Accepted for Explore.
+- **Pi subagents reach MCP only through `mcp:` selectors** with Pi's built-in MCP: an agent that names no MCP tool in `tools:` gets none on Pi, where Claude gives it all. With pi-mcp-adapter, a subagent without `tools` gets the adapter's direct tools minus `excludeTools`, which takes exact names, so a whole-server denial warns.
+- **Codex can switch off writes and MCP, nothing finer.** Any other denied tool, such as Product Manager's Bash, stays available. A spawned role does not get its own sandbox yet (see the matrix).
+- **The shell is not covered by a read-only rendering.** Every harness lets an agent that keeps its shell write through it; the body's read-only rule is the only guard, on Claude too.
+- **`apm install` gets none of this.** It still copies the source verbatim, so on that route Copilot sees `reasoning-effort` and nothing else from these keys.
+
+**Why `com.openai/agents/`.** Codex has no convention for agents in a plugin: the open requests propose bundled role TOMLs that Codex registers into `~/.codex/agents/` (#18988) or a manifest-declared `agents` directory (#18308). The Agent Plugins 1.0.0 namespace convention (§8) puts a vendor's own files under its reverse-DNS directory, which the bundle already uses for Copilot and for the `com.openai` manifest extension. Move the roles when Codex picks a location.
+
+## Session-level permissions
+
+Agent frontmatter restricts one agent. What a whole session may run is set elsewhere, per harness, by the user:
+
+| Harness | Where | Form |
+|---|---|---|
+| Claude Code | `permissions.allow`, `ask` and `deny` in a `settings.json` (user, project, local or managed) | Rules such as `Bash(git diff:*)`, `Edit`, `mcp__github__create_issue`; deny wins ([permissions](https://code.claude.com/docs/en/permissions)) |
+| Copilot CLI | `--allow-tool` and `--deny-tool` per run; "don't ask again" answers saved in `~/.copilot/permissions-config.json` | `shell(git push)`, `write`, `<server>(<tool>)`; deny wins over every allow. `--available-tools` and `--excluded-tools` decide what the model sees at all (`copilot help permissions`, 1.0.117) |
+| Codex | `sandbox_mode` and `approval_policy` in `config.toml`, or `--sandbox` and `--ask-for-approval`; named `[permissions]` profiles | `read-only`, `workspace-write`, `danger-full-access`; approval policy decides when to ask |
+| Pi | None. Pi does not ask before a tool call | An extension's `tool_call` handler can block a call; a Pi package can ship one through `pi.extensions` |
+
+Claude Code, Copilot CLI and Codex plugin manifests have no permission component, so a marketplace cannot set any of the session-level controls in the table. A skill's `allowed-tools` only pre-approves tools for the turn that invokes it (Claude Code, Copilot CLI); it denies nothing. Claude Code's skill `disallowed-tools` removes tools while the skill is active, until the next user message. Deterministic enforcement shipped with a plugin has to be a hook or, on Pi, an extension (see [`meta-harness`](../../meta-harness/SKILL.md)).
+
 ## Upstream trackers
 
-- microsoft/apm [#2108](https://github.com/microsoft/apm/issues/2108): portable agent semantics without lossy vendor pivots (the `tools:` case).
-- microsoft/apm [#2106](https://github.com/microsoft/apm/issues/2106): command semantics and per-target renderers, replacing the shared Claude-shaped subset.
-- microsoft/apm [#2110](https://github.com/microsoft/apm/issues/2110): transformation and loss-report contract.
+- microsoft/apm [#2108](https://github.com/microsoft/apm/issues/2108): portable agent semantics without lossy vendor pivots (the `tools:` case). Closed as not planned on 2026-11-10.
+- microsoft/apm [#3324](https://github.com/microsoft/apm/issues/3324): a different `model` per target in one agent file. Closed as not planned: "needs to come upstream".
+- microsoft/apm [#2106](https://github.com/microsoft/apm/issues/2106): command semantics and per-target renderers, replacing the shared Claude-shaped subset. Closed as not planned.
+- microsoft/apm [#2110](https://github.com/microsoft/apm/issues/2110): transformation and loss-report contract. Closed as not planned.
+- openai/codex [#18988](https://github.com/openai/codex/issues/18988) and [#18308](https://github.com/openai/codex/issues/18308): agents in Codex plugins. Open, no maintainer reply as of 2026-12-01.
+- openai/codex [#45482](https://github.com/openai/codex/issues/45482): a role's `sandbox_mode = "read-only"` is ignored when spawned; the child inherits the parent's sandbox. Open; reproduced on 0.172.0.
+- openai/codex [#40130](https://github.com/openai/codex/issues/40130): per-agent MCP and sandbox restrictions broken since openai/codex#39299. Open.

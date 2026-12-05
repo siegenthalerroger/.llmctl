@@ -9,13 +9,14 @@ See CONTRIBUTING.md#releasing-another-workspace.
 from __future__ import annotations
 
 import fnmatch
+import itertools
 import re
 import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
+from pathlib import Path, PurePosixPath
+from typing import Any, Final
 
 import typer
 from ruamel.yaml import YAML
@@ -33,11 +34,14 @@ __all__ = [
     "diff_pins",
     "dirty",
     "fetch_tags",
+    "files_at",
     "git",
     "included",
     "label",
     "locked_of",
     "matches",
+    "mcp_server_names",
+    "package_files",
     "packages",
     "pin_of",
     "pins_of",
@@ -96,6 +100,9 @@ EXCLUDE_OPTION = typer.Option(
     help="Drop workspace-relative paths matching this pattern, with the same rules as "
     "--include. Repeatable; applied after --include.",
 )
+
+
+_GLOB_CHARS: Final = frozenset("*?[")
 
 
 def matches(rel: str, pattern: str) -> bool:
@@ -165,9 +172,17 @@ def write_yaml(path: Path, data: Any, header: str = "") -> None:
 # --- Git -------------------------------------------------------------------
 
 
-def git(args: list[str], cwd: Path | str, check: bool = True, capture: bool = True) -> str:
+def git(
+    args: list[str],
+    cwd: Path | str,
+    check: bool = True,
+    capture: bool = True,
+    *,
+    strip: bool = True,
+) -> str:
     """Run git in `cwd`. `cwd` is required: a default would act on the tooling
-    checkout, which is never the repo being released."""
+    checkout, which is never the repo being released. `strip=False` keeps a
+    file's text byte-exact."""
     result = subprocess.run(
         ["git", *list(args)], cwd=str(cwd), capture_output=capture, text=True, check=False
     )
@@ -175,7 +190,8 @@ def git(args: list[str], cwd: Path | str, check: bool = True, capture: bool = Tr
         raise WorkspaceError(
             "git {} failed in {}\n{}".format(" ".join(args), cwd, (result.stderr or "").strip())
         )
-    return (result.stdout or "").strip()
+    output = result.stdout or ""
+    return output.strip() if strip else output
 
 
 def tag(repo: Path | str, name: str, message: str, at: str | None = None) -> None:
@@ -225,13 +241,23 @@ def fetch_tags(repo: Path | str, log: Log | None = None) -> None:
 @dataclass(frozen=True)
 class Package:
     directory: str  # packages/<directory>
-    path: Path  # absolute
+    # Absolute, and in the worktree even when `ref` is set: read a package
+    # taken from git through `package_files`, never through this path.
+    worktree_path: Path
     name: str  # apm.yml `name:`
     manifest: dict  # the parsed apm.yml (round-trip map)
+    ref: str | None = None  # the git commit the package was read at; None: the worktree
 
 
-def packages(ws: Path | str) -> list[Package]:
-    """Every packages/<dir>/ holding an apm.yml, in directory order."""
+def packages(ws: Path | str, *, ref: str | None = None) -> list[Package]:
+    """Every packages/<dir>/ holding an apm.yml, in directory order.
+
+    With `ref`, as committed at that git revision rather than in the worktree.
+    A release exports packages from HEAD, so everything it reads about them
+    comes from HEAD too: an uncommitted edit must not change what it packs.
+    """
+    if ref is not None:
+        return _packages_at(Path(ws), ref)
     root = Path(ws) / "packages"
     if not root.is_dir():
         raise WorkspaceError(f"no packages/ in {ws}")
@@ -244,13 +270,76 @@ def packages(ws: Path | str) -> list[Package]:
         name = data.get("name") if data else None
         if not name:
             raise WorkspaceError(f"{manifest}: missing name")
-        found.append(Package(entry.name, entry.resolve(), str(name), data))
+        found.append(
+            Package(
+                directory=entry.name, worktree_path=entry.resolve(), name=str(name), manifest=data
+            )
+        )
     return found
 
 
-def select(ws: Path | str, wanted: list[str]) -> list[Package]:
+def _packages_at(ws: Path, ref: str) -> list[Package]:
+    manifests = files_at(ws, ref, "packages/*/apm.yml")
+    if not manifests and not git(["ls-tree", "-d", "--name-only", ref, "packages"], ws):
+        raise WorkspaceError(f"no packages/ in {ws} at {ref}")
+    found = []
+    for rel, text in manifests.items():
+        data = yaml_rt().load(text)
+        name = data.get("name") if isinstance(data, dict) else None
+        if not name:
+            raise WorkspaceError(f"{ws / rel} at {ref}: missing name")
+        directory = rel.split("/")[1]
+        found.append(
+            Package(
+                directory=directory,
+                worktree_path=(ws / "packages" / directory).resolve(),
+                name=str(name),
+                manifest=data,
+                ref=ref,
+            )
+        )
+    return found
+
+
+def files_at(ws: Path | str, ref: str, pattern: str) -> dict[str, str]:
+    """{repo-relative path: text} for every file committed at `ref` matching `pattern`.
+
+    `pattern` is matched one path segment at a time, so `*` does not cross `/`
+    (`git ls-tree` takes no glob pathspecs). The result is in path order.
+    """
+    parts = PurePosixPath(pattern).parts
+    fixed = len(list(itertools.takewhile(lambda part: not _GLOB_CHARS & set(part), parts)))
+    listing = git(["ls-tree", "-r", "--name-only", ref, "--", "/".join(parts[:fixed]) or "."], ws)
+    found: dict[str, str] = {}
+    for rel in sorted(listing.splitlines()):
+        segments = PurePosixPath(rel).parts
+        if len(segments) == len(parts) and all(
+            fnmatch.fnmatchcase(segment, part)
+            for segment, part in zip(segments, parts, strict=True)
+        ):
+            found[rel] = git(["show", f"{ref}:{rel}"], ws, strip=False)
+    return found
+
+
+def package_files(ws: Path | str, package: Package, pattern: str) -> dict[str, str]:
+    """{name: text} for the files in `package` matching `pattern` (relative to its directory).
+
+    Read at the package's `ref` when it has one, else from the worktree.
+    """
+    if package.ref is not None:
+        prefix = f"packages/{package.directory}/"
+        found = files_at(ws, package.ref, prefix + pattern)
+        return {rel.removeprefix(prefix): text for rel, text in found.items()}
+    return {
+        path.relative_to(package.worktree_path).as_posix(): path.read_text(encoding="utf-8")
+        for path in sorted(package.worktree_path.glob(pattern))
+        if path.is_file()
+    }
+
+
+def select(ws: Path | str, wanted: list[str], *, ref: str | None = None) -> list[Package]:
     """The packages named by directory or package name; all of them when none."""
-    found = packages(ws)
+    found = packages(ws, ref=ref)
     if not wanted:
         return found
     names = set(wanted)
@@ -313,6 +402,13 @@ def pins_of(manifest: dict) -> dict[tuple[str, str], str]:
     """The git dependencies a package manifest declares, keyed like the lockfile."""
     deps = (manifest.get("dependencies") or {}).get("apm") or []
     return dict(pin_of(dep) for dep in deps)
+
+
+def mcp_server_names(manifest: Mapping[str, Any]) -> list[str]:
+    """The MCP servers a package manifest declares under `dependencies.mcp`, by name."""
+    servers = (manifest.get("dependencies") or {}).get("mcp") or []
+    names = (server.get("name") if isinstance(server, Mapping) else server for server in servers)
+    return [str(name) for name in names if name]
 
 
 def locked_of(lock: dict) -> dict[tuple[str, str], str]:
