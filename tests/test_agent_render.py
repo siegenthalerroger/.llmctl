@@ -17,7 +17,7 @@ PLUGIN_ID_BY_SERVER = {
     "github": "llmctl-baseline@market",
 }
 
-READ_ONLY = textwrap.dedent(
+_READ_ONLY_TEMPLATE = textwrap.dedent(
     """\
     ---
     name: Explore
@@ -31,7 +31,7 @@ READ_ONLY = textwrap.dedent(
     effort: low
     disallowedTools: Edit, Write, NotebookEdit
     sandbox_mode: read-only
-    metadata:
+    {extra_keys}metadata:
       models:
         copilot: [claude-haiku-4.5, gpt-5.6-luna]
         codex: gpt-6-luna
@@ -43,9 +43,14 @@ READ_ONLY = textwrap.dedent(
     """
 )
 
-READ_ONLY_WITH_SKILLS = READ_ONLY.replace(
-    "sandbox_mode: read-only\n", "skills: [complex-research]\nsandbox_mode: read-only\n"
-)
+
+def read_only_source(extra_keys: str = "") -> str:
+    """The read-only Explore source, with `extra_keys` (whole YAML lines) before `metadata`."""
+    return _READ_ONLY_TEMPLATE.format(extra_keys=extra_keys)
+
+
+READ_ONLY = read_only_source()
+READ_ONLY_WITH_SKILLS = read_only_source("skills: [complex-research]\n")
 
 
 def parse(text: str, stem: str = "explore") -> ar.Agent:
