@@ -122,7 +122,7 @@ class DirtyCheckoutTest(_TaggedPackages):
         write(self.root, "packages/b/apm.yml", manifest("b", "docs", "search"))
         self.assertEqual(self.plans(), {})
 
-    def pack_inputs(self, source: str) -> pack_marketplace.PackInputs:
+    def pack_inputs(self, source: pack_marketplace.PackSource) -> pack_marketplace.PackInputs:
         scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
         with pack_marketplace.pack_root(self.root, source, scratch) as root:
             inputs = pack_marketplace.read_pack_inputs(root, Path("marketplace"))
