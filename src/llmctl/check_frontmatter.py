@@ -211,24 +211,20 @@ def agent_rules(text: str, *, stem: str) -> tuple[list[str], list[str]]:
         agent = ar.parse_agent(text, stem=stem)
     except ar.RenderError as error:
         return [str(error)], []
-    errors: list[str] = []
-    warnings: list[str] = []
-    for found, noted in (
-        claude_agent_rules(agent.meta),
-        copilot_agent_rules(agent.meta),
-        ar.lint(agent),
-    ):
-        errors.extend(found)
-        warnings.extend(noted)
-    return errors, warnings
+    errors, warnings = claude_agent_rules(agent.meta)
+    warnings += copilot_ignored_key_warnings(agent.meta)
+    rendered_errors, rendered_warnings = ar.lint(agent)
+    return errors + rendered_errors, warnings + rendered_warnings
 
 
 def claude_agent_rules(meta: Mapping[str, object]) -> tuple[list[str], list[str]]:
     """Claude Code's own keys: `model`, which no renderer reads, and `effort`.
 
-    `effort` is also the renderers' fallback when `reasoning-effort` is absent.
+    `effort` is also the renderers' fallback when `reasoning-effort` is absent,
+    and a `reasoning-effort` that differs from it is worth a warning.
     """
     errors: list[str] = []
+    warnings: list[str] = []
     model = meta.get("model")
     if model is not None and not (isinstance(model, str) and ar.CLAUDE_MODEL.match(model)):
         errors.append(
@@ -239,22 +235,22 @@ def claude_agent_rules(meta: Mapping[str, object]) -> tuple[list[str], list[str]
     effort = meta.get("effort")
     if effort is not None and effort not in ar.EFFORTS["claude"]:
         errors.append(f"`effort` {effort!r} is not one of {', '.join(ar.EFFORTS['claude'])}")
-    return errors, []
-
-
-def copilot_agent_rules(meta: Mapping[str, object]) -> tuple[list[str], list[str]]:
-    """Copilot spellings that load but do nothing, and a `reasoning-effort` unlike `effort`."""
-    warnings: list[str] = []
-    reasoning, effort = meta.get("reasoning-effort"), meta.get("effort")
+    reasoning = meta.get("reasoning-effort")
     if reasoning is not None and effort is not None and reasoning != effort:
         warnings.append(
             f"`reasoning-effort` ({reasoning}, Copilot/Pi/Codex) differs from `effort` "
             f"({effort}, Claude Code); the agent thinks at different depths per harness"
         )
-    for key, use in ar.COPILOT_IGNORED_KEY_REPLACEMENTS.items():
-        if key in meta:
-            warnings.append(f"Copilot CLI ignores `{key}`; use `{use}`")
-    return [], warnings
+    return errors, warnings
+
+
+def copilot_ignored_key_warnings(meta: Mapping[str, object]) -> list[str]:
+    """Copilot spellings that load but do nothing, each with the key Copilot reads."""
+    return [
+        f"Copilot CLI ignores `{key}`; use `{use}`"
+        for key, use in ar.COPILOT_IGNORED_KEY_REPLACEMENTS.items()
+        if key in meta
+    ]
 
 
 def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[str]]:
