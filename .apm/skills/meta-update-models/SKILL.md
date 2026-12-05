@@ -235,8 +235,8 @@ metadata:
 
 Rules:
 - `model:` is a bare single value (alias / full ID / `inherit`), **not** a YAML array, and never a Copilot ID: Claude Code would fail the subagent. The gate refuses both.
-- `metadata.models.copilot` holds model **IDs** only. The renderer writes it as the Copilot copy's `model:`; no harness reads it from the source.
-- `metadata.models.codex` is one OpenAI slug, a string, never a list and never a Claude value: Codex would send it to OpenAI as written. The renderer writes it as the Codex role's `model`; without it the role carries no `model`.
+- `metadata.models.copilot` holds model **IDs** only. The packer writes it as the Copilot copy's `model:`; no harness reads it from the source.
+- `metadata.models.codex` is one OpenAI slug, a string, never a list and never a Claude value: Codex would send it to OpenAI as written. The packer writes it as the Codex role's `model`; without it the role carries no `model`.
 - The comment is a **YAML comment block**, never an active field. Preserve the "NON-FUNCTIONAL, for reference only" label so no future edit promotes it to a live array. Copilot models never appear in it; they live only in `metadata.models.copilot`.
 - If an old array-style `model: [...]` exists, replace the whole thing with this shape.
 - Do **not** modify any other frontmatter fields. Do **not** remove `metadata.modelProfile` — it is the source of truth for future updates.
