@@ -533,15 +533,44 @@ def _pi_warnings(restrictions: Restrictions) -> list[str]:
     ]
 
 
+def _pi_tools(restrictions: Restrictions) -> str | None:
+    """The `tools` allowlist, or None for an agent without one.
+
+    An MCP entry becomes pi-subagents' `mcp:server/tool` selector, or
+    `mcp:server` for the whole server; a server the agent also denies whole is
+    left out.
+    """
+    if not restrictions.has_allowlist:
+        return None
+    denied_servers = {ref.server for ref in restrictions.denied_mcp if ref.tool is None}
+    tools = {tool for name in restrictions.allowed_builtin_tools for tool in CLAUDE_TO_PI[name]}
+    for server, allowance in _mcp_allowances(restrictions.allowed_mcp).items():
+        if server in denied_servers:
+            continue
+        if isinstance(allowance, frozenset):
+            tools |= {f"mcp:{server}/{tool}" for tool in allowance}
+        else:
+            tools.add(f"mcp:{server}")
+    return ", ".join(sorted(tools))
+
+
+def _pi_excluded_tools(restrictions: Restrictions) -> str | None:
+    """The `excludeTools` list, or None when nothing is excluded.
+
+    An MCP denial becomes the exact name Pi registers the tool under; a whole
+    server cannot be excluded (see `_pi_warnings`).
+    """
+    excluded = {tool for name in restrictions.denied_builtin_tools for tool in CLAUDE_TO_PI[name]}
+    excluded |= {_pi_mcp_name(ref.server, ref.tool) for ref in restrictions.denied_mcp if ref.tool}
+    return ", ".join(sorted(excluded)) if excluded else None
+
+
 def render_pi(agent: Agent) -> Rendered:
     """The pi-subagents copy of an agent.
 
     No `model`: Pi model IDs depend on the provider the user is signed into, so
     the agent inherits the session model unless the user sets
     `agentOverrides.<name>.model`.
-
-    An MCP allowlist entry becomes pi-subagents' `mcp:server/tool` selector,
-    and an MCP denial the exact name Pi registers the tool under.
     """
     meta = agent.meta
     restrictions = agent.restrictions
@@ -552,21 +581,12 @@ def render_pi(agent: Agent) -> Rendered:
     effort = _effort(meta, "pi")
     if effort is not None:
         pairs.append(("thinking", effort))
-    if restrictions.has_allowlist:
-        denied_servers = {ref.server for ref in restrictions.denied_mcp if ref.tool is None}
-        tools = {tool for name in restrictions.allowed_builtin_tools for tool in CLAUDE_TO_PI[name]}
-        for server, allowance in _mcp_allowances(restrictions.allowed_mcp).items():
-            if server in denied_servers:
-                continue
-            if isinstance(allowance, frozenset):
-                tools |= {f"mcp:{server}/{tool}" for tool in allowance}
-            else:
-                tools.add(f"mcp:{server}")
-        pairs.append(("tools", ", ".join(sorted(tools))))
-    excluded = {tool for name in restrictions.denied_builtin_tools for tool in CLAUDE_TO_PI[name]}
-    excluded |= {_pi_mcp_name(ref.server, ref.tool) for ref in restrictions.denied_mcp if ref.tool}
-    if excluded:
-        pairs.append(("excludeTools", ", ".join(sorted(excluded))))
+    tools = _pi_tools(restrictions)
+    if tools is not None:
+        pairs.append(("tools", tools))
+    excluded = _pi_excluded_tools(restrictions)
+    if excluded is not None:
+        pairs.append(("excludeTools", excluded))
     skills = _parse_name_list(meta.get("skills"), field="skills")
     if skills:
         pairs.append(("skills", ", ".join(skills)))
