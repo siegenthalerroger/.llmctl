@@ -85,7 +85,7 @@ So the source keeps Claude's value in `model`, and the other harnesses get their
 | Harness | Model | Effort |
 |---|---|---|
 | Claude Code | top-level `model` (alias) | `effort` |
-| Copilot CLI | `metadata.models.copilot` (a list) → the Copilot copy's `model` | `reasoning-effort` (same value as `effort`) |
+| Copilot CLI | `metadata.models.copilot` (a list) → the Copilot copy's `model` | `reasoning-effort` (else `effort`) |
 | Codex | `metadata.models.codex` (one slug) → the role's `model`; absent when `modelProfile.cost` is `FREE` (Codex has no free model), so the role runs on the session model | `reasoning-effort` (else `effort`) → `model_reasoning_effort` |
 | Pi | none: the user sets `agentOverrides.<name>.model` | `reasoning-effort` (else `effort`) → `thinking` |
 
