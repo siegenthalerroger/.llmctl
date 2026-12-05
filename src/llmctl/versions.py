@@ -5,8 +5,10 @@ A package is planned when `packages/<dir>/` has commits since its last
 the packages declare changed since that tag: the agent's Copilot and Codex
 copies list servers from every package, so its bundle would otherwise keep a
 stale list. The version is `YYYY.M.N`, counting that package's releases
-within the UTC month. release.py imports `plan()` rather than keeping a
-second copy, so the preview cannot disagree with what is published.
+within the UTC month. Packages, their agents and their servers are read as
+committed at HEAD, the snapshot a release exports, never from the worktree.
+release.py imports `plan()` rather than keeping a second copy, so the preview
+cannot disagree with what is published.
 The scheme is in CONTRIBUTING.md#releasing.
 """
 
@@ -105,16 +107,11 @@ def server_inventory(repo: Path | str, ref: str) -> ServerInventory:
     This is the list the packer renders restricted agents against
     (`harness_layout.plugin_id_by_server`), read from git so a tag can be compared.
     """
-    listing = git(["ls-tree", "--name-only", f"{ref}:packages"], repo, check=False)
-    inventory: set[tuple[str, str]] = set()
-    for directory in listing.split():
-        text = git(["show", f"{ref}:packages/{directory}/apm.yml"], repo, check=False)
-        manifest = workspace.yaml_rt().load(text) if text else None
-        if not isinstance(manifest, dict) or not manifest.get("name"):
-            continue
-        name = str(manifest["name"])
-        inventory |= {(server, name) for server in workspace.mcp_server_names(manifest)}
-    return frozenset(inventory)
+    return frozenset(
+        (server, package.name)
+        for package in workspace.packages(repo, ref=ref)
+        for server in workspace.mcp_server_names(package.manifest)
+    )
 
 
 def inventory_changes(before: ServerInventory, after: ServerInventory) -> tuple[str, ...]:
@@ -124,19 +121,17 @@ def inventory_changes(before: ServerInventory, after: ServerInventory) -> tuple[
     return (*added, *removed)
 
 
-def renders_server_inventory(package: Package) -> bool:
+def renders_server_inventory(repo: Path | str, package: Package) -> bool:
     """Whether some agent in `package` restricts tools, so its copies list the servers.
 
     A Copilot copy of a denylist-only agent lists every server; a Codex role
-    switches off the servers an allowlist leaves out. An agent that does not
-    parse counts as restricted: releasing it lets the pack report the error.
+    switches off the servers an allowlist leaves out. The agents are read where
+    `package` was (its `ref`). An agent that does not parse counts as
+    restricted: releasing it lets the pack report the error.
     """
-    agents = package.path / ".apm" / "agents"
-    for path in sorted(agents.glob("*.md")) if agents.is_dir() else []:
+    for rel, text in workspace.package_files(repo, package, ".apm/agents/*.md").items():
         try:
-            agent = agent_render.parse_agent(
-                path.read_text(encoding="utf-8"), stem=agent_render.agent_stem(path)
-            )
+            agent = agent_render.parse_agent(text, stem=agent_render.agent_stem(Path(rel)))
         except agent_render.RenderError:
             return True
         if agent.restrictions.restricted:
@@ -155,7 +150,7 @@ def plan(
 ) -> tuple[list[Plan], list[Skip]]:
     """(plans, skips) for every package, in discovery order."""
     repo = Path(repo)
-    packages = workspace.select(repo, list(only))
+    packages = workspace.select(repo, list(only), ref="HEAD")
     if (force or version) and not only:
         raise WorkspaceError("--force/--version need --package to say which")
     if version and len(packages) != 1:
@@ -178,7 +173,7 @@ def plan(
             repo, f"{tag}..HEAD" if tag else "", f"packages/{package.directory}"
         )
         servers_changed: tuple[str, ...] = ()
-        if tag and not history and renders_server_inventory(package):
+        if tag and not history and renders_server_inventory(repo, package):
             servers_changed = inventory_changes(inventory_at(tag), inventory_at("HEAD"))
         if not history and not servers_changed and not (force or version):
             skips.append(Skip(package.directory, package.name, tag, version_of(tag)))

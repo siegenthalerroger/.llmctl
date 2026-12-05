@@ -33,7 +33,7 @@ def refuse_dirty(marketplace: Path, allowed: bool, show: int = 12) -> None:
     rides along and is pushed under the new version. A CI checkout is clean and
     this never fires; a working checkout is where a half-finished edit gets
     published. The workspace needs no such check: it is never committed, and the
-    pack exports from HEAD.
+    plan and the pack read every package from HEAD.
     """
     soiled = workspace.dirty(marketplace)
     if not soiled:
@@ -245,7 +245,7 @@ def release(
     if not plans:
         print("\nnothing to release")
         if client and not (dry_run or no_push):
-            ensure_releases(ws, workspace.select(ws, list(only)), client)
+            ensure_releases(ws, workspace.select(ws, list(only), ref="HEAD"), client)
         return
 
     owner, repo_name = workspace.remote_slug(ws) if client else ("", "")
@@ -263,7 +263,7 @@ def release(
     refuse_dirty(marketplace, allow_dirty)
     refuse_taken_tags(ws, plans)
 
-    versions = pack_marketplace.version_map(ws, plans)
+    versions = pack_marketplace.version_map(ws, plans, source="HEAD")
     try:
         pack_marketplace.pack_all(
             ws, marketplace, versions, {p.name for p in plans}, scratch=ws / "build", source="HEAD"
@@ -310,7 +310,7 @@ def release(
         released = {plan.name for plan in plans}
         ensure_releases(
             ws,
-            [p for p in workspace.packages(ws) if p.name in released],
+            [p for p in workspace.packages(ws, ref="HEAD") if p.name in released],
             client,
             prepared={f"{p.name}@{p.next}": notes[p.name] for p in plans},
         )

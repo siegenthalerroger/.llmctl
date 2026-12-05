@@ -182,6 +182,17 @@ def pack_json(args: list[str], cwd: Path | str) -> dict:
 # --- One package -----------------------------------------------------------
 
 
+def source_packages(ws: Path, source: str) -> list[workspace.Package]:
+    """Every package as `source` holds it: committed at HEAD, or in the worktree.
+
+    The package list, manifests (names, categories, MCP servers) and contents a
+    pack reads all come from the one snapshot `export_package` copies.
+    """
+    if source not in ("HEAD", "worktree"):
+        raise ValueError(f"source must be HEAD or worktree, not {source!r}")
+    return workspace.packages(ws, ref="HEAD" if source == "HEAD" else None)
+
+
 def export_package(ws: Path, directory: str, dest: Path, source: str) -> None:
     """Copy packages/<directory> to `dest` from HEAD or from the worktree."""
     if dest.exists():
@@ -716,7 +727,7 @@ def pack_all(
     push failed after the workspace was tagged.
     """
     ws, marketplace, scratch = Path(ws), Path(marketplace), Path(scratch)
-    packages = workspace.packages(ws)
+    packages = source_packages(ws, source)
     catalogue = read_catalogue(ws)
     marketplace_name = str(catalogue.get("name", marketplace.name))
     entries = catalogue_entries(packages)
@@ -775,7 +786,7 @@ def pack_all(
     return PackReport(packed, kept, removed, versions)
 
 
-def version_map(ws: Path, plans: Sequence[versionlib.Plan]) -> dict[str, str]:
+def version_map(ws: Path, plans: Sequence[versionlib.Plan], *, source: str) -> dict[str, str]:
     """Every package's version after a release, whether or not it is in it.
 
     The marketplace holds one bundle per package and a catalogue naming all of
@@ -786,7 +797,7 @@ def version_map(ws: Path, plans: Sequence[versionlib.Plan]) -> dict[str, str]:
     """
     planned = {p.name: p.next for p in plans}
     versions = {}
-    for package in workspace.packages(ws):
+    for package in source_packages(ws, source):
         if package.name in planned:
             versions[package.name] = planned[package.name]
             continue
@@ -823,7 +834,7 @@ def main(
         raise typer.Exit(1)
     try:
         plans, _ = versionlib.plan(ws, only=(), force=False, fetch=True)
-        versions = version_map(ws, plans)
+        versions = version_map(ws, plans, source="worktree")
         repack = set(versions) if all_ else {p.name for p in plans}
         if package:
             repack = {p.name for p in workspace.select(ws, package)}
