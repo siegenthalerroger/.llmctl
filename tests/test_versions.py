@@ -1,13 +1,14 @@
-"""Release planning: which packages a release includes, and why."""
+"""Releases: which packages one includes, why, and the snapshot it reads them from."""
 
 from __future__ import annotations
 
 import subprocess
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
-from llmctl import harness_layout, pack_marketplace, release_notes, workspace
+from llmctl import agent_render, pack_marketplace, release_notes, workspace
 from llmctl import versions as versionlib
 
 from .support import commit_all, write
@@ -61,6 +62,7 @@ class _TaggedPackages(unittest.TestCase):
         write(self.root, "packages/b/apm.yml", manifest("b", "docs"))
         write(self.root, "packages/c/apm.yml", manifest("c"))
         write(self.root, "packages/c/.apm/agents/helper.agent.md", UNRESTRICTED_AGENT)
+        write(self.root, "apm.marketplace.yml", "name: stable\nmarketplace: {}\n")
         commit_all(self.root, "2026-01-01T00:00:00Z")
         for name in ("a", "b", "c"):
             git(self.root, "tag", f"{name}@2026.1.1")
@@ -120,14 +122,39 @@ class DirtyCheckoutTest(_TaggedPackages):
         write(self.root, "packages/b/apm.yml", manifest("b", "docs", "search"))
         self.assertEqual(self.plans(), {})
 
+    def pack_inputs(self, source: str) -> pack_marketplace.PackInputs:
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with pack_marketplace.pack_root(self.root, source, scratch) as root:
+            inputs = pack_marketplace.read_pack_inputs(root, Path("marketplace"))
+        self.assertFalse((scratch / pack_marketplace.SNAPSHOT_DIR).exists())
+        return inputs
+
     def test_the_release_packs_the_committed_server_owners(self) -> None:
         write(self.root, "packages/b/apm.yml", manifest("b", "docs", "search"))
-        committed = pack_marketplace.source_packages(self.root, "HEAD")
-        worktree = pack_marketplace.source_packages(self.root, "worktree")
-        self.assertEqual(harness_layout.plugin_id_by_server(committed, "m"), {"docs": "b@m"})
+        self.assertEqual(self.pack_inputs("HEAD").plugin_id_by_server, {"docs": "b@stable"})
         self.assertEqual(
-            harness_layout.plugin_id_by_server(worktree, "m"), {"docs": "b@m", "search": "b@m"}
+            self.pack_inputs("worktree").plugin_id_by_server,
+            {"docs": "b@stable", "search": "b@stable"},
         )
+
+    def test_a_dirty_catalogue_name_does_not_reach_a_released_policy_key(self) -> None:
+        write(self.root, "apm.marketplace.yml", "name: local\nmarketplace: {}\n")
+        denies_docs = agent_render.Agent.from_meta(
+            {"name": "R", "description": "d", "disallowedTools": "mcp__docs"},
+            stem="r",
+            body="Body.\n",
+        )
+        for source, plugin in (("HEAD", "b@stable"), ("worktree", "b@local")):
+            with self.subTest(source=source):
+                inputs = self.pack_inputs(source)
+                role = agent_render.render_codex(
+                    denies_docs, plugin_id_by_server=inputs.plugin_id_by_server
+                )
+                self.assertEqual(list(tomllib.loads(role.text)["plugins"]), [plugin])
+                marketplace = Path(self.enterContext(tempfile.TemporaryDirectory()))
+                pack_marketplace.emit_catalogue(inputs.catalogue, marketplace, [], {})
+                emitted = workspace.read_yaml(marketplace / "apm.yml")
+                self.assertEqual(emitted["name"], plugin.partition("@")[2])
 
     def test_an_uncommitted_package_is_not_versioned_by_a_release(self) -> None:
         write(self.root, "packages/d/apm.yml", manifest("d"))

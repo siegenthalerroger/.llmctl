@@ -26,6 +26,7 @@ See CONTRIBUTING.md#packaging-model.
 
 from __future__ import annotations
 
+import copy
 import io
 import json
 import os
@@ -34,7 +35,8 @@ import shutil
 import subprocess
 import sys
 import tarfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -72,6 +74,10 @@ MARKETPLACE_SOURCES = {
     ".gitignore.marketplace": ".gitignore",
 }
 CATALOGUE = "apm.marketplace.yml"
+# Where a pack's inputs come from: HEAD (a release) or the worktree (a preview).
+PACK_SOURCES = ("HEAD", "worktree")
+# The HEAD export under `scratch`; the dot keeps it apart from per-package exports.
+SNAPSHOT_DIR = ".HEAD"
 # What each generated catalogue entry carries from the package's apm.yml.
 # `source` and `version` are filled in by the packer.
 ENTRY_KEYS = ("name", "description", "category")
@@ -185,40 +191,63 @@ def pack_json(args: list[str], cwd: Path | str) -> dict:
 def source_packages(ws: Path, source: str) -> list[workspace.Package]:
     """Every package as `source` holds it: committed at HEAD, or in the worktree.
 
-    The package list, manifests (names, categories, MCP servers) and contents a
-    pack reads all come from the one snapshot `export_package` copies.
+    `version_map` reads this before the pack, so it versions exactly the
+    packages `pack_root` hands the pack.
     """
-    if source not in ("HEAD", "worktree"):
+    if source not in PACK_SOURCES:
         raise ValueError(f"source must be HEAD or worktree, not {source!r}")
     return workspace.packages(ws, ref="HEAD" if source == "HEAD" else None)
 
 
-def export_package(ws: Path, directory: str, dest: Path, source: str) -> None:
-    """Copy packages/<directory> to `dest` from HEAD or from the worktree."""
+def export_tree(ws: Path, ref: str, dest: Path) -> None:
+    """Extract the whole tree committed at `ref` into `dest`, replacing it."""
     if dest.exists():
         shutil.rmtree(dest)
-    if source == "HEAD":
-        result = subprocess.run(
-            ["git", "archive", "--format=tar", f"HEAD:packages/{directory}"],
-            cwd=str(ws),
-            capture_output=True,
-            check=False,
+    result = subprocess.run(
+        ["git", "archive", "--format=tar", ref], cwd=str(ws), capture_output=True, check=False
+    )
+    if result.returncode != 0:
+        raise PackError(
+            "git archive failed for {}\n{}".format(ref, result.stderr.decode("utf-8", "replace"))
         )
-        if result.returncode != 0:
-            raise PackError(
-                "git archive failed for packages/{}\n{}".format(
-                    directory, result.stderr.decode("utf-8", "replace")
-                )
-            )
-        dest.mkdir(parents=True)
-        with tarfile.open(fileobj=io.BytesIO(result.stdout)) as archive:
-            # `git archive` of this repo's own HEAD, so the members are the
-            # committed tree; `data` still refuses anything outside it.
-            archive.extractall(dest, filter="data")
-    elif source == "worktree":
-        shutil.copytree(ws / "packages" / directory, dest, ignore=WORKTREE_IGNORE)
-    else:
+    dest.mkdir(parents=True)
+    with tarfile.open(fileobj=io.BytesIO(result.stdout)) as archive:
+        # `git archive` of this repo's own commit, so the members are the
+        # committed tree; `data` still refuses anything outside it.
+        archive.extractall(dest, filter="data")
+
+
+@contextmanager
+def pack_root(ws: Path, source: str, scratch: Path) -> Iterator[Path]:
+    """The tree a pack reads every input from: `ws` itself, or HEAD exported whole.
+
+    A release packs HEAD, so the catalogue, the licence texts and map, the
+    marketplace files and every package come from that one commit, and nothing
+    uncommitted reaches the marketplace. The export is removed afterwards.
+    """
+    if source not in PACK_SOURCES:
         raise ValueError(f"source must be HEAD or worktree, not {source!r}")
+    if source == "worktree":
+        yield ws
+        return
+    snapshot = scratch / SNAPSHOT_DIR
+    export_tree(ws, "HEAD", snapshot)
+    try:
+        yield snapshot
+    finally:
+        shutil.rmtree(snapshot, ignore_errors=True)
+
+
+def export_package(root: Path, directory: str, dest: Path, source: str) -> None:
+    """Copy packages/<directory> from the pack root to `dest`.
+
+    A HEAD root is already a clean export, copied whole; a worktree copy
+    leaves out install output and caches.
+    """
+    if dest.exists():
+        shutil.rmtree(dest)
+    ignore = WORKTREE_IGNORE if source == "worktree" else None
+    shutil.copytree(root / "packages" / directory, dest, ignore=ignore)
 
 
 def stamp_version(manifest: Path, version: str) -> None:
@@ -510,7 +539,7 @@ def audit_export(export: Path, name: str, log: Log) -> None:
 class Packer:
     """The parts of a pack run that are the same for every package."""
 
-    ws: Path
+    root: Path  # `pack_root`: the worktree, or the HEAD export
     plugins_dir: Path
     dep_map: dict
     scratch: Path
@@ -521,7 +550,7 @@ class Packer:
     def pack(self, package: workspace.Package, version: str, category: str) -> Path:
         """Export, stamp, install, audit, pack and finish one bundle."""
         export = self.scratch / package.directory
-        export_package(self.ws, package.directory, export, self.source)
+        export_package(self.root, package.directory, export, self.source)
         stamp_version(export / "apm.yml", version)
         display_name = display_name_of(export / "apm.yml")
         if not (export / "apm.lock.yaml").is_file():
@@ -551,7 +580,7 @@ class Packer:
             raise PackError(f"{package.name}: packed bundle has no plugin.json")
         apply_display_name(bundle_dir, display_name)
         carried = add_licenses(
-            self.ws,
+            self.root,
             bundle_dir,
             package.name,
             version,
@@ -608,10 +637,13 @@ def catalogue_entries(packages: Sequence[workspace.Package]) -> list[dict[str, s
 
 
 def emit_catalogue(
-    ws: Path, marketplace: Path, entries: Sequence[dict[str, str]], versions: dict[str, str]
+    catalogue: Any,
+    marketplace: Path,
+    entries: Sequence[dict[str, str]],
+    versions: dict[str, str],
 ) -> None:
     """Write <marketplace>/apm.yml: apm.marketplace.yml plus one entry per package."""
-    data = read_catalogue(ws)
+    data = copy.deepcopy(catalogue)
     data["marketplace"]["packages"] = [
         {
             "name": entry["name"],
@@ -724,38 +756,74 @@ def pack_all(
     `versions` maps every package name to the version its bundle must carry;
     `repack` names the ones to pack afresh. A package outside `repack` whose
     bundle is missing is packed anyway -- that is what heals a marketplace whose
-    push failed after the workspace was tagged.
+    push failed after the workspace was tagged. Every input comes from
+    `pack_root(ws, source, scratch)`: HEAD for a release, the worktree for a
+    preview.
     """
     ws, marketplace, scratch = Path(ws), Path(marketplace), Path(scratch)
-    packages = source_packages(ws, source)
-    catalogue = read_catalogue(ws)
-    marketplace_name = str(catalogue.get("name", marketplace.name))
-    entries = catalogue_entries(packages)
+    with pack_root(ws, source, scratch) as root:
+        return _pack_from(root, marketplace, versions, repack, scratch, source, log)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PackInputs:
+    """What every bundle of one pack is rendered against, all read from one root."""
+
+    packages: list[workspace.Package]
+    catalogue: Any
+    marketplace_name: str
+    plugin_id_by_server: dict[str, str]
+
+
+def read_pack_inputs(root: Path, marketplace: Path) -> PackInputs:
+    """The packages, catalogue, marketplace name and MCP server owners under `root`."""
+    packages = workspace.packages(root)
+    catalogue = read_catalogue(root)
+    name = str(catalogue.get("name", marketplace.name))
+    try:
+        plugin_ids = harness_layout.plugin_id_by_server(packages, name)
+    except harness_layout.LayoutError as error:
+        raise PackError(str(error)) from error
+    return PackInputs(
+        packages=packages,
+        catalogue=catalogue,
+        marketplace_name=name,
+        plugin_id_by_server=plugin_ids,
+    )
+
+
+def _pack_from(
+    root: Path,
+    marketplace: Path,
+    versions: dict[str, str],
+    repack: set[str],
+    scratch: Path,
+    source: str,
+    log: Log,
+) -> PackReport:
+    inputs = read_pack_inputs(root, marketplace)
+    entries = catalogue_entries(inputs.packages)
     categories = {entry["name"]: entry["category"] for entry in entries}
 
-    missing = {p.name for p in packages} - set(versions)
+    missing = {p.name for p in inputs.packages} - set(versions)
     if missing:
         raise PackError("no version for {}".format(", ".join(sorted(missing))))
 
-    try:
-        plugin_ids = harness_layout.plugin_id_by_server(packages, marketplace_name)
-    except harness_layout.LayoutError as error:
-        raise PackError(str(error)) from error
     # Workspace data, not tooling data: a private repo declares its own
     # upstreams, and holds none of this code. Absent means none.
     packer = Packer(
-        ws,
+        root,
         marketplace / "plugins",
-        gen_notices.read_license_map(ws / "dependency-licenses.yml"),
+        gen_notices.read_license_map(root / "dependency-licenses.yml"),
         scratch,
         source,
         log,
-        plugin_ids,
+        inputs.plugin_id_by_server,
     )
     marketplace.mkdir(parents=True, exist_ok=True)
 
     packed, kept = [], []
-    for package in packages:
+    for package in inputs.packages:
         version = versions[package.name]
         bundle = f"{package.name}-{version}"
         if package.name not in repack and (packer.plugins_dir / bundle).is_dir():
@@ -765,8 +833,8 @@ def pack_all(
         packer.pack(package, version, categories[package.name])
         packed.append(bundle)
 
-    emit_catalogue(ws, marketplace, entries, versions)
-    copy_marketplace_files(ws, marketplace)
+    emit_catalogue(inputs.catalogue, marketplace, entries, versions)
+    copy_marketplace_files(root, marketplace)
     removed = sync(marketplace, {f"{n}-{v}" for n, v in versions.items()})
     for entry in removed:
         log(f"[sync] removed {entry}")
@@ -776,9 +844,9 @@ def pack_all(
         harness_layout.write_pi_agents(marketplace, bundles, log)
     except harness_layout.LayoutError as error:
         raise PackError(str(error)) from error
-    harness_layout.write_pi_package(marketplace, catalogue, marketplace_name)
+    harness_layout.write_pi_package(marketplace, inputs.catalogue, inputs.marketplace_name)
     run(["apm", "pack"], marketplace)
-    gen_notices.write(ws, marketplace)
+    gen_notices.write(root, marketplace)
     log(
         f"[done] {len(packed)} bundle(s) packed, {len(kept)} kept, both "
         f"marketplace manifests in {marketplace}"

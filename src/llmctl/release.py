@@ -33,7 +33,7 @@ def refuse_dirty(marketplace: Path, allowed: bool, show: int = 12) -> None:
     rides along and is pushed under the new version. A CI checkout is clean and
     this never fires; a working checkout is where a half-finished edit gets
     published. The workspace needs no such check: it is never committed, and the
-    plan and the pack read every package from HEAD.
+    plan and the pack read every input from HEAD.
     """
     soiled = workspace.dirty(marketplace)
     if not soiled:
