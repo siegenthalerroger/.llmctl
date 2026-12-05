@@ -420,9 +420,10 @@ def _copilot_mcp_entries(
 
     Copilot has no denylist, so a `disallowedTools` agent gets every MCP server
     known at pack time as `server/*`, and a server the user added themselves is
-    missing from a restricted agent on Copilot. Denying one tool removes it
-    where the allowlist names tools; where it grants `server/*`, Copilot cannot
-    express "all but one", so the whole server goes, with a warning.
+    missing from it on Copilot. An explicit allowlist is rendered as written,
+    whether or not the server is known. Denying one tool removes it where the
+    allowlist names tools; where it grants `server/*`, Copilot cannot express
+    "all but one", so the whole server goes, with a warning.
     """
     allowances: dict[str, _McpAllowance]
     if restrictions.has_allowlist:
