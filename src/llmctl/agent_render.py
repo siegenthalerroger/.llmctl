@@ -15,8 +15,8 @@ APM copies the file verbatim and has declined to translate it (microsoft/apm#332
 that harness's manifest at it. The Claude row is the source, which APM ships
 as is; the other three each have a section below.
 
-Each harness accessor (`copilot_models`, `pi_effort`, `codex_role_sandbox_mode`, ...)
-checks the values it reads against that harness's vocabulary and raises
+Each harness accessor (`_copilot_models`, `_effort`, `_codex_role_sandbox_mode`,
+...) checks the values it reads against that harness's vocabulary and raises
 `RenderError`. The frontmatter gate calls `lint`, which runs the renderers
 themselves, so the gate and the packer cannot disagree about a value.
 
@@ -43,12 +43,8 @@ from . import toml_writer
 
 __all__ = [
     "CLAUDE_MODEL",
-    "CLAUDE_TO_COPILOT",
-    "CLAUDE_TO_PI",
-    "COPILOT_ALIASED",
     "COPILOT_IGNORED_KEY_REPLACEMENTS",
     "EFFORTS",
-    "MODEL_ID",
     "Agent",
     "Harness",
     "McpRef",
@@ -56,18 +52,10 @@ __all__ = [
     "Rendered",
     "Restrictions",
     "agent_stem",
-    "codex_effort",
-    "codex_model",
-    "codex_role_sandbox_mode",
-    "copilot_effort",
-    "copilot_models",
     "copilot_tools",
     "lint",
     "parse_agent",
-    "parse_name_list",
     "parse_restrictions",
-    "pi_effort",
-    "pi_warnings",
     "render_codex",
     "render_copilot",
     "render_pi",
@@ -148,13 +136,16 @@ CLAUDE_TO_PI: Final[Mapping[str, tuple[str, ...]]] = {
     "Agent": ("subagent",),
 }
 
-# Denying both renders a Codex role with `sandbox_mode = "read-only"`, the only
-# switch a role has for built-in tools; there is none for anything narrower.
-READ_ONLY_IF_DENIED: Final = frozenset({"Edit", "Write"})
+# A Codex role's only switch for built-in tools is `sandbox_mode`. Denying these
+# two renders `read-only`. MultiEdit and NotebookEdit need not be denied as well:
+# `read-only` is the stricter outcome, so a source that keeps them loses them on
+# Codex, never the reverse, while requiring all four would leave an agent denied
+# Edit and Write in `workspace-write`, able to change any file.
+CODEX_READ_ONLY_DENIALS: Final = frozenset({"Edit", "Write"})
 # Every Claude tool that writes a file. An allowlist naming none of them also
-# renders `read-only`, and a role written as `read-only` needs no warning for
-# denying them, since that mode covers all of them.
-FILE_WRITE_TOOLS: Final = frozenset({"Edit", "MultiEdit", "Write", "NotebookEdit"})
+# renders `read-only`, and a `read-only` role needs no warning for denying any
+# of them, since that mode covers all of them.
+CODEX_FILE_WRITE_TOOLS: Final = frozenset({"Edit", "MultiEdit", "Write", "NotebookEdit"})
 CODEX_SANDBOX_MODES: Final = ("read-only", "workspace-write", "danger-full-access")
 
 # Keys Copilot CLI logs as "unknown field ignored" -> the key to write instead.
@@ -299,7 +290,7 @@ def parse_agent(text: str, *, stem: str) -> Agent:
     return Agent.from_meta(meta, stem=stem, body=body)
 
 
-def parse_name_list(value: object, *, field: str) -> list[str]:
+def _parse_name_list(value: object, *, field: str) -> list[str]:
     """A list of names as Claude accepts it: a YAML list or a comma-separated string.
 
     `field` is the frontmatter key the value came from, for the error.
@@ -332,7 +323,7 @@ def parse_restrictions(meta: Mapping[str, object]) -> Restrictions:
     """
     allowed: list[str] = []
     allowed_mcp: list[McpRef] = []
-    listed = parse_name_list(meta.get("tools"), field="tools")
+    listed = _parse_name_list(meta.get("tools"), field="tools")
     if "tools" in meta and not listed:
         raise RenderError(
             "`tools` is present but names no tool; omit it to keep every tool, or list "
@@ -350,7 +341,7 @@ def parse_restrictions(meta: Mapping[str, object]) -> Restrictions:
             )
     denied: set[str] = set()
     denied_mcp: list[McpRef] = []
-    for name in parse_name_list(meta.get("disallowedTools"), field="disallowedTools"):
+    for name in _parse_name_list(meta.get("disallowedTools"), field="disallowedTools"):
         if name in CLAUDE_TO_COPILOT:
             denied.add(name)
         elif ref := _mcp_ref(name):
@@ -390,7 +381,7 @@ def _effort(meta: Mapping[str, object], harness: Harness) -> str | None:
 # --- Copilot ---------------------------------------------------------------
 
 
-def copilot_models(meta: Mapping[str, object]) -> list[str]:
+def _copilot_models(meta: Mapping[str, object]) -> list[str]:
     """`metadata.models.copilot`, the Copilot model list, or []."""
     value = _metadata_model(meta, "copilot")
     if value is None:
@@ -404,11 +395,6 @@ def copilot_models(meta: Mapping[str, object]) -> list[str]:
                 "Copilot matches IDs such as `claude-sonnet-5.5`, not display names"
             )
     return list(value)
-
-
-def copilot_effort(meta: Mapping[str, object]) -> str | None:
-    """The Copilot copy's `reasoning-effort`."""
-    return _effort(meta, "copilot")
 
 
 def copilot_tools(
@@ -467,19 +453,17 @@ def _copilot_mcp_entries(
         allowance = allowances.get(ref.server)
         if allowance is None:
             continue
-        if ref.tool is None:
-            del allowances[ref.server]
-        elif isinstance(allowance, frozenset):
+        # The server stays only when the allowlist names tools and some remain.
+        if ref.tool is not None and isinstance(allowance, frozenset):
             if remaining := allowance - {ref.tool}:
                 allowances[ref.server] = remaining
-            else:
-                del allowances[ref.server]
-        else:
-            del allowances[ref.server]
+                continue
+        elif ref.tool is not None:
             warnings.append(
                 f"Copilot cannot deny one MCP tool; `{ref.server}/{ref.tool}` is denied by "
                 f"dropping the whole `{ref.server}` server from the agent's allowlist"
             )
+        del allowances[ref.server]
     entries = [
         f"{server}/{tool}"
         for server, allowance in sorted(allowances.items())
@@ -492,10 +476,10 @@ def render_copilot(agent: Agent, *, mcp_servers: Iterable[str]) -> Rendered:
     """The Copilot CLI copy of an agent, frontmatter rewritten, body unchanged."""
     meta = agent.meta
     pairs: list[tuple[str, object]] = [(key, meta[key]) for key in COPILOT_KEEP if key in meta]
-    models = copilot_models(meta)
+    models = _copilot_models(meta)
     if models:
         pairs.append(("model", models))
-    effort = copilot_effort(meta)
+    effort = _effort(meta, "copilot")
     if effort is not None:
         pairs.append(("reasoning-effort", effort))
     tools, warnings = copilot_tools(
@@ -529,17 +513,12 @@ def _copilot_frontmatter(pairs: Sequence[tuple[str, object]]) -> str:
 # --- Pi --------------------------------------------------------------------
 
 
-def pi_effort(meta: Mapping[str, object]) -> str | None:
-    """The Pi copy's `thinking`."""
-    return _effort(meta, "pi")
-
-
 def _pi_mcp_name(server: str, tool: str) -> str:
     """The name Pi registers an MCP tool under, which `excludeTools` matches exactly."""
     return f"mcp__{_PI_NAME_UNSAFE_CHAR.sub('_', server)}__{_PI_NAME_UNSAFE_CHAR.sub('_', tool)}"
 
 
-def pi_warnings(restrictions: Restrictions) -> list[str]:
+def _pi_warnings(restrictions: Restrictions) -> list[str]:
     """What a Pi copy cannot carry: `excludeTools` takes exact names, not a whole server.
 
     This matters only with pi-mcp-adapter, which hands a subagent without
@@ -570,7 +549,7 @@ def render_pi(agent: Agent) -> Rendered:
         ("name", agent.stem),
         ("description", _pi_string(str(meta.get("description", "")))),
     ]
-    effort = pi_effort(meta)
+    effort = _effort(meta, "pi")
     if effort is not None:
         pairs.append(("thinking", effort))
     if restrictions.has_allowlist:
@@ -588,14 +567,14 @@ def render_pi(agent: Agent) -> Rendered:
     excluded |= {_pi_mcp_name(ref.server, ref.tool) for ref in restrictions.denied_mcp if ref.tool}
     if excluded:
         pairs.append(("excludeTools", ", ".join(sorted(excluded))))
-    skills = parse_name_list(meta.get("skills"), field="skills")
+    skills = _parse_name_list(meta.get("skills"), field="skills")
     if skills:
         pairs.append(("skills", ", ".join(skills)))
         pairs.append(("inheritSkills", "true"))
     if "include-custom-instructions" in meta:
         inherit = bool(meta["include-custom-instructions"])
         pairs.append(("inheritProjectContext", "true" if inherit else "false"))
-    return Rendered(_pi_frontmatter(pairs) + agent.body, tuple(pi_warnings(restrictions)))
+    return Rendered(_pi_frontmatter(pairs) + agent.body, tuple(_pi_warnings(restrictions)))
 
 
 def _pi_frontmatter(pairs: Sequence[tuple[str, str]]) -> str:
@@ -624,7 +603,7 @@ def _pi_string(value: str) -> str:
 # --- Codex -----------------------------------------------------------------
 
 
-def codex_model(meta: Mapping[str, object]) -> str | None:
+def _codex_model(meta: Mapping[str, object]) -> str | None:
     """`metadata.models.codex`, one OpenAI slug for the role, or None.
 
     Never a Claude value: Codex accepts any string here unchecked and would
@@ -638,27 +617,24 @@ def codex_model(meta: Mapping[str, object]) -> str | None:
     return value
 
 
-def codex_effort(meta: Mapping[str, object]) -> str | None:
-    """The Codex role's `model_reasoning_effort`."""
-    return _effort(meta, "codex")
-
-
-def codex_role_sandbox_mode(restrictions: Restrictions, *, explicit: object) -> str | None:
+def _codex_role_sandbox_mode(agent: Agent) -> str | None:
     """The `sandbox_mode` value to write into the role TOML, or None to write none.
 
-    `explicit`, the source's own `sandbox_mode`, wins. Without it, emit
-    `read-only` when both Edit and Write are denied (`READ_ONLY_IF_DENIED`) or
-    the allowlist contains no file-writing tool (`FILE_WRITE_TOOLS`). This only
-    chooses the value written: Codex 0.172.0 runs a spawned role in its
-    parent's sandbox (openai/codex#45482).
+    The source's own `sandbox_mode` wins. Without it, emit `read-only` when
+    Edit and Write are both denied (`CODEX_READ_ONLY_DENIALS`) or the allowlist
+    contains no file-writing tool (`CODEX_FILE_WRITE_TOOLS`). This only chooses
+    the value written: Codex 0.172.0 runs a spawned role in its parent's
+    sandbox (openai/codex#45482).
     """
+    restrictions = agent.restrictions
+    explicit = agent.meta.get("sandbox_mode")
     if explicit is not None:
         if explicit not in CODEX_SANDBOX_MODES:
             raise RenderError(f"`sandbox_mode` must be one of {', '.join(CODEX_SANDBOX_MODES)}")
         return str(explicit)
-    if restrictions.denied_builtin_tools >= READ_ONLY_IF_DENIED:
+    if restrictions.denied_builtin_tools >= CODEX_READ_ONLY_DENIALS:
         return "read-only"
-    if restrictions.has_allowlist and not FILE_WRITE_TOOLS & set(
+    if restrictions.has_allowlist and not CODEX_FILE_WRITE_TOOLS & set(
         restrictions.allowed_builtin_tools
     ):
         return "read-only"
@@ -685,20 +661,20 @@ def render_codex(agent: Agent, *, plugin_id_by_server: Mapping[str, str]) -> Ren
         "description": str(meta.get("description", "")),
         "developer_instructions": instructions,
     }
-    model = codex_model(meta)
+    model = _codex_model(meta)
     if model:
         role["model"] = model
-    effort = codex_effort(meta)
+    effort = _effort(meta, "codex")
     if effort is not None:
         role["model_reasoning_effort"] = effort
     warnings: list[str] = []
     unenforced = set(restrictions.denied_builtin_tools)
-    sandbox = codex_role_sandbox_mode(restrictions, explicit=meta.get("sandbox_mode"))
+    sandbox = _codex_role_sandbox_mode(agent)
     if sandbox is not None:
         role["sandbox_mode"] = sandbox
     if sandbox == "read-only":
         # `read-only` covers the file-writing tools, so denying them needs no warning.
-        unenforced -= FILE_WRITE_TOOLS
+        unenforced -= CODEX_FILE_WRITE_TOOLS
     if unenforced:
         names = ", ".join(sorted(unenforced))
         warnings.append(f"Codex has no per-tool switch, so the role keeps {names}")
@@ -778,6 +754,12 @@ def _codex_policy_by_plugin(
 # --- Every harness ----------------------------------------------------------
 
 
+# Stands in for the plugin that owns each server `lint` treats as installed. Any
+# value but None will do, so that `_codex_policy_by_plugin` does not warn that the
+# server is "not declared by any package"; the role text it ends up in is thrown away.
+_LINT_PLUGIN_ID: Final = "lint@lint"
+
+
 def lint(agent: Agent) -> tuple[list[str], list[str]]:
     """(errors, warnings) the three renderers produce for `agent`, without a pack.
 
@@ -791,7 +773,7 @@ def lint(agent: Agent) -> tuple[list[str], list[str]]:
     renderers: tuple[Callable[[Agent], Rendered], ...] = (
         partial(render_copilot, mcp_servers=named),
         render_pi,
-        partial(render_codex, plugin_id_by_server=dict.fromkeys(named, "lint@lint")),
+        partial(render_codex, plugin_id_by_server=dict.fromkeys(named, _LINT_PLUGIN_ID)),
     )
     errors: list[str] = []
     warnings: list[str] = []
