@@ -224,7 +224,10 @@ def agent_rules(text: str, *, stem: str) -> tuple[list[str], list[str]]:
 
 
 def claude_agent_rules(meta: Mapping[str, object]) -> tuple[list[str], list[str]]:
-    """Claude Code's own keys, `model` and `effort`, which no renderer reads."""
+    """Claude Code's own keys: `model`, which no renderer reads, and `effort`.
+
+    `effort` is also the renderers' fallback when `reasoning-effort` is absent.
+    """
     errors: list[str] = []
     model = meta.get("model")
     if model is not None and not (isinstance(model, str) and ar.CLAUDE_MODEL.match(model)):
