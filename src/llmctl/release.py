@@ -79,21 +79,27 @@ def tag_plan(ws: Path, package: Package, tag: str) -> versionlib.Plan:
     commits = commitlib.log(
         ws, f"{previous}..{tag}" if previous else tag, f"packages/{package.directory}"
     )
-    servers_changed: tuple[str, ...] = ()
+    changes = None
     if previous and not commits:
-        servers_changed = versionlib.inventory_changes(
-            versionlib.server_inventory(ws, previous), versionlib.server_inventory(ws, tag)
-        )
+        changes = versionlib.mcp_server_changes_since(ws, _package_at(ws, package, tag), previous)
     return versionlib.Plan(
-        package.directory,
-        package.name,
-        previous,
-        versionlib.version_of(tag),
-        commits,
-        [],
-        False,
-        servers_changed,
+        directory=package.directory,
+        name=package.name,
+        previous=previous,
+        next=versionlib.version_of(tag),
+        commits=commits,
+        mismatches=[],
+        forced=not commits and changes is None,
+        mcp_server_changes=changes,
     )
+
+
+def _package_at(ws: Path, package: Package, tag: str) -> Package:
+    """`package` as committed at its own `tag`, so its agents are the released ones."""
+    for found in workspace.packages(ws, ref=tag):
+        if found.name == package.name:
+            return found
+    raise WorkspaceError(f"{tag}: no package named {package.name} at that tag")
 
 
 def commit_of(ws: Path, tag: str) -> str:

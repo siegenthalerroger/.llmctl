@@ -68,8 +68,8 @@ def build(
     since = plan.previous or "the start of the package"
     lines.append(f"Commits in `packages/{plan.directory}` since {since}.")
     lines.append("")
-    if plan.servers_changed:
-        changes = ", ".join(f"`{change}`" for change in plan.servers_changed)
+    if plan.mcp_server_changes is not None:
+        changes = ", ".join(f"`{label}`" for label in plan.mcp_server_changes.labels())
         lines.append(
             f"Re-packed because the marketplace's MCP servers changed ({changes}): "
             "this package's restricted agents list them in their Copilot and Codex copies."

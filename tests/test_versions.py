@@ -8,7 +8,7 @@ import tomllib
 import unittest
 from pathlib import Path
 
-from llmctl import agent_render, pack_marketplace, release_notes, workspace
+from llmctl import agent_render, pack_marketplace, release, release_notes, workspace
 from llmctl import versions as versionlib
 
 from .support import commit_all, write
@@ -77,7 +77,14 @@ class _TaggedPackages(unittest.TestCase):
         return {p.name: p for p in plans}
 
 
-class ServerInventoryPlanTest(_TaggedPackages):
+def changes(
+    added: frozenset[tuple[str, str]] = frozenset(),
+    removed: frozenset[tuple[str, str]] = frozenset(),
+) -> versionlib.McpServerChanges:
+    return versionlib.McpServerChanges(added=added, removed=removed)
+
+
+class McpServerChangePlanTest(_TaggedPackages):
     """Each test commits a change to `b` alone."""
 
     def test_a_server_added_elsewhere_releases_the_restricted_agent(self) -> None:
@@ -85,15 +92,27 @@ class ServerInventoryPlanTest(_TaggedPackages):
         self.assertEqual(sorted(plans), ["a", "b"])
         self.assertEqual(plans["a"].commits, [])
         self.assertFalse(plans["a"].forced)
-        self.assertEqual(plans["a"].servers_changed, ("+search (b)",))
-        self.assertEqual(plans["b"].servers_changed, ())
+        self.assertEqual(plans["a"].mcp_server_changes, changes(added=frozenset({("search", "b")})))
+        self.assertIsNone(plans["b"].mcp_server_changes)
         self.assertIn("MCP servers changed", versionlib.line(plans["a"]))
 
     def test_a_server_removed_elsewhere_releases_it_too(self) -> None:
         plans = self.change_b(manifest("b"))
-        self.assertEqual(plans["a"].servers_changed, ("-docs (b)",))
+        self.assertEqual(plans["a"].mcp_server_changes, changes(removed=frozenset({("docs", "b")})))
 
-    def test_an_unchanged_inventory_releases_only_the_changed_package(self) -> None:
+    def test_json_carries_the_changes_as_data(self) -> None:
+        releases = versionlib.as_json(list(self.change_b(manifest("b", "search")).values()), [])
+        by_name = {release["name"]: release for release in releases["releases"]}
+        self.assertEqual(
+            by_name["a"]["mcp_server_changes"],
+            {
+                "added": [{"server": "search", "package": "b"}],
+                "removed": [{"server": "docs", "package": "b"}],
+            },
+        )
+        self.assertIsNone(by_name["b"]["mcp_server_changes"])
+
+    def test_an_unchanged_server_list_releases_only_the_changed_package(self) -> None:
         plans = self.change_b(manifest("b", "docs") + "# a comment\n")
         self.assertEqual(sorted(plans), ["b"])
 
@@ -101,6 +120,43 @@ class ServerInventoryPlanTest(_TaggedPackages):
         notes = release_notes.build(self.change_b(manifest("b", "docs", "search"))["a"])
         self.assertIn("Re-packed because the marketplace's MCP servers changed", notes)
         self.assertIn("`+search (b)`", notes)
+
+
+class TagPlanTest(_TaggedPackages):
+    """The notes of a release already tagged give the reason `plan` would have given."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        write(self.root, "packages/b/apm.yml", manifest("b", "docs", "search"))
+        git(self.root, "commit", "-qam", "feat(b): add search")
+        for name in ("a", "b", "c"):
+            git(self.root, "tag", f"{name}@2026.1.2")
+
+    def tag_plan(self, name: str) -> versionlib.Plan:
+        package = next(p for p in workspace.packages(self.root, ref="HEAD") if p.name == name)
+        return release.tag_plan(self.root, package, f"{name}@2026.1.2")
+
+    def test_a_restricted_agent_was_released_for_the_server_change(self) -> None:
+        plan = self.tag_plan("a")
+        self.assertEqual(plan.mcp_server_changes, changes(added=frozenset({("search", "b")})))
+        self.assertFalse(plan.forced)
+
+    def test_an_unrestricted_package_was_forced_not_released_for_servers(self) -> None:
+        plan = self.tag_plan("c")
+        self.assertIsNone(plan.mcp_server_changes)
+        self.assertTrue(plan.forced)
+        self.assertNotIn("MCP servers", release_notes.build(plan, "o", "r"))
+
+    def test_the_agents_are_read_at_the_tag(self) -> None:
+        write(self.root, "packages/c/.apm/agents/helper.agent.md", RESTRICTED_AGENT)
+        git(self.root, "commit", "-qam", "feat(c): restrict helper")
+        self.assertIsNone(self.tag_plan("c").mcp_server_changes)
+
+    def test_a_package_with_commits_has_no_server_reason(self) -> None:
+        plan = self.tag_plan("b")
+        self.assertEqual(len(plan.commits), 1)
+        self.assertIsNone(plan.mcp_server_changes)
+        self.assertFalse(plan.forced)
 
 
 class DirtyCheckoutTest(_TaggedPackages):
