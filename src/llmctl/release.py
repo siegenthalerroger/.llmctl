@@ -79,8 +79,20 @@ def tag_plan(ws: Path, package: Package, tag: str) -> versionlib.Plan:
     commits = commitlib.log(
         ws, f"{previous}..{tag}" if previous else tag, f"packages/{package.directory}"
     )
+    servers_changed: tuple[str, ...] = ()
+    if previous and not commits:
+        servers_changed = versionlib.inventory_changes(
+            versionlib.server_inventory(ws, previous), versionlib.server_inventory(ws, tag)
+        )
     return versionlib.Plan(
-        package.directory, package.name, previous, versionlib.version_of(tag), commits, [], False
+        package.directory,
+        package.name,
+        previous,
+        versionlib.version_of(tag),
+        commits,
+        [],
+        False,
+        servers_changed,
     )
 
 

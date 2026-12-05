@@ -142,7 +142,7 @@ Versions are **calendar-derived**: `YYYY.M.N`, where `N` counts that package's r
 
 There is no API to break here and no consumer who can act on "minor" versus "patch"; what a reader of a steering package wants to know is how old it is. The commit types are still enforced, but they group the release notes rather than sizing a number.
 
-Packages version **independently** (`marketplace.versioning.strategy: per_package`). A change to `ops` releases `ops` only, so a version always means something in that package changed.
+Packages version **independently** (`marketplace.versioning.strategy: per_package`). A change to `ops` releases `ops` only, so a version always means something in that package's bundle changed. The one change that reaches across packages is the MCP server list: adding or removing a server in any package also releases every package with a restricted agent, because that agent's Copilot and Codex copies list servers from every package. Its release notes name the server change.
 
 ### A release writes nothing to this repository
 
