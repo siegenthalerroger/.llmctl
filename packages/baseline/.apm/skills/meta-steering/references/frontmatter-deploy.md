@@ -135,7 +135,7 @@ APM will not translate a key per target (microsoft/apm #3324 for `model`, #2483 
 
 | Harness | Reads | Output path |
 |---|---|---|
-| Claude Code, Desktop, Cowork | `.claude-plugin/plugin.json` | APM's layout (`agents/`, `skills/`, `commands/`, `hooks/`), unchanged. Claude ignores everything below (validated) |
+| Claude Code, Desktop, Cowork | `.claude-plugin/plugin.json` | APM's layout (`agents/`, `skills/`, `commands/`, `hooks/`); agents naming a bundled MCP server also get its plugin tool name (below). Claude ignores everything below (validated) |
 | Copilot CLI and app | root `plugin.json` (Agent Plugins 1.0.0, preferred over `.claude-plugin/`), `mcp.json` | `com.github.copilot/agents/<stem>.agent.md`; `commands/` and `rules/` (copies); `hooks/hooks.json`, APM's packed hooks in Copilot's format, the only place Copilot reads a bundle's hooks once it declares the Agent Plugins schema |
 | Codex | the same root manifest (its `interface` under `extensions.com.openai`), else `.codex-plugin/plugin.json` | Skills and MCP as packed; `com.openai/agents/<stem>.toml`, which no Codex build reads: plugins cannot carry agents yet (openai/codex#18988, #18308). Until then a user copies a role into `.codex/agents/` |
 | Pi | the marketplace root's `package.json` | Every bundle's skills and commands, by glob; `pi/agents/<stem>.md` for pi-subagents |
@@ -162,6 +162,8 @@ Each agent copy keeps only the keys its harness reads, rendered from the source 
 
 Codex keeps an MCP policy under `plugins."<plugin>@<marketplace>".mcp_servers.<s>`, the plugin that bundles `s`. A tool name with no mapping fails the gate and stops the pack.
 
+The Claude copy is the source plus one addition. Installed from the marketplace, `s` is a plugin server, and Claude Code matches its tools only as `mcp__plugin_<plugin>_s__t` (every character outside `[A-Za-z0-9_-]` becomes `_`). Observed on 2.1.337: `disallowedTools: mcp__s__t` left `t` callable. So for each `mcp__s…` in `tools` or `disallowedTools` whose server a package declares, the packer lists the plugin name beside the source name. The source name stays for `apm install`, where `s` is a project server. Claude ignores the one that matches nothing, and the other renderers skip `mcp__plugin_` names.
+
 Consequences for authoring:
 
 - **`model` stays a Claude value in source.** Copilot and Codex read the same key with values Claude rejects, so their models go in `metadata.models`, which only the packer reads. The frontmatter gate refuses anything else in `model`.
@@ -173,6 +175,7 @@ Consequences for authoring:
     - **the whole server**, `docs/*`: from `tools: [mcp__docs]`, or from `disallowedTools` alone, which grants every server known at pack time (each package's `dependencies.mcp` plus `github-mcp-server`). Copilot cannot express "all of `docs` but one tool", so the packer drops `docs`; the packer and the frontmatter gate warn.
     - **nothing**: an allowlist that does not name `docs`, or `disallowedTools` alone when `docs` was unknown at pack time, such as a server the user added. The agent has no `docs` tools on Copilot, denied or not. The second case is an accepted gap: the source is written for Claude first. An explicit allowlist renders as written, whether or not the packer knows the server.
 - **Copilot drops delegation from an agent denied edits or the shell,** which could otherwise hand that work to another agent. Naming subagents in `agents:` or allowing `Task` keeps it.
+- **An allowlist Pi has no tool for renders empty.** `tools: TodoWrite` (or `NotebookRead`) gives the Pi copy a `tools:` with no value. pi-subagents 0.90.0 reads that as granting nothing: the observed child had only its own `contact_supervisor`, where an absent key grants `read`, `bash`, `edit` and `write`. The packer warns.
 - **Denying Bash on Pi leaves little.** Pi enables only `read`, `bash`, `edit` and `write` by default; `grep` and `find` are opt-in. A denylist agent without Bash therefore keeps only `read` there (observed: Explore, pi-subagents 0.90.0), while Claude and Copilot keep their search tools. Accepted for Explore.
 - **Pi subagents reach MCP only through `mcp:` selectors** with Pi's built-in MCP: an agent that names no MCP tool in `tools:` gets none on Pi, where Claude gives it all. With pi-mcp-adapter, a subagent without `tools` gets the adapter's direct tools minus `excludeTools`, which takes exact names, so a whole-server denial warns.
 - **Codex can switch off writes and MCP, nothing finer.** Any other denied tool, such as Product Manager's Bash, stays available. A spawned role does not get its own sandbox yet (see the matrix).
