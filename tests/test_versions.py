@@ -92,13 +92,32 @@ class McpServerChangePlanTest(_TaggedPackages):
         self.assertEqual(sorted(plans), ["a", "b"])
         self.assertEqual(plans["a"].commits, [])
         self.assertFalse(plans["a"].forced)
-        self.assertEqual(plans["a"].mcp_server_changes, changes(added=frozenset({("search", "b")})))
+        self.assertEqual(
+            plans["a"].mcp_server_changes, changes(added=frozenset({("search", "b@stable")}))
+        )
         self.assertIsNone(plans["b"].mcp_server_changes)
         self.assertIn("MCP servers changed", versionlib.line(plans["a"]))
 
     def test_a_server_removed_elsewhere_releases_it_too(self) -> None:
         plans = self.change_b(manifest("b"))
-        self.assertEqual(plans["a"].mcp_server_changes, changes(removed=frozenset({("docs", "b")})))
+        self.assertEqual(
+            plans["a"].mcp_server_changes, changes(removed=frozenset({("docs", "b@stable")}))
+        )
+
+    def test_a_marketplace_rename_releases_the_restricted_agent(self) -> None:
+        # Only the plugin ID changes: a Codex role files `docs`'s policy under it.
+        write(self.root, "apm.marketplace.yml", "name: renamed\nmarketplace: {}\n")
+        git(self.root, "commit", "-qam", "chore: rename the marketplace")
+        plans = self.plans()
+        self.assertEqual(sorted(plans), ["a"])
+        self.assertFalse(plans["a"].forced)
+        self.assertEqual(
+            plans["a"].mcp_server_changes,
+            changes(
+                added=frozenset({("docs", "b@renamed")}),
+                removed=frozenset({("docs", "b@stable")}),
+            ),
+        )
 
     def test_json_carries_the_changes_as_data(self) -> None:
         releases = versionlib.as_json(list(self.change_b(manifest("b", "search")).values()), [])
@@ -106,8 +125,8 @@ class McpServerChangePlanTest(_TaggedPackages):
         self.assertEqual(
             by_name["a"]["mcp_server_changes"],
             {
-                "added": [{"server": "search", "package": "b"}],
-                "removed": [{"server": "docs", "package": "b"}],
+                "added": [{"server": "search", "plugin": "b@stable"}],
+                "removed": [{"server": "docs", "plugin": "b@stable"}],
             },
         )
         self.assertIsNone(by_name["b"]["mcp_server_changes"])
@@ -118,8 +137,8 @@ class McpServerChangePlanTest(_TaggedPackages):
 
     def test_the_release_notes_say_why_a_package_without_commits_is_released(self) -> None:
         notes = release_notes.build(self.change_b(manifest("b", "docs", "search"))["a"])
-        self.assertIn("Re-packed because the marketplace's MCP servers changed", notes)
-        self.assertIn("`+search (b)`", notes)
+        self.assertIn("Re-packed because the marketplace's MCP servers", notes)
+        self.assertIn("`+search (b@stable)`", notes)
 
 
 class TagPlanTest(_TaggedPackages):
@@ -138,7 +157,9 @@ class TagPlanTest(_TaggedPackages):
 
     def test_a_restricted_agent_was_released_for_the_server_change(self) -> None:
         plan = self.tag_plan("a")
-        self.assertEqual(plan.mcp_server_changes, changes(added=frozenset({("search", "b")})))
+        self.assertEqual(
+            plan.mcp_server_changes, changes(added=frozenset({("search", "b@stable")}))
+        )
         self.assertFalse(plan.forced)
 
     def test_an_unrestricted_package_was_forced_not_released_for_servers(self) -> None:
@@ -176,6 +197,10 @@ class DirtyCheckoutTest(_TaggedPackages):
 
     def test_an_uncommitted_server_releases_nothing(self) -> None:
         write(self.root, "packages/b/apm.yml", manifest("b", "docs", "search"))
+        self.assertEqual(self.plans(), {})
+
+    def test_an_uncommitted_marketplace_rename_releases_nothing(self) -> None:
+        write(self.root, "apm.marketplace.yml", "name: renamed\nmarketplace: {}\n")
         self.assertEqual(self.plans(), {})
 
     def pack_inputs(self, source: pack_marketplace.PackSource) -> pack_marketplace.PackInputs:

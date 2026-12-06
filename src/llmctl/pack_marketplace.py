@@ -73,7 +73,7 @@ MARKETPLACE_SOURCES = {
     "LICENSE.marketplace": "LICENSE",
     ".gitignore.marketplace": ".gitignore",
 }
-CATALOGUE = "apm.marketplace.yml"
+CATALOGUE = workspace.CATALOGUE
 # Where a pack's inputs come from: HEAD (a release) or the worktree (a preview).
 PackSource = Literal["HEAD", "worktree"]
 # The HEAD export under `scratch`; the dot keeps it apart from per-package exports.

@@ -22,6 +22,7 @@ import typer
 from ruamel.yaml import YAML
 
 __all__ = [
+    "CATALOGUE",
     "EXCLUDE_OPTION",
     "INCLUDE_OPTION",
     "INSTALL_OUTPUT",
@@ -129,6 +130,10 @@ def included(rel: str, pattern: str, exclude: Sequence[str] = ()) -> bool:
 # What `apm install` writes into a package beside the lockfile. Git-ignored,
 # never exported, never committed -- one list, so the .gitignore, the worktree
 # export and the update command cannot disagree about what is install output.
+# The marketplace catalogue, authored at the workspace root. Its `name` is the
+# `<marketplace>` in every `<package>@<marketplace>` plugin ID.
+CATALOGUE = "apm.marketplace.yml"
+
 INSTALL_OUTPUT = (
     ".claude",
     ".agents",

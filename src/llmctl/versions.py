@@ -2,11 +2,12 @@
 
 A package is planned when `packages/<dir>/` has commits since its last
 `<name>@<version>` tag, or when it has a restricted agent and the MCP servers
-the packages declare changed since that tag: the agent's Copilot and Codex
-copies list servers from every package, so its bundle would otherwise keep a
-stale list. The version is `YYYY.M.N`, counting that package's releases
-within the UTC month. Packages, their agents and their servers are read as
-committed at HEAD, the snapshot a release exports, never from the worktree.
+the packages declare, or the plugin IDs that name them, changed since that
+tag: the agent's Copilot and Codex copies name servers from every package, so
+its bundle would otherwise keep a stale list. The version is `YYYY.M.N`,
+counting that package's releases within the UTC month. Packages, their
+agents, their servers and the catalogue are read as committed at HEAD, the
+snapshot a release exports, never from the worktree.
 release.py imports `plan()` rather than keeping a second copy, so the preview
 cannot disagree with what is published.
 The scheme is in CONTRIBUTING.md#releasing.
@@ -25,28 +26,29 @@ from typing import NamedTuple, TextIO
 
 import typer
 
-from . import agent_render, workspace
+from . import agent_render, harness_layout, workspace
 from . import commits as commitlib
 from .workspace import Log, Package, WorkspaceError, git
 
 CALVER_RE = re.compile(r"^(?P<y>\d{4})\.(?P<m>\d{1,2})\.(?P<n>\d+)$")
 
 
-# (server, declaring package name) for every MCP server some package declares.
+# (server, `<package>@<marketplace>` plugin ID) for every MCP server some
+# package declares: the pairs a Codex role files a server's policy under.
 McpServers = frozenset[tuple[str, str]]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class McpServerChanges:
-    """The MCP server declarations added and removed between two refs."""
+    """The (server, plugin ID) pairs added and removed between two refs."""
 
     added: McpServers
     removed: McpServers
 
     def labels(self) -> list[str]:
-        """`+server (package)` for each declaration added, then `-server (package)` removed."""
-        return [f"+{server} ({name})" for server, name in sorted(self.added)] + [
-            f"-{server} ({name})" for server, name in sorted(self.removed)
+        """`+server (plugin)` for each pair added, then `-server (plugin)` for each removed."""
+        return [f"+{server} ({plugin})" for server, plugin in sorted(self.added)] + [
+            f"-{server} ({plugin})" for server, plugin in sorted(self.removed)
         ]
 
 
@@ -117,16 +119,28 @@ def check_forced(repo: Path | str, name: str, previous: str | None, version: str
 
 
 def mcp_servers_at(repo: Path | str, ref: str) -> McpServers:
-    """Every MCP server some package declares at `ref`, with the package declaring it.
+    """Every MCP server some package declares at `ref`, with its plugin ID there.
 
-    This is the list the packer renders restricted agents against
-    (`harness_layout.mcp_server_plugin_ids`), read from git so a tag can be compared.
+    Built by the function the packer renders restricted agents with
+    (`harness_layout.mcp_server_plugin_ids`), so renaming the marketplace
+    changes the result just as adding a server does. Read from git so a tag
+    can be compared. Without a catalogue `name` the pack names the marketplace
+    after its directory, which the planner cannot see, so a missing name
+    compares as an empty one at every ref.
     """
-    return frozenset(
-        (server, package.name)
-        for package in workspace.packages(repo, ref=ref)
-        for server in workspace.mcp_server_names(package.manifest)
-    )
+    packages = workspace.packages(repo, ref=ref)
+    try:
+        plugin_ids = harness_layout.mcp_server_plugin_ids(packages, _marketplace_name_at(repo, ref))
+    except harness_layout.LayoutError as error:
+        raise WorkspaceError(f"at {ref}: {error}") from error
+    return frozenset(plugin_ids.items())
+
+
+def _marketplace_name_at(repo: Path | str, ref: str) -> str:
+    """The catalogue's `name` at `ref`, or "" when it has none."""
+    found = workspace.files_at(repo, ref, workspace.CATALOGUE)
+    catalogue = workspace.yaml_rt().load(found[workspace.CATALOGUE]) if found else None
+    return str(catalogue.get("name", "")) if isinstance(catalogue, dict) else ""
 
 
 def has_restricted_agent(repo: Path | str, package: Package) -> bool:
@@ -157,9 +171,11 @@ def mcp_server_changes_since(
     None when the servers did not change or `package` has no restricted agent.
     A restricted agent's copies name servers from every package: a Copilot
     copy of a denylist-only agent lists them all, and a Codex role switches
-    off the ones an allowlist leaves out. So its bundle goes stale when any
-    package's servers change, even with no commit of its own. `servers_at`
-    looks the servers up by ref; `plan` passes one that caches them.
+    off the ones an allowlist leaves out, filed under each server's
+    `<package>@<marketplace>` plugin ID. So its bundle goes stale when any
+    package's servers change or the marketplace is renamed, even with no
+    commit of its own. `servers_at` looks the servers up by ref; `plan` passes
+    one that caches them.
     """
     if package.ref is None:
         raise ValueError(f"{package.name} was read from the worktree, which has no ref to compare")
@@ -268,8 +284,8 @@ def _changes_json(changes: McpServerChanges | None) -> dict[str, list[dict[str, 
     if changes is None:
         return None
     return {
-        side: [{"server": server, "package": name} for server, name in sorted(declarations)]
-        for side, declarations in (("added", changes.added), ("removed", changes.removed))
+        side: [{"server": server, "plugin": plugin} for server, plugin in sorted(pairs)]
+        for side, pairs in (("added", changes.added), ("removed", changes.removed))
     }
 
 
