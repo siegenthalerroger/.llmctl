@@ -310,13 +310,19 @@ def files_at(ws: Path | str, ref: str, pattern: str) -> dict[str, str]:
     """{repo-relative path: text} for every file committed at `ref` matching `pattern`.
 
     `pattern` is matched one path segment at a time, so `*` does not cross `/`
-    (`git ls-tree` takes no glob pathspecs). The result is in path order.
+    (`git ls-tree` takes no glob pathspecs). The result is in path order. The
+    listing is NUL-separated: without `-z`, git quotes a non-ASCII or unusual
+    path, and `git show` then cannot find it.
     """
     parts = PurePosixPath(pattern).parts
     fixed = len(list(itertools.takewhile(lambda part: not _GLOB_CHARS & set(part), parts)))
-    listing = git(["ls-tree", "-r", "--name-only", ref, "--", "/".join(parts[:fixed]) or "."], ws)
+    listing = git(
+        ["ls-tree", "-r", "-z", "--name-only", ref, "--", "/".join(parts[:fixed]) or "."],
+        ws,
+        strip=False,
+    )
     found: dict[str, str] = {}
-    for rel in sorted(listing.splitlines()):
+    for rel in sorted(filter(None, listing.split("\0"))):
         segments = PurePosixPath(rel).parts
         if len(segments) == len(parts) and all(
             fnmatch.fnmatchcase(segment, part)

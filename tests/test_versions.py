@@ -255,6 +255,13 @@ class DirtyCheckoutTest(_TaggedPackages):
             ["packages/a/apm.yml", "packages/b/apm.yml", "packages/c/apm.yml"],
         )
 
+    def test_files_at_reads_a_path_git_would_quote(self) -> None:
+        write(self.root, "packages/a/.apm/agents/ré view.agent.md", "café\n")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-qm", "chore: add an agent")
+        found = workspace.files_at(self.root, "HEAD", "packages/a/.apm/agents/*.md")
+        self.assertEqual(found["packages/a/.apm/agents/ré view.agent.md"], "café\n")
+
 
 if __name__ == "__main__":
     unittest.main()
