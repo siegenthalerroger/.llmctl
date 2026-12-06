@@ -12,6 +12,7 @@ who reads it and what writes it:
     ├── .mcp.json                   Claude, Codex                 APM
     ├── mcp.json                    Agent Plugins clients         write_agent_plugin_mcp
     ├── agents/ skills/ commands/ instructions/                   APM (Claude layout)
+    │   └── agents/*.md: plugin MCP tool names added              write_claude_agents
     ├── com.github.copilot/         Copilot only
     │   ├── agents/*.agent.md                                     write_copilot_agents
     │   ├── commands/ rules/                                      copy_copilot_components
@@ -49,6 +50,7 @@ __all__ = [
     "mcp_server_plugin_ids",
     "read_claude_manifest",
     "write_agent_copies",
+    "write_claude_agents",
     "write_codex_manifest",
     "write_copilot_hooks",
     "write_harness_components",
@@ -189,6 +191,11 @@ def mcp_server_plugin_ids(
     owners: dict[str, str] = {}
     for package in packages:
         for name in workspace.mcp_server_names(package.manifest):
+            if f"mcp__{name}__".startswith(agent_render.CLAUDE_PLUGIN_TOOL_PREFIX):
+                raise LayoutError(
+                    f"{package.name}: MCP server {name!r} would read as a Claude Code plugin "
+                    f"server in an agent's `mcp__{name}`; rename it"
+                )
             first = owners.setdefault(name, package.name)
             if first != package.name:
                 raise LayoutError(
@@ -285,6 +292,32 @@ def write_agent_copies(
         stems.append(stem)
     label = f"{target_dir.parent.name}/{target_dir.name}"
     log(f"       {label}: {', '.join(f'{stem}{suffix}' for stem in stems)}")
+
+
+def write_claude_agents(
+    bundle_dir: Path, plugin_id_by_server: Mapping[str, str], *, log: Log = print
+) -> None:
+    """Add Claude Code's plugin name for each bundled MCP tool an agent names, in place.
+
+    The other copies are rendered from the same files and skip the added
+    names, so the order of the writers does not matter.
+    """
+    rewritten: list[str] = []
+    for path in _agent_files(bundle_dir / "agents"):
+        text = path.read_text(encoding="utf-8")
+        try:
+            rendered = agent_render.render_claude(
+                text,
+                stem=agent_render.agent_stem(path),
+                plugin_id_by_server=plugin_id_by_server,
+            )
+        except agent_render.RenderError as error:
+            raise LayoutError(f"{bundle_dir.name}: {path.name}: {error}") from error
+        if rendered.text != text:
+            path.write_text(rendered.text, encoding="utf-8", newline="\n")
+            rewritten.append(path.name)
+    if rewritten:
+        log(f"       agents: Claude plugin MCP tool names added to {', '.join(rewritten)}")
 
 
 def write_copilot_agents(bundle_dir: Path, mcp_servers: Sequence[str], *, log: Log = print) -> None:
@@ -414,9 +447,10 @@ def write_harness_components(
 ) -> None:
     """Write every file in the bundle tree above that APM does not.
 
-    `plugin_id_by_server` has two consumers: its keys are the MCP servers a
+    `plugin_id_by_server` has three consumers: its keys are the MCP servers a
     restricted Copilot agent keeps (Copilot can only list what it keeps), its
-    values the plugin IDs Codex files a server's tool policy under.
+    values the plugin IDs Codex files a server's tool policy under, and whose
+    plugin part Claude Code names a bundled server's tools by.
     """
     base = read_claude_manifest(bundle_dir)
     write_codex_manifest(bundle_dir, base, category=category)
@@ -428,6 +462,7 @@ def write_harness_components(
     copy_copilot_components(bundle_dir)
     write_copilot_hooks(bundle_dir, base)
     write_codex_agents(bundle_dir, plugin_id_by_server, log=log)
+    write_claude_agents(bundle_dir, plugin_id_by_server, log=log)
 
 
 # --- Pi --------------------------------------------------------------------

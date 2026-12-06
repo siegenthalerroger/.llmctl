@@ -1,4 +1,4 @@
-"""What one agent source becomes in the Copilot CLI, Pi and Codex copies the packer writes."""
+"""What one agent source becomes in each harness copy the packer writes."""
 
 from __future__ import annotations
 
@@ -467,6 +467,78 @@ class RenderCodexTest(unittest.TestCase):
             )
 
 
+CLAUDE_PLUGIN_SOURCE = textwrap.dedent(
+    """\
+    ---
+    name: Triage
+    description: "Triage issues."  # kept as written
+    tools: Read, mcp__github__get_issue, mcp__context7__*
+    disallowedTools:
+      - mcp__github
+      - mcp__own-server__x
+    ---
+
+    Body with mcp__github__get_issue left alone.
+    """
+)
+
+
+class RenderClaudeTest(unittest.TestCase):
+    def render(self, text: str = CLAUDE_PLUGIN_SOURCE) -> str:
+        rendered = ar.render_claude(text, stem="triage", plugin_id_by_server=PLUGIN_ID_BY_SERVER)
+        self.assertEqual(rendered.warnings, ())
+        return rendered.text
+
+    def test_each_bundled_server_gets_claudes_plugin_name_beside_the_source_name(self) -> None:
+        tools = "tools: Read, mcp__github__get_issue, mcp__context7__*"
+        plugin = "mcp__plugin_llmctl-baseline"
+        expected = CLAUDE_PLUGIN_SOURCE.replace(
+            tools, f"{tools}, {plugin}_github__get_issue, {plugin}_context7__*"
+        ).replace("  - mcp__own-server__x\n", f"  - mcp__own-server__x\n  - {plugin}_github\n")
+        # Only the two lists change: the comment, the body and the unknown server stay.
+        self.assertEqual(self.render(), expected)
+
+    def test_characters_claude_cannot_name_become_underscores(self) -> None:
+        rendered = ar.render_claude(
+            "---\nname: A\ndescription: d\ndisallowedTools: mcp__git.hub__create.issue\n---\n",
+            stem="a",
+            plugin_id_by_server={"git.hub": "llmctl-x@market"},
+        )
+        self.assertIn(", mcp__plugin_llmctl-x_git_hub__create_issue\n", rendered.text)
+
+    def test_a_file_without_bundled_servers_comes_back_unchanged(self) -> None:
+        own_server = "---\nname: A\ndescription: d\ndisallowedTools: mcp__own__x\n---\n"
+        for text in (READ_ONLY, READ_ONLY.replace("\n", "\r\n"), own_server):
+            with self.subTest(text=text[:40]):
+                self.assertEqual(self.render(text), text)
+
+    def test_rendering_twice_adds_nothing(self) -> None:
+        once = self.render()
+        self.assertEqual(self.render(once), once)
+
+    def test_other_harnesses_render_the_claude_copy_like_the_source(self) -> None:
+        source, claude = parse(CLAUDE_PLUGIN_SOURCE), parse(self.render())
+        self.assertEqual(
+            claude.restrictions.claude_plugin_tools,
+            (
+                "mcp__plugin_llmctl-baseline_github__get_issue",
+                "mcp__plugin_llmctl-baseline_context7__*",
+                "mcp__plugin_llmctl-baseline_github",
+            ),
+        )
+        for label, render in {
+            "copilot": lambda agent: ar.render_copilot(agent, mcp_servers=MCP_SERVERS),
+            "pi": ar.render_pi,
+            "codex": lambda agent: ar.render_codex(agent, plugin_id_by_server=PLUGIN_ID_BY_SERVER),
+        }.items():
+            with self.subTest(label):
+                self.assertEqual(render(claude), render(source))
+
+    def test_an_allowlist_of_claude_plugin_names_alone_is_refused(self) -> None:
+        with self.assertRaisesRegex(ar.RenderError, "names only Claude Code plugin tools"):
+            agent_with(tools=["mcp__plugin_x_github__get_issue"])
+
+
 class LintTest(unittest.TestCase):
     def test_a_clean_agent_lints_clean(self) -> None:
         self.assertEqual(ar.lint(parse(READ_ONLY)), ([], []))
@@ -486,6 +558,14 @@ class LintTest(unittest.TestCase):
         errors, warnings = ar.lint(agent_with(disallowedTools="Bash"))
         self.assertEqual(errors, [])
         self.assertTrue(any("Codex has no per-tool switch" in w for w in warnings), warnings)
+
+    def test_a_claude_plugin_tool_name_in_the_source_is_a_warning(self) -> None:
+        errors, warnings = ar.lint(agent_with(tools=["Read", "mcp__plugin_x_github__get_issue"]))
+        self.assertEqual(errors, [])
+        self.assertTrue(
+            any("`mcp__plugin_x_github__get_issue` is a Claude Code plugin" in w for w in warnings),
+            warnings,
+        )
 
     def test_servers_the_agent_names_count_as_installed(self) -> None:
         _, warnings = ar.lint(agent_with(disallowedTools="mcp__github__create_issue"))

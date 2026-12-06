@@ -3,8 +3,9 @@
 A package is planned when `packages/<dir>/` has commits since its last
 `<name>@<version>` tag, or when it has a restricted agent and the MCP servers
 the packages declare, or the plugin IDs that name them, changed since that
-tag: the agent's Copilot and Codex copies name servers from every package, so
-its bundle would otherwise keep a stale list. The version is `YYYY.M.N`,
+tag: the agent's Copilot and Codex copies name servers from every package, and
+its Claude copy the package that bundles each server it names, so its bundle
+would otherwise keep a stale list. The version is `YYYY.M.N`,
 counting that package's releases within the UTC month. Packages, their
 agents, their servers and the catalogue are read as committed at HEAD, the
 snapshot a release exports, never from the worktree.

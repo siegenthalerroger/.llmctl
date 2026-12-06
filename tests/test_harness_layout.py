@@ -178,6 +178,24 @@ class BundleTest(unittest.TestCase):
             self.logged,
         )
 
+    def test_the_claude_copy_names_bundled_mcp_tools_as_claude_code_does(self) -> None:
+        out = bundle(self.root)
+        denier = AGENT.replace("Edit, Write, NotebookEdit", "mcp__github__create_issue")
+        write(out, "agents/denier.agent.md", denier)
+        self.lay_out(out, PLUGIN_ID_BY_SERVER)
+        self.assertEqual(
+            (out / "agents" / "denier.agent.md").read_text(encoding="utf-8"),
+            denier.replace(
+                "mcp__github__create_issue",
+                "mcp__github__create_issue, mcp__plugin_llmctl-demo_github__create_issue",
+            ),
+        )
+        self.assertIn(
+            "       agents: Claude plugin MCP tool names added to denier.agent.md", self.logged
+        )
+        # An agent without MCP tools is left byte for byte as APM packed it.
+        self.assertEqual((out / "agents" / "explore.agent.md").read_text(encoding="utf-8"), AGENT)
+
     def test_every_harness_copy_is_logged(self) -> None:
         self.pack()
         self.assertIn("       com.github.copilot/agents: explore.agent.md", self.logged)
@@ -233,6 +251,17 @@ class McpPluginIdsTest(unittest.TestCase):
             hl.LayoutError, "'zeta' is declared by both llmctl-a and llmctl-d"
         ):
             hl.mcp_server_plugin_ids((*self.PACKAGES, second_owner), "market")
+
+    def test_a_server_named_like_a_claude_plugin_server_stops_the_pack(self) -> None:
+        for name in ("plugin", "plugin_docs"):
+            package = workspace.Package(
+                directory="d",
+                worktree_path=Path("d"),
+                name="llmctl-d",
+                manifest={"dependencies": {"mcp": [name]}},
+            )
+            with self.subTest(name), self.assertRaisesRegex(hl.LayoutError, "rename it"):
+                hl.mcp_server_plugin_ids((package,), "market")
 
 
 CLAUDE_HOOKS = {

@@ -72,8 +72,8 @@ def build(
         changes = ", ".join(f"`{label}`" for label in plan.mcp_server_changes.labels())
         lines.append(
             f"Re-packed because the marketplace's MCP servers or their plugin IDs changed "
-            f"({changes}): this package's restricted agents name them in their Copilot and "
-            "Codex copies."
+            f"({changes}): this package's restricted agents name them in their Claude, "
+            "Copilot and Codex copies."
         )
         lines.append("")
 

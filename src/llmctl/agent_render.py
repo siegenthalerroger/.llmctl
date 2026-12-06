@@ -13,7 +13,8 @@ differently on each:
 APM copies the file verbatim and has declined to translate it (microsoft/apm#3324,
 #2483), so the packer writes a per-harness copy into the bundle and points only
 that harness's manifest at it. The Claude row is the source, which APM ships
-as is; the other three each have a section below.
+as is but for the plugin names of MCP tools (`render_claude`); the other three
+each have a section below.
 
 Each harness accessor (`_copilot_models`, `_effort`, `_codex_role_sandbox_mode`,
 ...) checks the values it reads against that harness's vocabulary and raises
@@ -28,6 +29,7 @@ from documentation alone -- see the deploy matrix in the meta-steering skill.
 
 from __future__ import annotations
 
+import io
 import json
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -43,6 +45,7 @@ from . import toml_writer
 
 __all__ = [
     "CLAUDE_MODEL",
+    "CLAUDE_PLUGIN_TOOL_PREFIX",
     "COPILOT_IGNORED_KEY_REPLACEMENTS",
     "EFFORTS",
     "Agent",
@@ -56,6 +59,7 @@ __all__ = [
     "lint",
     "parse_agent",
     "parse_restrictions",
+    "render_claude",
     "render_codex",
     "render_copilot",
     "render_pi",
@@ -181,6 +185,15 @@ _MCP_TOOL_NAME: Final = re.compile(
     r"^mcp__(?P<server>[A-Za-z0-9._-]+?)(?:__(?P<tool>[A-Za-z0-9._*-]+))?$"
 )
 _PI_NAME_UNSAFE_CHAR: Final = re.compile(r"[^A-Za-z0-9_]")
+
+# Claude Code names a plugin's MCP server `plugin:<plugin>:<server>`, so its
+# tools are `mcp__plugin_<plugin>_<server>__<tool>`, every character outside
+# [A-Za-z0-9_-] written as `_`; only that name restricts them (2.1.337,
+# observed). The source writes `mcp__<server>`, the server's name when it is
+# installed through `apm install`, and the packer adds the plugin name to the
+# bundle's Claude copy (`render_claude`). No other harness has these names.
+CLAUDE_PLUGIN_TOOL_PREFIX: Final = "mcp__plugin_"
+_CLAUDE_NAME_UNSAFE_CHAR: Final = re.compile(r"[^A-Za-z0-9_-]")
 _FRONTMATTER_FENCE: Final = re.compile(r"^---[ \t]*$", re.MULTILINE)
 
 
@@ -209,12 +222,15 @@ class Restrictions:
 
     An allowlist is `allowed_builtin_tools` and `allowed_mcp` together: one that
     names only MCP tools still withholds every built-in tool.
+    `claude_plugin_tools` are the `mcp__plugin_` names in either list, which
+    only Claude Code has and every other renderer skips.
     """
 
     allowed_builtin_tools: tuple[str, ...] = ()
     allowed_mcp: tuple[McpRef, ...] = ()
     denied_builtin_tools: frozenset[str] = frozenset()
     denied_mcp: tuple[McpRef, ...] = ()
+    claude_plugin_tools: tuple[str, ...] = ()
 
     @property
     def has_allowlist(self) -> bool:
@@ -328,9 +344,12 @@ def parse_restrictions(meta: Mapping[str, object]) -> Restrictions:
     `tools` key that names nothing is refused rather than read as absent: Claude
     Code refuses to spawn an agent with zero tools, a bare `tools:` fails to load
     on Copilot CLI 1.0.117, and `tools: []` there means no tools (agent-tools.md).
+    Claude Code's `mcp__plugin_` names are set aside, and a `tools` naming only
+    those is refused too: every other harness would read it as no allowlist.
     """
     allowed: list[str] = []
     allowed_mcp: list[McpRef] = []
+    plugin_tools: list[str] = []
     listed = _parse_name_list(meta.get("tools"), field="tools")
     if "tools" in meta and not listed:
         raise RenderError(
@@ -338,7 +357,9 @@ def parse_restrictions(meta: Mapping[str, object]) -> Restrictions:
             "the tools the agent may use"
         )
     for name in listed:
-        if name in COPILOT_ALIASED:
+        if name.startswith(CLAUDE_PLUGIN_TOOL_PREFIX):
+            plugin_tools.append(name)
+        elif name in COPILOT_ALIASED:
             allowed.append(name)
         elif ref := _mcp_ref(name):
             allowed_mcp.append(ref)
@@ -347,10 +368,18 @@ def parse_restrictions(meta: Mapping[str, object]) -> Restrictions:
                 f"`tools` lists {name!r}, which Copilot does not alias; such a list strips "
                 "the agent's tools on one harness or the other"
             )
+    if listed and not (allowed or allowed_mcp):
+        raise RenderError(
+            "`tools` names only Claude Code plugin tools (`mcp__plugin_...`), which no other "
+            "harness has, so there the agent would keep every tool; name the server as "
+            "`mcp__<server>`"
+        )
     denied: set[str] = set()
     denied_mcp: list[McpRef] = []
     for name in _parse_name_list(meta.get("disallowedTools"), field="disallowedTools"):
-        if name in CLAUDE_TO_COPILOT:
+        if name.startswith(CLAUDE_PLUGIN_TOOL_PREFIX):
+            plugin_tools.append(name)
+        elif name in CLAUDE_TO_COPILOT:
             denied.add(name)
         elif ref := _mcp_ref(name):
             denied_mcp.append(ref)
@@ -361,6 +390,7 @@ def parse_restrictions(meta: Mapping[str, object]) -> Restrictions:
         allowed_mcp=tuple(allowed_mcp),
         denied_builtin_tools=frozenset(denied),
         denied_mcp=tuple(denied_mcp),
+        claude_plugin_tools=tuple(plugin_tools),
     )
 
 
@@ -389,6 +419,73 @@ def _effort(meta: Mapping[str, object], harness: Harness) -> str | None:
             f"effort {value!r} is not a {harness} level ({', '.join(EFFORTS[harness])})"
         )
     return str(value)
+
+
+# --- Claude ----------------------------------------------------------------
+
+
+def _claude_plugin_tool_name(name: str, plugin_id_by_server: Mapping[str, str]) -> str | None:
+    """Claude Code's name for MCP tool `name` once its server comes from a plugin, else None.
+
+    The plugin is the `<plugin>` part of the `<plugin>@<marketplace>` ID the
+    server's package is installed as; a server no package declares has none.
+    """
+    match = _MCP_TOOL_NAME.match(name)
+    if name.startswith(CLAUDE_PLUGIN_TOOL_PREFIX) or not match:
+        return None
+    plugin_id = plugin_id_by_server.get(match.group("server"))
+    if plugin_id is None:
+        return None
+    plugin = plugin_id.partition("@")[0]
+    server = _CLAUDE_NAME_UNSAFE_CHAR.sub("_", f"plugin:{plugin}:{match.group('server')}")
+    tool = match.group("tool")
+    if tool is None:
+        return f"mcp__{server}"
+    return f"mcp__{server}__{tool if tool == '*' else _CLAUDE_NAME_UNSAFE_CHAR.sub('_', tool)}"
+
+
+def render_claude(text: str, *, stem: str, plugin_id_by_server: Mapping[str, str]) -> Rendered:
+    """The bundle's Claude Code copy: the source, plus the plugin name of each MCP tool.
+
+    From the marketplace a package's MCP server is a plugin server, and Claude
+    Code matches its tools only by `mcp__plugin_<plugin>_<server>...`. That name
+    is added beside each `mcp__<server>...` in `tools` and `disallowedTools`, not
+    in its place: the other renderers read this copy too and skip it, and
+    Claude ignores an entry of either list that matches no tool (2.1.337,
+    observed). A file with nothing to add comes back unchanged.
+    """
+    parse_agent(text, stem=stem)
+    normalised = text.replace("\r\n", "\n")
+    start, end, _ = _frontmatter_span(normalised)
+    yaml = YAML()
+    yaml.preserve_quotes = True
+    yaml.width = 4096
+    yaml.indent(mapping=2, sequence=4, offset=2)
+    meta = yaml.load(normalised[start:end])
+    changed = False
+    for key in ("tools", "disallowedTools"):
+        value = meta.get(key)
+        names = _parse_name_list(value, field=key)
+        added = list(
+            dict.fromkeys(
+                plugin_name
+                for name in names
+                if (plugin_name := _claude_plugin_tool_name(name, plugin_id_by_server))
+                and plugin_name not in names
+            )
+        )
+        if not added:
+            continue
+        if isinstance(value, str):
+            meta[key] = ", ".join([value, *added])
+        else:
+            value.extend(added)
+        changed = True
+    if not changed:
+        return Rendered(text)
+    stream = io.StringIO()
+    yaml.dump(meta, stream)
+    return Rendered(f"{normalised[:start]}\n{stream.getvalue()}{normalised[end:]}")
 
 
 def _include_custom_instructions(meta: Mapping[str, object]) -> bool | None:
@@ -830,7 +927,11 @@ def lint(agent: Agent) -> tuple[list[str], list[str]]:
         partial(render_codex, plugin_id_by_server=dict.fromkeys(named, _LINT_PLUGIN_ID)),
     )
     errors: list[str] = []
-    warnings: list[str] = []
+    warnings = [
+        f"`{name}` is a Claude Code plugin tool name, which only Claude Code has; for a "
+        "server a package here declares, write `mcp__<server>` and the packer adds it"
+        for name in restrictions.claude_plugin_tools
+    ]
     for render in renderers:
         try:
             warnings.extend(render(agent).warnings)
