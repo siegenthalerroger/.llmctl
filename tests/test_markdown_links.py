@@ -20,6 +20,26 @@ class RelinkTest(unittest.TestCase):
             moved, "See [s](../../skills/x/SKILL.md#a), [u](https://e.x/y) and [h](#top)."
         )
 
+    def test_code_is_left_alone(self) -> None:
+        text = (
+            "Run `fns[0](arg)` or ``a`[b](c)`` then [s](../s.md).\n"
+            "```py\n"
+            "f = fns[0](arg)\n"
+            "~~~\n"
+            "g = fns[1](arg)\n"
+            "```\n"
+            "After the fence: [t](../t.md).\n"
+            "~~~~\n"
+            "h = fns[2](arg)\n"
+        )
+        moved = relink(text, source_dir=Path("/b/x"), target_dir=Path("/b/y/z"))
+        self.assertEqual(
+            moved,
+            text.replace("[s](../s.md)", "[s](../../s.md)").replace(
+                "[t](../t.md)", "[t](../../t.md)"
+            ),
+        )
+
     def test_absolute_paths_are_left_alone(self) -> None:
         text = "[a](/abs/path.md)"
         self.assertEqual(relink(text, source_dir=Path("/b/x"), target_dir=Path("/b/y/z")), text)
