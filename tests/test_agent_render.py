@@ -66,6 +66,13 @@ def agent_with(**meta: object) -> ar.Agent:
     return ar.Agent.from_meta({"name": "A", "description": "d", **meta}, stem="a", body="Body.\n")
 
 
+RENDERERS = {
+    "copilot": lambda agent: ar.render_copilot(agent, mcp_servers=[]),
+    "pi": ar.render_pi,
+    "codex": lambda agent: ar.render_codex(agent, plugin_id_by_server={}),
+}
+
+
 def copilot_tools_for(**meta: object) -> tuple[list[str] | None, list[str]]:
     return ar.copilot_tools(
         ar.parse_restrictions(meta), MCP_SERVERS, names_subagents=bool(meta.get("agents"))
@@ -82,6 +89,14 @@ class ParseTest(unittest.TestCase):
         for text in ("no fence\n", "---\nname: x\n", "---\nname: [unclosed\n---\nbody\n"):
             with self.subTest(text=text), self.assertRaises(ar.RenderError):
                 parse(text)
+
+    def test_crlf_line_endings_read_as_lf(self) -> None:
+        crlf = parse(READ_ONLY.replace("\n", "\r\n"))
+        lf = parse(READ_ONLY)
+        self.assertEqual(
+            (crlf.meta, crlf.body, crlf.restrictions), (lf.meta, lf.body, lf.restrictions)
+        )
+        self.assertEqual(ar.render_pi(crlf), ar.render_pi(lf))
 
     def test_the_stem_drops_agent_and_md_suffixes(self) -> None:
         self.assertEqual(ar.agent_stem(Path("agents/code-reviewer.agent.md")), "code-reviewer")
@@ -243,6 +258,27 @@ class RenderCopilotTest(unittest.TestCase):
         meta = frontmatter_of(ar.render_copilot(source, mcp_servers=[]).text)
         self.assertEqual(meta["tools"], [])
 
+    def test_include_custom_instructions_must_be_a_boolean(self) -> None:
+        source = agent_with(**{"include-custom-instructions": "false"})
+        # Codex has no such key, so only the two copies that carry it refuse.
+        for label in ("copilot", "pi"):
+            render = RENDERERS[label]
+            with (
+                self.subTest(label),
+                self.assertRaisesRegex(ar.RenderError, "must be true or false, not 'false'"),
+            ):
+                render(source)
+
+    def test_an_effort_key_without_a_value_is_refused(self) -> None:
+        for meta in ({"effort": "high", "reasoning-effort": None}, {"effort": None}):
+            source = agent_with(**meta)
+            for label, render in RENDERERS.items():
+                with (
+                    self.subTest(label, meta=meta),
+                    self.assertRaisesRegex(ar.RenderError, "is present but empty"),
+                ):
+                    render(source)
+
     def test_reasoning_effort_wins_over_effort(self) -> None:
         source = agent_with(effort="high", **{"reasoning-effort": "medium"})
         meta = frontmatter_of(ar.render_copilot(source, mcp_servers=[]).text)
@@ -310,6 +346,19 @@ class RenderPiTest(unittest.TestCase):
             agent_with(tools=["Read", "mcp__github", "mcp__ctx"], disallowedTools="mcp__github")
         )
         self.assertEqual(frontmatter_of(rendered.text)["tools"], "mcp:ctx, read")
+
+    def test_an_allowlist_of_tools_pi_lacks_renders_empty_with_a_warning(self) -> None:
+        # pi-subagents reads a valueless `tools:` as an allowlist granting nothing.
+        rendered = ar.render_pi(agent_with(tools=["TodoWrite"]))
+        self.assertIn("\ntools: \n", rendered.text)
+        self.assertEqual(
+            rendered.warnings, ("Pi has no tool the allowlist names, so the Pi copy gets none",)
+        )
+
+    def test_include_custom_instructions_becomes_inherit_project_context(self) -> None:
+        for value, expected in ((True, "true"), (False, "false")):
+            rendered = ar.render_pi(agent_with(**{"include-custom-instructions": value}))
+            self.assertIn(f"\ninheritProjectContext: {expected}\n", rendered.text)
 
     def test_strings_pi_cannot_read_are_refused(self) -> None:
         with self.assertRaises(ar.RenderError):

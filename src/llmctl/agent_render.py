@@ -267,20 +267,28 @@ def agent_stem(path: Path) -> str:
     return path.name.removesuffix(".md").removesuffix(".agent")
 
 
-def parse_agent(text: str, *, stem: str) -> Agent:
-    """Split an agent file into frontmatter and body; the body is kept byte-exact.
-
-    The packer and the frontmatter gate both read agents through this, and
-    both name the file in front of the error.
-    """
+def _frontmatter_span(text: str) -> tuple[int, int, int]:
+    """Where the YAML between `text`'s two `---` fences starts and ends, and the body starts."""
     if not text.startswith("---"):
         raise RenderError("no frontmatter")
     fences = _FRONTMATTER_FENCE.finditer(text)
     opening, closing = next(fences, None), next(fences, None)
     if opening is None or closing is None or opening.start() != 0:
         raise RenderError("frontmatter is not closed")
-    raw = text[opening.end() : closing.start()]
-    body = text[closing.end() :].removeprefix("\n")
+    body_start = closing.end() + 1 if text.startswith("\n", closing.end()) else closing.end()
+    return opening.end(), closing.start(), body_start
+
+
+def parse_agent(text: str, *, stem: str) -> Agent:
+    """Split an agent file into frontmatter and body; the body is kept byte-exact.
+
+    CRLF line endings are read as LF, so a checkout with `core.autocrlf` parses
+    the same. The packer and the frontmatter gate both read agents through
+    this, and both name the file in front of the error.
+    """
+    text = text.replace("\r\n", "\n")
+    start, end, body_start = _frontmatter_span(text)
+    raw, body = text[start:end], text[body_start:]
     try:
         meta = YAML(typ="safe").load(raw) or {}
     except YAMLError as error:
@@ -366,16 +374,35 @@ def _effort(meta: Mapping[str, object], harness: Harness) -> str | None:
     """The effort level for Copilot, Pi and Codex, checked against `harness`'s levels.
 
     `reasoning-effort` (Copilot's wider scale) when set, else Claude's `effort`:
-    one value for all three, so it has to be a level each of them accepts.
+    one value for all three, so it has to be a level each of them accepts. A
+    key present without a value is refused rather than skipped: a bare
+    `reasoning-effort:` would otherwise hide `effort` from all three.
     """
-    value = meta.get("reasoning-effort", meta.get("effort"))
-    if value is None:
+    key = "reasoning-effort" if "reasoning-effort" in meta else "effort"
+    if key not in meta:
         return None
+    value = meta[key]
+    if value is None:
+        raise RenderError(f"`{key}` is present but empty; give a level or remove the key")
     if str(value) not in EFFORTS[harness]:
         raise RenderError(
             f"effort {value!r} is not a {harness} level ({', '.join(EFFORTS[harness])})"
         )
     return str(value)
+
+
+def _include_custom_instructions(meta: Mapping[str, object]) -> bool | None:
+    """`include-custom-instructions`, or None when absent; only a YAML boolean is accepted.
+
+    A quoted `"false"` is a string, which Copilot and Pi would each read their
+    own way.
+    """
+    if "include-custom-instructions" not in meta:
+        return None
+    value = meta["include-custom-instructions"]
+    if not isinstance(value, bool):
+        raise RenderError(f"`include-custom-instructions` must be true or false, not {value!r}")
+    return value
 
 
 # --- Copilot ---------------------------------------------------------------
@@ -475,6 +502,7 @@ def _copilot_mcp_entries(
 def render_copilot(agent: Agent, *, mcp_servers: Iterable[str]) -> Rendered:
     """The Copilot CLI copy of an agent, frontmatter rewritten, body unchanged."""
     meta = agent.meta
+    _include_custom_instructions(meta)
     pairs: list[tuple[str, object]] = [(key, meta[key]) for key in COPILOT_KEEP if key in meta]
     models = _copilot_models(meta)
     if models:
@@ -538,7 +566,10 @@ def _pi_tools(restrictions: Restrictions) -> str | None:
 
     An MCP entry becomes pi-subagents' `mcp:server/tool` selector, or
     `mcp:server` for the whole server; a server the agent also denies whole is
-    left out.
+    left out. The list is empty when nothing it names exists on Pi (TodoWrite,
+    NotebookRead) and is written all the same: pi-subagents 0.90.0 reads a
+    `tools:` without a value as an allowlist granting no tool, where an absent
+    key grants read, bash, edit and write (observed in a live run).
     """
     if not restrictions.has_allowlist:
         return None
@@ -581,9 +612,12 @@ def render_pi(agent: Agent) -> Rendered:
     effort = _effort(meta, "pi")
     if effort is not None:
         pairs.append(("thinking", effort))
+    warnings = _pi_warnings(restrictions)
     tools = _pi_tools(restrictions)
     if tools is not None:
         pairs.append(("tools", tools))
+    if tools == "":
+        warnings.append("Pi has no tool the allowlist names, so the Pi copy gets none")
     excluded = _pi_excluded_tools(restrictions)
     if excluded is not None:
         pairs.append(("excludeTools", excluded))
@@ -591,10 +625,10 @@ def render_pi(agent: Agent) -> Rendered:
     if skills:
         pairs.append(("skills", ", ".join(skills)))
         pairs.append(("inheritSkills", "true"))
-    if "include-custom-instructions" in meta:
-        inherit = bool(meta["include-custom-instructions"])
+    inherit = _include_custom_instructions(meta)
+    if inherit is not None:
         pairs.append(("inheritProjectContext", "true" if inherit else "false"))
-    return Rendered(_pi_frontmatter(pairs) + agent.body, tuple(_pi_warnings(restrictions)))
+    return Rendered(_pi_frontmatter(pairs) + agent.body, tuple(warnings))
 
 
 def _pi_frontmatter(pairs: Sequence[tuple[str, str]]) -> str:
