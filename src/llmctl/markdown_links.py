@@ -4,67 +4,100 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
 __all__ = ["relink"]
 
-# `[text](target)`, with the target captured; a target holding a space or a
-# closing parenthesis is not a link this rewrites.
-_MARKDOWN_LINK: Final = re.compile(r"(\]\s*)\(([^)\s]+)\)")
-# A URL with a scheme, an in-page anchor or an absolute path: resolves the same
-# from anywhere, so it is left alone.
-_NON_RELATIVE_TARGET: Final = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|#|/)")
-# A code fence line (CommonMark): up to three spaces, then three or more
-# backticks or tildes. A closing fence repeats the character at least as often
-# and carries nothing after it.
-_FENCE: Final = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+# `[text](target)` or `[text](target "title")`: the opening, the target, the rest.
+# A target holding a space is not a link this rewrites.
+_INLINE_LINK: Final = re.compile(
+    r"""(\]\s*\()([^)\s]+)((?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\))"""
+)
+# `[label]: target`, a link reference definition, at the start of its line.
+_REFERENCE_DEFINITION: Final = re.compile(r"^( {0,3}\[[^\]]+\]:[ \t]*<?)([^\s<>]+)", re.MULTILINE)
+# A URL with a scheme, an in-page anchor or query, or an absolute path: resolves
+# the same from anywhere, so it is left alone.
+_NON_RELATIVE_TARGET: Final = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|[#?/])")
+_OPENING_FENCE: Final = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _CLOSING_FENCE: Final = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
-# An inline code span: a run of backticks closed by a run of the same length.
 _CODE_SPAN: Final = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", re.DOTALL)
+# A blank line, which ends a paragraph and so any code span opened in it.
+_PARAGRAPH_BREAK: Final = re.compile(r"(\r?\n[ \t]*\r?\n)")
+
+
+def _fence_blocks(text: str) -> Iterator[tuple[str, bool]]:
+    """`text` cut into (chunk, is_fenced_code) runs of whole lines, in order."""
+    lines: list[str] = []
+    fence: str | None = None
+    for line in text.splitlines(keepends=True):
+        if fence is None and (opening := _OPENING_FENCE.match(line)):
+            yield "".join(lines), False
+            lines = [line]
+            fence = opening.group(1)
+            continue
+        lines.append(line)
+        if fence is None:
+            continue
+        closing = _CLOSING_FENCE.match(line.rstrip("\r\n"))
+        if closing and closing.group(1)[0] == fence[0] and len(closing.group(1)) >= len(fence):
+            yield "".join(lines), True
+            lines = []
+            fence = None
+    # An unclosed fence runs to the end of the document.
+    yield "".join(lines), fence is not None
+
+
+def _prose_segments(text: str) -> Iterator[tuple[str, bool]]:
+    """`text` cut into (segment, is_code) runs: fenced blocks and code spans are code.
+
+    A code span cannot cross a blank line, so an unmatched backtick shields
+    nothing beyond its own paragraph.
+    """
+    for block, fenced in _fence_blocks(text):
+        if fenced:
+            yield block, True
+            continue
+        for paragraph in _PARAGRAPH_BREAK.split(block):
+            end = 0
+            for span in _CODE_SPAN.finditer(paragraph):
+                yield paragraph[end : span.start()], False
+                yield span.group(0), True
+                end = span.end()
+            yield paragraph[end:], False
+
+
+def _retarget(target: str, *, source_dir: Path, target_dir: Path) -> str:
+    """`target` as written in `source_dir`, resolved again from `target_dir`."""
+    if _NON_RELATIVE_TARGET.match(target):
+        return target
+    path = re.split(r"[?#]", target, maxsplit=1)[0]
+    resolved = os.path.normpath(source_dir / path)
+    return Path(os.path.relpath(resolved, target_dir)).as_posix() + target[len(path) :]
 
 
 def relink(text: str, *, source_dir: Path, target_dir: Path) -> str:
     """Rewrite relative Markdown links so they resolve from `target_dir`.
 
     A copy one level deeper (`com.github.copilot/commands/`) would otherwise
-    point its `../skills/...` links at a directory that does not exist. Fenced
-    code blocks and inline code spans are left as written: `f(x)` after a `]`
+    point its `../skills/...` links at a directory that does not exist. Inline
+    links, titled or not, and reference definitions are rewritten; fenced code
+    blocks and inline code spans are left as written, since `f(x)` after a `]`
     there is code, not a link.
     """
 
-    def fix(match: re.Match[str]) -> str:
-        target = match.group(2)
-        if _NON_RELATIVE_TARGET.match(target):
-            return match.group(0)
-        path, sep, fragment = target.partition("#")
-        resolved = os.path.normpath(source_dir / path)
-        moved = Path(os.path.relpath(resolved, target_dir)).as_posix()
-        return f"{match.group(1)}({moved}{sep}{fragment})"
+    def inline(match: re.Match[str]) -> str:
+        moved = _retarget(match.group(2), source_dir=source_dir, target_dir=target_dir)
+        return f"{match.group(1)}{moved}{match.group(3)}"
 
-    def fix_prose(prose: str) -> str:
-        pieces: list[str] = []
-        end = 0
-        for span in _CODE_SPAN.finditer(prose):
-            pieces += [_MARKDOWN_LINK.sub(fix, prose[end : span.start()]), span.group(0)]
-            end = span.end()
-        return "".join([*pieces, _MARKDOWN_LINK.sub(fix, prose[end:])])
+    def reference(match: re.Match[str]) -> str:
+        moved = _retarget(match.group(2), source_dir=source_dir, target_dir=target_dir)
+        return f"{match.group(1)}{moved}"
 
-    out: list[str] = []
-    prose: list[str] = []
-    fence: str | None = None
-    for line in text.splitlines(keepends=True):
-        if fence is None and (opening := _FENCE.match(line)):
-            out.append(fix_prose("".join(prose)))
-            prose = []
-            fence = opening.group(1)
-        elif fence is None:
-            prose.append(line)
-            continue
-        elif (closing := _CLOSING_FENCE.match(line.rstrip("\r\n"))) and (
-            closing.group(1)[0] == fence[0] and len(closing.group(1)) >= len(fence)
-        ):
-            fence = None
-        out.append(line)
-    out.append(fix_prose("".join(prose)))
-    return "".join(out)
+    return "".join(
+        segment
+        if is_code
+        else _REFERENCE_DEFINITION.sub(reference, _INLINE_LINK.sub(inline, segment))
+        for segment, is_code in _prose_segments(text)
+    )
