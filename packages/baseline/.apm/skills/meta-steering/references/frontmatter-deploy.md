@@ -26,7 +26,7 @@ flowchart LR
     accTitle: Which agent copy each harness reads, per route
     accDescr {
       apm install copies the source agent verbatim to Claude Code and Copilot CLI and writes a Codex TOML.
-      The packer keeps APM's Claude copy and adds a Copilot copy, a Codex role no build reads yet, and a Pi copy.
+      The packer keeps APM's Claude copy and adds a Copilot copy, a Codex role file no build reads yet, and a Pi copy.
     }
     src["*.agent.md (source)"] --> apm["apm install: per-target copy"]
     src --> pack["the packer: per-harness rendering"]
@@ -135,10 +135,12 @@ APM will not translate a key per target (microsoft/apm #3324 for `model`, #2483 
 
 | Harness | Reads | Output path |
 |---|---|---|
-| Claude Code, Desktop, Cowork | `.claude-plugin/plugin.json` | APM's layout (`agents/`, `skills/`, `commands/`, `hooks/`); agents naming a bundled MCP server also get its plugin tool name (below). Claude ignores everything below (validated) |
+| Claude Code, Desktop, Cowork | `.claude-plugin/plugin.json` | APM's layout (`agents/`, `skills/`, `commands/`, `hooks/`); agents naming a bundled MCP server also get its plugin tool name (below) |
 | Copilot CLI and app | root `plugin.json` (Agent Plugins 1.0.0, preferred over `.claude-plugin/`), `mcp.json` | `com.github.copilot/agents/<stem>.agent.md`; `commands/` and `rules/` (copies); `hooks/hooks.json`, APM's packed hooks in Copilot's format, the only place Copilot reads a bundle's hooks once it declares the Agent Plugins schema |
-| Codex | the same root manifest (its `interface` under `extensions.com.openai`), else `.codex-plugin/plugin.json` | Skills and MCP as packed; `com.openai/agents/<stem>.toml`, which no Codex build reads: plugins cannot carry agents yet (openai/codex#18988, #18308). Until then a user copies a role into `.codex/agents/` |
+| Codex | the same root manifest (its `interface` under `extensions.com.openai`), else `.codex-plugin/plugin.json` | Skills and MCP as packed; `com.openai/agents/<stem>.toml`, which no Codex build reads: plugins cannot carry agents yet (openai/codex#18988, #18308). Until then a user copies a role file into `.codex/agents/` |
 | Pi | the marketplace root's `package.json` | Every bundle's skills and commands, by glob; `pi/agents/<stem>.md` for pi-subagents |
+
+Claude Code ignores the Copilot, Codex and Pi paths: root `plugin.json`, `mcp.json`, `com.github.copilot/`, `com.openai/` and `package.json` left `claude plugin validate` passing and the session's agents, skills, commands and MCP servers unchanged (observed 2.1.346).
 
 Each agent copy keeps only the keys its harness reads, rendered from the source keys (`s` is an MCP server, `t` one of its tools):
 
@@ -182,7 +184,7 @@ Consequences for authoring:
 - **The shell is not covered by a read-only rendering.** Every harness lets an agent that keeps its shell write through it; the body's read-only rule is the only guard, on Claude too.
 - **`apm install` gets none of this.** It still copies the source verbatim, so on that route Copilot sees `reasoning-effort` and nothing else from these keys.
 
-**Why `com.openai/agents/`.** Codex has no convention for agents in a plugin: the open requests propose bundled role TOMLs that Codex registers into `~/.codex/agents/` (#18988) or a manifest-declared `agents` directory (#18308). The Agent Plugins 1.0.0 namespace convention (§8) puts a vendor's own files under its reverse-DNS directory, which the bundle already uses for Copilot and for the `com.openai` manifest extension. Move the roles when Codex picks a location.
+**Why `com.openai/agents/`.** Codex has no convention for agents in a plugin: the open requests propose bundled role files that Codex registers into `~/.codex/agents/` (#18988) or a manifest-declared `agents` directory (#18308). The Agent Plugins 1.0.0 namespace convention (§8) puts a vendor's own files under its reverse-DNS directory, which the bundle already uses for Copilot and for the `com.openai` manifest extension. Move the roles when Codex picks a location.
 
 ## Session-level permissions
 
