@@ -156,7 +156,7 @@ Skills and commands are the main content to expect from these bundles everywhere
 | Claude Code, Claude Desktop, Cowork | Yes (not in Claude chat) | Yes | Yes |
 | GitHub Copilot CLI and app | Yes | Yes¹ | Yes |
 | Pi, with pi-subagents | Yes | Effort only² | Yes |
-| Codex, ChatGPT desktop | Manual copy³ | Yes, once copied | No |
+| Codex, ChatGPT desktop | Copy a role file by hand³ | Yes, once copied | No |
 
 Plan and Code Reviewer are meant to be read-only but keep their shell, so only their own instructions stop them changing files through it. Explore has no shell on Claude, Copilot or Pi.
 
@@ -170,7 +170,7 @@ Plan and Code Reviewer are meant to be read-only but keep their shell, so only t
 
 Explore has no shell or search tool there, so it can only read files it is pointed at. Agents get no MCP tools without pi-mcp-adapter.
 
-**Codex.** ³ Codex plugins cannot carry agents yet. Each plugin with agents includes them as Codex agent files: copy one from `plugins/<plugin>-<version>/com.openai/agents/<agent>.toml` in this repository into your project's `.codex/agents/`. Codex runs the agent with your session's permissions.
+**Codex.** ³ Codex plugins cannot carry agents yet. Each plugin with agents includes them as Codex role files: copy one from `plugins/<plugin>-<version>/com.openai/agents/<agent>.toml` in this repository into your project's `.codex/agents/`. Codex runs the agent with your session's permissions.
 
 ## Always-on instructions
 
