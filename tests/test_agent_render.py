@@ -35,7 +35,7 @@ _READ_ONLY_TEMPLATE = textwrap.dedent(
     sandbox_mode: read-only
     {extra_keys}metadata:
       models:
-        copilot: [claude-haiku-4.5, gpt-5.6-luna]
+        copilot: [claude-haiku-4.5, gpt-6-luna]
         codex: gpt-6-luna
       modelProfile:
         cost: LOW
@@ -271,7 +271,7 @@ class RenderCopilotTest(unittest.TestCase):
                 "tools",
             ],
         )
-        self.assertEqual(meta["model"], ["claude-haiku-4.5", "gpt-5.6-luna"])
+        self.assertEqual(meta["model"], ["claude-haiku-4.5", "gpt-6-luna"])
         self.assertEqual(meta["reasoning-effort"], "low")
         self.assertIs(meta["include-custom-instructions"], True)
         self.assertTrue(rendered.text.endswith(parse(READ_ONLY).body))
@@ -679,6 +679,18 @@ class LintTest(unittest.TestCase):
         self.assertEqual(
             ar.lint(agent_with(effort="high", **{"reasoning-effort": "high"})), ar.Findings()
         )
+
+    def test_one_openai_family_at_two_generations_is_a_warning(self) -> None:
+        def models(copilot: list[str], codex: str) -> dict[str, object]:
+            return {"metadata": {"models": {"copilot": copilot, "codex": codex}}}
+
+        findings = ar.lint(agent_with(**models(["claude-haiku-4.5", "gpt-5.6-luna"], "gpt-6-luna")))
+        self.assertIn("names gpt-5.6-luna: the same family", findings.warnings[0])
+        for copilot in (["gpt-6-luna"], ["gpt-6.2-sol"], ["gpt-5.6-luna", "gpt-6-luna"]):
+            with self.subTest(copilot=copilot):
+                self.assertEqual(
+                    ar.lint(agent_with(**models(copilot, "gpt-6-luna"))), ar.Findings()
+                )
 
     def test_claude_keys_are_checked_here(self) -> None:
         errors = ar.lint(agent_with(model="gpt-6.2-sol", effort="none")).errors

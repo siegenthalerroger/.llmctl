@@ -1107,6 +1107,38 @@ def _claude_findings(meta: Mapping[str, object]) -> Findings:
     return Findings(tuple(errors), tuple(warnings))
 
 
+_OPENAI_MODEL: Final = re.compile(r"^gpt-(?P<version>\d+(?:\.\d+)*)-(?P<family>[a-z]+)$")
+
+
+def _model_generation_warnings(meta: Mapping[str, object]) -> tuple[str, ...]:
+    """Warn when Copilot and Codex name one OpenAI family at different generations.
+
+    Both catalogues list most generations, so a mismatch usually means one
+    entry was written by hand or kept from an older refresh.
+    """
+    try:
+        copilot = _read_copilot_models(meta)
+        codex = _read_codex_model(meta)
+    except RenderError:
+        return ()  # the renderers report the malformed value
+    codex_match = _OPENAI_MODEL.match(codex or "")
+    if codex_match is None:
+        return ()
+    family = codex_match["family"]
+    copilot_versions = {
+        match["version"]
+        for match in map(_OPENAI_MODEL.match, copilot)
+        if match is not None and match["family"] == family
+    }
+    if not copilot_versions or codex_match["version"] in copilot_versions:
+        return ()
+    names = ", ".join(f"gpt-{version}-{family}" for version in sorted(copilot_versions))
+    return (
+        f"`metadata.models.codex` is `{codex}` but `metadata.models.copilot` names {names}: "
+        "the same family at another generation; check both against their catalogues",
+    )
+
+
 def lint(agent: Agent) -> Findings:
     """What packing `agent` would refuse or warn about, on every harness, without a pack.
 
@@ -1122,6 +1154,7 @@ def lint(agent: Agent) -> Findings:
     errors = list(claude.errors)
     warnings = [
         *claude.warnings,
+        *_model_generation_warnings(agent.meta),
         *(
             f"`{name}` is a Claude Code plugin tool name, which only Claude Code has; for a "
             "server a package here declares, write `mcp__<server>` and the packer adds it"
