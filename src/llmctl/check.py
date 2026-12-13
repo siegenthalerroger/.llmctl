@@ -205,7 +205,6 @@ def gate_pack(ctx: Context) -> Outcome:
                 versions,
                 set(versions),
                 scratch=Path(tmp) / "scratch",
-                source="worktree",
                 log=lambda *_: None,
             )
         except pack_marketplace.PackError as exc:

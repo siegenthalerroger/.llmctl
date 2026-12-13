@@ -12,13 +12,21 @@ import re
 from typing import TYPE_CHECKING
 
 from . import commits as commitlib
+from .versions import Forced, McpServerChanges
 from .workspace import Log
 
 if TYPE_CHECKING:
     from .github import GitHub
     from .versions import Plan
 
-__all__ = ["GROUPS", "build", "extract_release_notes", "group_of", "pull_request_sections"]
+__all__ = [
+    "GROUPS",
+    "build",
+    "extract_release_notes",
+    "group_of",
+    "pull_request_sections",
+    "reason_paragraph",
+]
 
 # Ordered, because the order is the message: what breaks, then what is new,
 # then what is fixed, then everything else.
@@ -64,19 +72,7 @@ def build(
     across the packages of one release, because a commit touching two of them
     is one pull request, not two lookups.
     """
-    lines = []
-    since = plan.previous or "the start of the package"
-    lines.append(f"Commits in `packages/{plan.directory}` since {since}.")
-    lines.append("")
-    if plan.mcp_server_changes is not None:
-        changes = ", ".join(f"`{label}`" for label in plan.mcp_server_changes.labels())
-        lines.append(
-            f"Re-packed because the marketplace's MCP servers or their plugin IDs changed "
-            f"({changes}): this package's restricted agents name them in their Claude, "
-            "Copilot and Codex copies."
-        )
-        lines.append("")
-
+    lines = [reason_paragraph(plan), ""]
     grouped = {key: [] for key, _ in GROUPS}
     for commit in plan.commits:
         grouped[group_of(commit)].append(commit)
@@ -99,6 +95,25 @@ def build(
             lines.append(text)
             lines.append("")
     return "\n".join(lines).rstrip() + "\n"
+
+
+def reason_paragraph(plan: Plan) -> str:
+    """What the notes open with: where the commits below come from, or why there are none."""
+    since = plan.previous or "the start of the package"
+    match plan.reason:
+        case McpServerChanges():
+            changes = ", ".join(f"`{label}`" for label in plan.reason.labels())
+            return (
+                f"No commits in `packages/{plan.directory}` since {since}. Re-packed because "
+                f"the marketplace's MCP servers or their plugin IDs changed ({changes}): "
+                f"{McpServerChanges.EXPLANATION}."
+            )
+        case Forced():
+            return (
+                f"No commits in `packages/{plan.directory}` since {since}; re-released on request."
+            )
+        case _:
+            return f"Commits in `packages/{plan.directory}` since {since}."
 
 
 def pull_request_sections(

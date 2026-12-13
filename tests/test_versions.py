@@ -6,10 +6,13 @@ import subprocess
 import tempfile
 import tomllib
 import unittest
+from collections.abc import Sequence
 from pathlib import Path
 
 from llmctl import agent_render, pack_marketplace, release, release_notes, workspace
 from llmctl import versions as versionlib
+from llmctl.bundle_inputs import ServerPlugin
+from llmctl.workspace import WorkspaceError
 
 from .support import commit_all, write
 
@@ -72,37 +75,38 @@ class _TaggedPackages(unittest.TestCase):
         git(self.root, "commit", "-qam", "feat(b): change b")
         return self.plans()
 
-    def plans(self) -> dict[str, versionlib.Plan]:
-        plans, _ = versionlib.plan(self.root, fetch=False)
+    def plans(
+        self, *, ref: str | None = "HEAD", only: Sequence[str] = (), force: bool = False
+    ) -> dict[str, versionlib.Plan]:
+        plans, _ = versionlib.plan(self.root, ref=ref, only=only, force=force, fetch=False)
         return {p.name: p for p in plans}
 
 
 def changes(
-    added: frozenset[tuple[str, str]] = frozenset(),
-    removed: frozenset[tuple[str, str]] = frozenset(),
+    added: frozenset[ServerPlugin] = frozenset(),
+    removed: frozenset[ServerPlugin] = frozenset(),
 ) -> versionlib.McpServerChanges:
     return versionlib.McpServerChanges(added=added, removed=removed)
 
 
+SEARCH = ServerPlugin("search", "b@stable")
+DOCS = ServerPlugin("docs", "b@stable")
+
+
 class McpServerChangePlanTest(_TaggedPackages):
-    """Each test commits a change to `b` alone."""
+    """Each test commits a change to the servers or to the catalogue, and nothing else."""
 
     def test_a_server_added_elsewhere_releases_the_restricted_agent(self) -> None:
         plans = self.change_b(manifest("b", "docs", "search"))
         self.assertEqual(sorted(plans), ["a", "b"])
-        self.assertEqual(plans["a"].commits, [])
-        self.assertFalse(plans["a"].forced)
-        self.assertEqual(
-            plans["a"].mcp_server_changes, changes(added=frozenset({("search", "b@stable")}))
-        )
-        self.assertIsNone(plans["b"].mcp_server_changes)
+        self.assertEqual(plans["a"].commits, ())
+        self.assertEqual(plans["a"].reason, changes(added=frozenset({SEARCH})))
+        self.assertIsInstance(plans["b"].reason, versionlib.Commits)
         self.assertIn("MCP servers changed", versionlib.line(plans["a"]))
 
     def test_a_server_removed_elsewhere_releases_it_too(self) -> None:
         plans = self.change_b(manifest("b"))
-        self.assertEqual(
-            plans["a"].mcp_server_changes, changes(removed=frozenset({("docs", "b@stable")}))
-        )
+        self.assertEqual(plans["a"].reason, changes(removed=frozenset({DOCS})))
 
     def test_a_marketplace_rename_releases_the_restricted_agent(self) -> None:
         # Only the plugin ID changes: a Codex role files `docs`'s policy under it.
@@ -110,12 +114,10 @@ class McpServerChangePlanTest(_TaggedPackages):
         git(self.root, "commit", "-qam", "chore: rename the marketplace")
         plans = self.plans()
         self.assertEqual(sorted(plans), ["a"])
-        self.assertFalse(plans["a"].forced)
         self.assertEqual(
-            plans["a"].mcp_server_changes,
+            plans["a"].reason,
             changes(
-                added=frozenset({("docs", "b@renamed")}),
-                removed=frozenset({("docs", "b@stable")}),
+                added=frozenset({ServerPlugin("docs", "b@renamed")}), removed=frozenset({DOCS})
             ),
         )
 
@@ -125,8 +127,8 @@ class McpServerChangePlanTest(_TaggedPackages):
         self.assertEqual(
             by_name["a"]["mcp_server_changes"],
             {
-                "added": [{"server": "search", "plugin": "b@stable"}],
-                "removed": [{"server": "docs", "plugin": "b@stable"}],
+                "added": [{"server": "search", "plugin_id": "b@stable"}],
+                "removed": [{"server": "docs", "plugin_id": "b@stable"}],
             },
         )
         self.assertIsNone(by_name["b"]["mcp_server_changes"])
@@ -139,6 +141,36 @@ class McpServerChangePlanTest(_TaggedPackages):
         notes = release_notes.build(self.change_b(manifest("b", "docs", "search"))["a"])
         self.assertIn("Re-packed because the marketplace's MCP servers", notes)
         self.assertIn("`+search (b@stable)`", notes)
+        self.assertNotIn("Commits in", notes)
+        self.assertTrue(notes.startswith("No commits in `packages/a` since a@2026.1.1."))
+
+    def test_force_with_a_server_change_gives_the_server_change_as_the_reason(self) -> None:
+        write(self.root, "packages/b/apm.yml", manifest("b", "docs", "search"))
+        git(self.root, "commit", "-qam", "feat(b): add search")
+        plans = self.plans(only=["a"], force=True)
+        # --force did not decide it: the package would be released without it.
+        self.assertEqual(plans["a"].reason, changes(added=frozenset({SEARCH})))
+
+    def test_force_alone_is_the_reason_when_nothing_else_is(self) -> None:
+        plans = self.plans(only=["c"], force=True)
+        self.assertIsInstance(plans["c"].reason, versionlib.Forced)
+        self.assertIn("(forced since c@2026.1.1)", versionlib.line(plans["c"]))
+
+    def test_a_package_never_released_is_planned_from_its_first_commit(self) -> None:
+        write(self.root, "packages/d/apm.yml", manifest("d"))
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-qm", "feat(d): add d")
+        plan = self.plans()["d"]
+        self.assertIsNone(plan.previous)
+        self.assertEqual(len(plan.commits), 1)
+        self.assertIn("unreleased ->", versionlib.line(plan))
+        self.assertIn("since the start of the package", release_notes.build(plan))
+
+    def test_a_catalogue_without_a_name_is_refused(self) -> None:
+        write(self.root, "apm.marketplace.yml", "marketplace: {}\n")
+        git(self.root, "commit", "-qam", "chore: drop the name")
+        with self.assertRaisesRegex(WorkspaceError, "has no `name`"):
+            self.plans()
 
 
 class TagPlanTest(_TaggedPackages):
@@ -157,31 +189,26 @@ class TagPlanTest(_TaggedPackages):
 
     def test_a_restricted_agent_was_released_for_the_server_change(self) -> None:
         plan = self.tag_plan("a")
-        self.assertEqual(
-            plan.mcp_server_changes, changes(added=frozenset({("search", "b@stable")}))
-        )
-        self.assertFalse(plan.forced)
+        self.assertEqual(plan.reason, changes(added=frozenset({SEARCH})))
 
     def test_an_unrestricted_package_was_forced_not_released_for_servers(self) -> None:
         plan = self.tag_plan("c")
-        self.assertIsNone(plan.mcp_server_changes)
-        self.assertTrue(plan.forced)
+        self.assertIsInstance(plan.reason, versionlib.Forced)
         self.assertNotIn("MCP servers", release_notes.build(plan, "o", "r"))
 
     def test_the_agents_are_read_at_the_tag(self) -> None:
         write(self.root, "packages/c/.apm/agents/helper.agent.md", RESTRICTED_AGENT)
         git(self.root, "commit", "-qam", "feat(c): restrict helper")
-        self.assertIsNone(self.tag_plan("c").mcp_server_changes)
+        self.assertIsInstance(self.tag_plan("c").reason, versionlib.Forced)
 
     def test_a_package_with_commits_has_no_server_reason(self) -> None:
         plan = self.tag_plan("b")
         self.assertEqual(len(plan.commits), 1)
-        self.assertIsNone(plan.mcp_server_changes)
-        self.assertFalse(plan.forced)
+        self.assertIsInstance(plan.reason, versionlib.Commits)
 
 
 class DirtyCheckoutTest(_TaggedPackages):
-    """A release exports HEAD, so uncommitted edits must not change what it plans or packs."""
+    """A release reads HEAD and a local pack the worktree, for the plan and the pack alike."""
 
     def test_an_uncommitted_unrestricted_agent_keeps_the_committed_one_released(self) -> None:
         write(self.root, "packages/b/apm.yml", manifest("b", "docs", "search"))
@@ -199,6 +226,13 @@ class DirtyCheckoutTest(_TaggedPackages):
         write(self.root, "packages/b/apm.yml", manifest("b", "docs", "search"))
         self.assertEqual(self.plans(), {})
 
+    def test_a_local_pack_plans_from_the_worktree_it_packs(self) -> None:
+        write(self.root, "packages/b/apm.yml", manifest("b", "docs", "search"))
+        plans = self.plans(ref=None)
+        # `b` has no commit, but `a`'s copies name the server the worktree adds.
+        self.assertEqual(sorted(plans), ["a"])
+        self.assertEqual(plans["a"].reason, changes(added=frozenset({SEARCH})))
+
     def test_an_uncommitted_marketplace_rename_releases_nothing(self) -> None:
         write(self.root, "apm.marketplace.yml", "name: renamed\nmarketplace: {}\n")
         self.assertEqual(self.plans(), {})
@@ -206,15 +240,15 @@ class DirtyCheckoutTest(_TaggedPackages):
     def pack_inputs(self, source: pack_marketplace.PackSource) -> pack_marketplace.PackInputs:
         scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
         with pack_marketplace.pack_root(self.root, source, scratch) as root:
-            inputs = pack_marketplace.read_pack_inputs(root, Path("marketplace"))
+            inputs = pack_marketplace.read_pack_inputs(root)
         self.assertFalse((scratch / pack_marketplace.SNAPSHOT_DIR).exists())
         return inputs
 
     def test_the_release_packs_the_committed_server_owners(self) -> None:
         write(self.root, "packages/b/apm.yml", manifest("b", "docs", "search"))
-        self.assertEqual(self.pack_inputs("HEAD").plugin_id_by_server, {"docs": "b@stable"})
+        self.assertEqual(self.pack_inputs("HEAD").owners.plugin_id_by_server, {"docs": "b@stable"})
         self.assertEqual(
-            self.pack_inputs("worktree").plugin_id_by_server,
+            self.pack_inputs("worktree").owners.plugin_id_by_server,
             {"docs": "b@stable", "search": "b@stable"},
         )
 
@@ -227,40 +261,35 @@ class DirtyCheckoutTest(_TaggedPackages):
         )
         for source, plugin in (("HEAD", "b@stable"), ("worktree", "b@local")):
             with self.subTest(source=source):
-                inputs = self.pack_inputs(source)
+                owners = self.pack_inputs(source).owners
                 role = agent_render.render_codex(
-                    denies_docs, plugin_id_by_server=inputs.plugin_id_by_server
+                    denies_docs, plugin_id_by_server=owners.plugin_id_by_server
                 )
                 self.assertEqual(list(tomllib.loads(role.text)["plugins"]), [plugin])
+
+    def test_a_dirty_catalogue_name_does_not_reach_the_released_catalogue(self) -> None:
+        write(self.root, "apm.marketplace.yml", "name: local\nmarketplace: {}\n")
+        for source, name in (("HEAD", "stable"), ("worktree", "local")):
+            with self.subTest(source=source):
+                inputs = self.pack_inputs(source)
                 marketplace = Path(self.enterContext(tempfile.TemporaryDirectory()))
                 pack_marketplace.emit_catalogue(inputs.catalogue, marketplace, [], {})
                 emitted = workspace.read_yaml(marketplace / "apm.yml")
-                self.assertEqual(emitted["name"], plugin.partition("@")[2])
+                self.assertEqual(emitted["name"], name)
 
     def test_an_uncommitted_package_is_not_versioned_by_a_release(self) -> None:
         write(self.root, "packages/d/apm.yml", manifest("d"))
-        self.assertEqual(
-            pack_marketplace.version_map(self.root, [], source="HEAD"),
-            {"a": "2026.1.1", "b": "2026.1.1", "c": "2026.1.1"},
-        )
-        with self.assertRaisesRegex(pack_marketplace.PackError, "d has never been released"):
-            pack_marketplace.version_map(self.root, [], source="worktree")
-
-    def test_files_at_matches_one_segment_per_wildcard(self) -> None:
-        write(self.root, "packages/a/nested/apm.yml", manifest("nested"))
-        git(self.root, "add", "-A")
-        git(self.root, "commit", "-qm", "chore: nest")
-        self.assertEqual(
-            list(workspace.files_at(self.root, "HEAD", "packages/*/apm.yml")),
-            ["packages/a/apm.yml", "packages/b/apm.yml", "packages/c/apm.yml"],
-        )
-
-    def test_files_at_reads_a_path_git_would_quote(self) -> None:
-        write(self.root, "packages/a/.apm/agents/ré view.agent.md", "café\n")
-        git(self.root, "add", "-A")
-        git(self.root, "commit", "-qm", "chore: add an agent")
-        found = workspace.files_at(self.root, "HEAD", "packages/a/.apm/agents/*.md")
-        self.assertEqual(found["packages/a/.apm/agents/ré view.agent.md"], "café\n")
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with pack_marketplace.pack_root(self.root, "HEAD", scratch) as root:
+            self.assertEqual(
+                pack_marketplace.version_map(self.root, root, []),
+                {"a": "2026.1.1", "b": "2026.1.1", "c": "2026.1.1"},
+            )
+        with (
+            pack_marketplace.pack_root(self.root, "worktree", scratch) as root,
+            self.assertRaisesRegex(pack_marketplace.PackError, "d has never been released"),
+        ):
+            pack_marketplace.version_map(self.root, root, [])
 
 
 if __name__ == "__main__":

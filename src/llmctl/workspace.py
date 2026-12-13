@@ -16,7 +16,7 @@ import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any, Final
+from typing import Any, Final, TypeAlias
 
 import typer
 from ruamel.yaml import YAML
@@ -28,6 +28,7 @@ __all__ = [
     "INSTALL_OUTPUT",
     "MARKETPLACE_OPTION",
     "REPO_OPTION",
+    "Catalogue",
     "Log",
     "Package",
     "WorkspaceError",
@@ -40,6 +41,7 @@ __all__ = [
     "included",
     "label",
     "locked_of",
+    "marketplace_name",
     "matches",
     "mcp_server_names",
     "package_files",
@@ -127,13 +129,27 @@ def included(rel: str, pattern: str, exclude: Sequence[str] = ()) -> bool:
     return not any(matches(rel, drop) for drop in exclude if drop)
 
 
-# What `apm install` writes into a package beside the lockfile. Git-ignored,
-# never exported, never committed -- one list, so the .gitignore, the worktree
-# export and the update command cannot disagree about what is install output.
 # The marketplace catalogue, authored at the workspace root. Its `name` is the
 # `<marketplace>` in every `<package>@<marketplace>` plugin ID.
 CATALOGUE = "apm.marketplace.yml"
+Catalogue: TypeAlias = Mapping[str, Any]
 
+
+def marketplace_name(catalogue: object) -> str:
+    """The catalogue's `name`, which the pack and the release planner both name plugins by.
+
+    Required rather than defaulted: a default the planner cannot see, such as
+    the marketplace checkout's directory name, would let the two disagree.
+    """
+    name = catalogue.get("name") if isinstance(catalogue, Mapping) else None
+    if not isinstance(name, str) or not name:
+        raise WorkspaceError(f"{CATALOGUE} has no `name`; it names the marketplace's plugin IDs")
+    return name
+
+
+# What `apm install` writes into a package beside the lockfile. Git-ignored,
+# never exported, never committed -- one list, so the .gitignore, the worktree
+# export and the update command cannot disagree about what is install output.
 INSTALL_OUTPUT = (
     ".claude",
     ".agents",
@@ -183,20 +199,20 @@ def git(
     check: bool = True,
     capture: bool = True,
     *,
-    strip: bool = True,
+    strip_whitespace: bool = True,
 ) -> str:
-    """Run git in `cwd`. `cwd` is required: a default would act on the tooling
-    checkout, which is never the repo being released. `strip=False` keeps a
-    file's text byte-exact."""
-    result = subprocess.run(
-        ["git", *list(args)], cwd=str(cwd), capture_output=capture, text=True, check=False
-    )
+    """Run git in `cwd` and return its output, read as UTF-8 whatever the locale.
+
+    `cwd` is required: a default would act on the tooling checkout, which is
+    never the repo being released. Output is read as bytes, so
+    `strip_whitespace=False` returns a file's text exactly, CRLF included.
+    """
+    result = subprocess.run(["git", *list(args)], cwd=str(cwd), capture_output=capture, check=False)
     if check and result.returncode != 0:
-        raise WorkspaceError(
-            "git {} failed in {}\n{}".format(" ".join(args), cwd, (result.stderr or "").strip())
-        )
-    output = result.stdout or ""
-    return output.strip() if strip else output
+        stderr = (result.stderr or b"").decode("utf-8", "replace").strip()
+        raise WorkspaceError("git {} failed in {}\n{}".format(" ".join(args), cwd, stderr))
+    output = (result.stdout or b"").decode("utf-8")
+    return output.strip() if strip_whitespace else output
 
 
 def tag(repo: Path | str, name: str, message: str, at: str | None = None) -> None:
@@ -319,16 +335,17 @@ def files_at(ws: Path | str, ref: str, pattern: str) -> dict[str, str]:
     listing = git(
         ["ls-tree", "-r", "-z", "--name-only", ref, "--", "/".join(parts[:fixed]) or "."],
         ws,
-        strip=False,
+        strip_whitespace=False,
     )
     found: dict[str, str] = {}
-    for rel in sorted(filter(None, listing.split("\0"))):
+    # By path segment, as the worktree's directory walk orders them: `a/` before `a-b/`.
+    for rel in sorted(filter(None, listing.split("\0")), key=lambda rel: PurePosixPath(rel).parts):
         segments = PurePosixPath(rel).parts
         if len(segments) == len(parts) and all(
             fnmatch.fnmatchcase(segment, part)
             for segment, part in zip(segments, parts, strict=True)
         ):
-            found[rel] = git(["show", f"{ref}:{rel}"], ws, strip=False)
+            found[rel] = git(["show", f"{ref}:{rel}"], ws, strip_whitespace=False)
     return found
 
 

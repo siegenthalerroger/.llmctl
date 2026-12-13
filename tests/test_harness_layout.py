@@ -12,7 +12,7 @@ from ruamel.yaml import YAML
 
 from llmctl import harness_layout as hl
 from llmctl import pack_marketplace as pm
-from llmctl import workspace
+from llmctl import pi_package, workspace
 
 from .support import write
 
@@ -43,7 +43,7 @@ metadata:
 Read-only.
 """
 
-PLUGIN_ID_BY_SERVER = {"context7": "llmctl-demo@market", "github": "llmctl-demo@market"}
+OWNERS = hl.McpServerOwners({"context7": "llmctl-demo@market", "github": "llmctl-demo@market"})
 
 AGENT_PLUGIN_KEYS = {
     "$schema",
@@ -84,18 +84,18 @@ class BundleTest(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.logged: list[str] = []
 
-    def lay_out(self, out: Path, plugin_id_by_server: dict[str, str]) -> None:
+    def lay_out(self, out: Path, owners: hl.McpServerOwners = OWNERS) -> None:
         hl.write_harness_components(
             out,
             category="Productivity",
             license_expression="Apache-2.0 AND MIT",
-            plugin_id_by_server=plugin_id_by_server,
+            owners=owners,
             log=self.logged.append,
         )
 
     def pack(self, mcp: dict | None = None) -> Path:
         out = bundle(self.root, mcp)
-        self.lay_out(out, PLUGIN_ID_BY_SERVER)
+        self.lay_out(out)
         return out
 
     def test_root_manifest_is_a_closed_agent_plugins_1_0_manifest(self) -> None:
@@ -136,9 +136,18 @@ class BundleTest(unittest.TestCase):
         with self.assertRaises(hl.LayoutError):
             self.pack(servers)
 
+    def test_a_server_without_its_command_or_url_stops_the_pack(self) -> None:
+        cases = {
+            "command": {"type": "stdio"},
+            "url": {"type": "http"},
+        }
+        for key, config in cases.items():
+            with self.subTest(key), self.assertRaisesRegex(hl.LayoutError, f"has no `{key}`"):
+                hl.agent_plugin_server("api", config)
+
     def test_copilot_components_live_under_its_namespace(self) -> None:
         out = self.pack()
-        copilot = out / hl.COPILOT_DIR
+        copilot = out / hl.COPILOT_NAMESPACE
         agent = (copilot / "agents" / "explore.agent.md").read_text(encoding="utf-8")
         meta = YAML(typ="safe").load(agent.split("---\n")[1])
         self.assertEqual(meta["model"], ["claude-haiku-4.5"])
@@ -155,7 +164,7 @@ class BundleTest(unittest.TestCase):
     def test_codex_roles_wait_in_the_codex_namespace(self) -> None:
         out = self.pack()
         role = tomllib.loads(
-            (out / hl.CODEX_DIR / "agents" / "explore.toml").read_text(encoding="utf-8")
+            (out / hl.CODEX_NAMESPACE / "agents" / "explore.toml").read_text(encoding="utf-8")
         )
         self.assertEqual(role["name"], "explore")
         self.assertEqual(role["sandbox_mode"], "read-only")
@@ -170,7 +179,7 @@ class BundleTest(unittest.TestCase):
             "agents/denier.agent.md",
             AGENT.replace("Edit, Write, NotebookEdit", "mcp__github__create_issue"),
         )
-        self.lay_out(out, PLUGIN_ID_BY_SERVER)
+        self.lay_out(out)
         self.assertTrue(
             any(
                 "warning: denier:" in line and "github/create_issue" in line for line in self.logged
@@ -182,7 +191,7 @@ class BundleTest(unittest.TestCase):
         out = bundle(self.root)
         denier = AGENT.replace("Edit, Write, NotebookEdit", "mcp__github__create_issue")
         write(out, "agents/denier.agent.md", denier)
-        self.lay_out(out, PLUGIN_ID_BY_SERVER)
+        self.lay_out(out)
         self.assertEqual(
             (out / "agents" / "denier.agent.md").read_text(encoding="utf-8"),
             denier.replace(
@@ -196,6 +205,34 @@ class BundleTest(unittest.TestCase):
         # An agent without MCP tools is left byte for byte as APM packed it.
         self.assertEqual((out / "agents" / "explore.agent.md").read_text(encoding="utf-8"), AGENT)
 
+    def test_every_copy_is_rendered_from_the_agents_as_apm_packed_them(self) -> None:
+        # The Claude rewrite runs last and edits APM's file in place; the Copilot and
+        # Codex copies come from the files as read before it, whatever the order.
+        out = bundle(self.root)
+        denier = AGENT.replace("Edit, Write, NotebookEdit", "mcp__github__create_issue")
+        write(out, "agents/denier.agent.md", denier)
+        agents = hl.read_agents(out / "agents")
+        hl.rewrite_claude_agent_tool_names(agents, OWNERS, log=self.logged.append)
+        hl.write_copilot_agents(out, agents, OWNERS, log=self.logged.append)
+        before = (out / hl.COPILOT_NAMESPACE / "agents" / "denier.agent.md").read_text(
+            encoding="utf-8"
+        )
+        fresh = bundle(self.root / "fresh")
+        write(fresh, "agents/denier.agent.md", denier)
+        self.lay_out(fresh)
+        after = (fresh / hl.COPILOT_NAMESPACE / "agents" / "denier.agent.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertEqual(before, after)
+
+    def test_two_files_with_one_stem_stop_the_pack(self) -> None:
+        out = bundle(self.root)
+        write(out, "agents/explore.md", AGENT)
+        with self.assertRaisesRegex(
+            hl.LayoutError, "explore.agent.md and explore.md are both agent 'explore'"
+        ):
+            self.lay_out(out)
+
     def test_every_harness_copy_is_logged(self) -> None:
         self.pack()
         self.assertIn("       com.github.copilot/agents: explore.agent.md", self.logged)
@@ -205,11 +242,11 @@ class BundleTest(unittest.TestCase):
         out = bundle(self.root)
         write(out, "agents/bad.agent.md", "---\nname: B\ndescription: d\ntools: [read]\n---\n")
         with self.assertRaises(hl.LayoutError) as caught:
-            self.lay_out(out, {})
+            self.lay_out(out, hl.McpServerOwners({}))
         self.assertIn(f"{out.name}: bad.agent.md", str(caught.exception))
 
 
-class McpPluginIdsTest(unittest.TestCase):
+class McpServerOwnersTest(unittest.TestCase):
     PACKAGES = (
         workspace.Package(
             directory="a",
@@ -232,11 +269,12 @@ class McpPluginIdsTest(unittest.TestCase):
     )
 
     def test_servers_come_from_every_package(self) -> None:
-        self.assertEqual(list(hl.mcp_server_plugin_ids(self.PACKAGES, "market")), ["alpha", "zeta"])
+        owners = hl.McpServerOwners.from_packages(self.PACKAGES, "market")
+        self.assertEqual(owners.server_names, ("alpha", "zeta"))
 
     def test_each_server_maps_to_the_plugin_that_declares_it(self) -> None:
         self.assertEqual(
-            hl.mcp_server_plugin_ids(self.PACKAGES, "market"),
+            hl.McpServerOwners.from_packages(self.PACKAGES, "market").plugin_id_by_server,
             {"alpha": "llmctl-b@market", "zeta": "llmctl-a@market"},
         )
 
@@ -250,7 +288,7 @@ class McpPluginIdsTest(unittest.TestCase):
         with self.assertRaisesRegex(
             hl.LayoutError, "'zeta' is declared by both llmctl-a and llmctl-d"
         ):
-            hl.mcp_server_plugin_ids((*self.PACKAGES, second_owner), "market")
+            hl.McpServerOwners.from_packages((*self.PACKAGES, second_owner), "market")
 
     def test_a_server_named_like_a_claude_plugin_server_stops_the_pack(self) -> None:
         for name in ("plugin", "plugin_docs"):
@@ -261,7 +299,7 @@ class McpPluginIdsTest(unittest.TestCase):
                 manifest={"dependencies": {"mcp": [name]}},
             )
             with self.subTest(name), self.assertRaisesRegex(hl.LayoutError, "rename it"):
-                hl.mcp_server_plugin_ids((package,), "market")
+                hl.McpServerOwners.from_packages((package,), "market")
 
 
 CLAUDE_HOOKS = {
@@ -316,7 +354,7 @@ class CopilotHooksTest(unittest.TestCase):
     def test_no_hooks_key_writes_no_copilot_hooks(self) -> None:
         out = bundle(self.root)
         hl.write_copilot_hooks(out, hl.read_claude_manifest(out))
-        self.assertFalse((out / hl.COPILOT_DIR / "hooks").exists())
+        self.assertFalse((out / hl.COPILOT_NAMESPACE / "hooks").exists())
 
     def test_a_missing_hooks_file_stops_the_pack(self) -> None:
         out = bundle(self.root)
@@ -329,13 +367,32 @@ class CopilotHooksTest(unittest.TestCase):
         self.declare_hooks(out)
         write(out, "hooks.json", json.dumps(CLAUDE_HOOKS))
         hl.write_copilot_hooks(out, hl.read_claude_manifest(out))
-        written = load(out / hl.COPILOT_DIR / "hooks" / "hooks.json")
+        written = load(out / hl.COPILOT_NAMESPACE / "hooks" / "hooks.json")
         self.assertEqual(written, hl.copilot_hooks(CLAUDE_HOOKS))
 
     def test_a_hook_copilot_cannot_run_stops_the_pack(self) -> None:
         prompt = {"hooks": {"Stop": [{"hooks": [{"type": "prompt", "prompt": "x"}]}]}}
         with self.assertRaises(hl.LayoutError):
             hl.copilot_hooks(prompt)
+
+    def test_a_command_hook_without_a_command_stops_the_pack(self) -> None:
+        hooks = {"hooks": {"Pre": [{"hooks": [{"type": "command"}]}]}}
+        with self.assertRaisesRegex(hl.LayoutError, "on Pre has no `command`"):
+            hl.copilot_hooks(hooks)
+
+    def test_hooks_declared_inline_stop_the_pack(self) -> None:
+        out = bundle(self.root)
+        for declared in (CLAUDE_HOOKS, ["./hooks.json"]):
+            manifest = {**CLAUDE_MANIFEST, "hooks": declared}
+            with self.subTest(type(declared).__name__), self.assertRaises(hl.LayoutError):
+                hl.write_copilot_hooks(out, manifest)
+
+    def test_a_hooks_path_outside_the_bundle_stops_the_pack(self) -> None:
+        out = bundle(self.root)
+        write(self.root, "hooks.json", json.dumps(CLAUDE_HOOKS))
+        manifest = {**CLAUDE_MANIFEST, "hooks": "../hooks.json"}
+        with self.assertRaisesRegex(hl.LayoutError, "outside the bundle"):
+            hl.write_copilot_hooks(out, manifest)
 
 
 class PiPackageTest(unittest.TestCase):
@@ -349,12 +406,12 @@ class PiPackageTest(unittest.TestCase):
 
     def test_agents_from_every_bundle_land_in_one_directory(self) -> None:
         bundles = ["llmctl-demo-2026.11.1", "llmctl-other-2026.11.1"]
-        hl.write_pi_agents(self.marketplace, bundles, log=self.logged.append)
+        pi_package.write_pi_agents(self.marketplace, bundles, log=self.logged.append)
+        agents_dir = self.marketplace / pi_package.AGENTS_DIR
         self.assertEqual(
-            sorted(path.name for path in (self.marketplace / hl.PI_AGENTS_DIR).iterdir()),
-            ["explore.md", "reviewer.md"],
+            sorted(path.name for path in agents_dir.iterdir()), ["explore.md", "reviewer.md"]
         )
-        rendered = (self.marketplace / hl.PI_AGENTS_DIR / "explore.md").read_text(encoding="utf-8")
+        rendered = (agents_dir / "explore.md").read_text(encoding="utf-8")
         self.assertIn("excludeTools: edit, write\n", rendered)
         self.assertNotIn("model:", rendered)
 
@@ -362,21 +419,31 @@ class PiPackageTest(unittest.TestCase):
         other = self.marketplace / "plugins" / "llmctl-other-2026.11.1"
         write(other, "agents/explore.agent.md", AGENT)
         with self.assertRaises(hl.LayoutError) as caught:
-            hl.write_pi_agents(
+            pi_package.write_pi_agents(
                 self.marketplace,
                 ["llmctl-demo-2026.11.1", "llmctl-other-2026.11.1"],
                 log=self.logged.append,
             )
-        self.assertIn("explore", str(caught.exception))
+        self.assertIn(
+            "agent 'explore' is in both llmctl-demo-2026.11.1 and llmctl-other-2026.11.1",
+            str(caught.exception),
+        )
         # Checked before writing: no copy was written, so none was logged.
-        self.assertFalse((self.marketplace / hl.PI_AGENTS_DIR).exists())
+        self.assertFalse((self.marketplace / pi_package.AGENTS_DIR).exists())
         self.assertEqual(self.logged, [])
 
     def test_package_json_points_pi_at_the_bundles(self) -> None:
         catalogue = {"name": "ignored", "version": "0.1.0", "marketplace": {}}
-        hl.write_pi_package(self.marketplace, catalogue, "demo-marketplace")
+        pi_package.write_pi_package(
+            self.marketplace,
+            catalogue,
+            name="demo-marketplace",
+            versions={"llmctl-demo": "2026.11.2", "llmctl-other": "2026.12.1"},
+        )
         package = load(self.marketplace / "package.json")
         self.assertEqual(package["name"], "demo-marketplace")
+        # The newest bundle's version, so Pi sees a new one whenever a release lands.
+        self.assertEqual(package["version"], "2026.12.1")
         self.assertIs(package["private"], True)
         self.assertEqual(
             package["pi"],

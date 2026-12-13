@@ -22,15 +22,14 @@ import json
 import os
 import re
 import sys
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal, NamedTuple
 
 import typer
 
-from . import agent_render as ar
+from . import agent_render, workspace
 from . import provenance as prov
-from . import workspace
 
 Kind = Literal["skill", "agent", "prompt", "instruction"]
 
@@ -194,63 +193,17 @@ def description_rules(
     return errors, warnings, multiline
 
 
-def agent_rules(text: str, *, stem: str) -> tuple[list[str], list[str]]:
-    """(errors, warnings) for the agent keys the packer renders per harness.
+def agent_rules(text: str, *, stem: str) -> agent_render.Findings:
+    """What packing this agent would refuse or warn about (`agent_render.lint`).
 
-    Covers `model`, `effort`, `reasoning-effort`, `metadata.models.*`,
-    `sandbox_mode` and `tools`/`disallowedTools`. A value no harness can run
-    is an error; a value that renders lossily is a warning. Unlike the rest of
-    this module these need parsed values, so the file is parsed the way the
-    packer parses it. Claude's own keys are checked here, since APM ships them
-    verbatim; what Copilot, Pi and Codex read is checked by running their
-    renderers (`agent_render.lint`), so what passes here is what the packer
-    can render. See frontmatter-deploy.md, "Bundle renderings", for what each
-    copy keeps.
+    Unlike the rest of this module these need parsed values, so the file is
+    parsed the way the packer parses it.
     """
     try:
-        agent = ar.parse_agent(text, stem=stem)
-    except ar.RenderError as error:
-        return [str(error)], []
-    errors, warnings = claude_agent_rules(agent.meta)
-    warnings += copilot_ignored_key_warnings(agent.meta)
-    rendered_errors, rendered_warnings = ar.lint(agent)
-    return errors + rendered_errors, warnings + rendered_warnings
-
-
-def claude_agent_rules(meta: Mapping[str, object]) -> tuple[list[str], list[str]]:
-    """Claude Code's own keys: `model`, which no renderer reads, and `effort`.
-
-    `effort` is also the renderers' fallback when `reasoning-effort` is absent,
-    and a `reasoning-effort` that differs from it is worth a warning.
-    """
-    errors: list[str] = []
-    warnings: list[str] = []
-    model = meta.get("model")
-    if model is not None and not (isinstance(model, str) and ar.CLAUDE_MODEL.match(model)):
-        errors.append(
-            f"`model` {model!r} is not a Claude Code model: use an alias such as `sonnet`, "
-            "a `claude-…` ID or `inherit`. Copilot reads the same key, so put Copilot "
-            "model IDs under `metadata.models.copilot`"
-        )
-    effort = meta.get("effort")
-    if effort is not None and effort not in ar.EFFORTS["claude"]:
-        errors.append(f"`effort` {effort!r} is not one of {', '.join(ar.EFFORTS['claude'])}")
-    reasoning = meta.get("reasoning-effort")
-    if reasoning is not None and effort is not None and reasoning != effort:
-        warnings.append(
-            f"`reasoning-effort` ({reasoning}, Copilot/Pi/Codex) differs from `effort` "
-            f"({effort}, Claude Code); the agent thinks at different depths per harness"
-        )
-    return errors, warnings
-
-
-def copilot_ignored_key_warnings(meta: Mapping[str, object]) -> list[str]:
-    """Copilot spellings that load but do nothing, each with the key Copilot reads."""
-    return [
-        f"Copilot CLI ignores `{key}`; use `{use}`"
-        for key, use in ar.COPILOT_IGNORED_KEY_REPLACEMENTS.items()
-        if key in meta
-    ]
+        agent = agent_render.parse_agent(text, stem=stem)
+    except agent_render.RenderError as error:
+        return agent_render.Findings((str(error),))
+    return agent_render.lint(agent)
 
 
 def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[str]]:
@@ -282,9 +235,9 @@ def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[s
     warnings.extend(noted)
 
     if kind == "agent":
-        found, noted = agent_rules(text, stem=ar.agent_stem(Path(path)))
-        errors.extend(found)
-        warnings.extend(noted)
+        findings = agent_rules(text, stem=agent_render.agent_stem(Path(path)))
+        errors.extend(findings.errors)
+        warnings.extend(findings.warnings)
 
     if kind == "skill":
         if not multiline:

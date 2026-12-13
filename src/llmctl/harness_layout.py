@@ -1,9 +1,9 @@
-"""Add every other harness's files to a bundle APM packed for Claude Code, and the Pi package.
+"""Add every other harness's files to a bundle APM packed for Claude Code.
 
 One bundle serves every harness: each reads its own manifest and ignores the
-rest. Client files live under a directory named for the client's namespace,
-which other clients ignore (Agent Plugins spec section 8). What a bundle holds,
-who reads it and what writes it:
+rest. Client files live under a directory named for the client's namespace
+(`COPILOT_NAMESPACE`, `CODEX_NAMESPACE`), which other clients ignore (Agent
+Plugins spec section 8). What a bundle holds, who reads it and what writes it:
 
     plugins/<name>-<version>/
     ├── .claude-plugin/plugin.json  Claude Code, Desktop, Cowork  APM, moved by relocate_manifest
@@ -12,26 +12,21 @@ who reads it and what writes it:
     ├── .mcp.json                   Claude, Codex                 APM
     ├── mcp.json                    Agent Plugins clients         write_agent_plugin_mcp
     ├── agents/ skills/ commands/ instructions/                   APM (Claude layout)
-    │   └── agents/*.md: plugin MCP tool names added              write_claude_agents
     ├── com.github.copilot/         Copilot only
     │   ├── agents/*.agent.md                                     write_copilot_agents
     │   ├── commands/ rules/                                      copy_copilot_components
     │   └── hooks/hooks.json                                      write_copilot_hooks
     └── com.openai/agents/*.toml    Codex (not yet: #18988)       write_codex_agents
 
-The marketplace root is also the Pi package:
-
-    package.json                    Pi                            write_pi_package
-    pi/agents/*.md                  pi-subagents                  write_pi_agents
-
-What goes into each agent copy is `agent_render`'s; this module owns the files.
+The marketplace root is also the Pi package, which `pi_package` writes. What
+goes into each agent copy is `agent_render`'s; this module owns the files.
 """
 
 from __future__ import annotations
 
 import json
-import shutil
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -41,29 +36,30 @@ from .workspace import Log
 __all__ = [
     "AGENT_PLUGINS_MCP_SCHEMA",
     "AGENT_PLUGINS_SCHEMA",
-    "CODEX_DIR",
-    "COPILOT_DIR",
-    "PI_AGENTS_DIR",
+    "CODEX_NAMESPACE",
+    "COPILOT_NAMESPACE",
+    "AgentFile",
+    "AgentTarget",
     "LayoutError",
+    "McpServerOwners",
     "agent_plugin_server",
     "copilot_hooks",
-    "mcp_server_plugin_ids",
+    "read_agents",
     "read_claude_manifest",
+    "rewrite_claude_agent_tool_names",
     "write_agent_copies",
-    "write_claude_agents",
     "write_codex_manifest",
     "write_copilot_hooks",
     "write_harness_components",
     "write_json",
-    "write_pi_agents",
-    "write_pi_package",
 ]
 
 AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 AGENT_PLUGINS_MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
-COPILOT_DIR = "com.github.copilot"
-CODEX_DIR = "com.openai"
-PI_AGENTS_DIR = Path("pi") / "agents"
+# The Agent Plugins client namespaces: each client's `extensions` key in the
+# manifest, and the bundle directory holding its own files.
+COPILOT_NAMESPACE = "com.github.copilot"
+CODEX_NAMESPACE = "com.openai"
 
 # The identity every manifest in a bundle shares, copied from the one APM
 # generates so no two of them can describe the same bundle differently.
@@ -103,20 +99,20 @@ def write_json(path: Path, data: object) -> None:
         handle.write("\n")
 
 
-def _codex_interface(
-    base: Mapping[str, Any], bundle_dir: Path, category: str, *, legacy_manifest: bool
+def _interface_block(
+    base: Mapping[str, Any], bundle_dir: Path, category: str, *, lists_commands: bool
 ) -> dict[str, Any]:
-    """The `interface` block Codex shows in its plugin browser.
+    """The `interface` block Codex shows in its plugin browser, from either manifest.
 
     It lists only what Codex loads from a plugin, so never agents or
     instructions. Codex turns commands into skills only when it reads
-    `.codex-plugin/plugin.json` (checked on 0.172.0), so commands are listed
-    only for that legacy manifest.
+    `.codex-plugin/plugin.json` (checked on 0.172.0), so only that manifest
+    lists them.
     """
     capabilities = []
     if (bundle_dir / "skills").is_dir():
         capabilities.append("Skills")
-    if legacy_manifest and (bundle_dir / "commands").is_dir():
+    if lists_commands and (bundle_dir / "commands").is_dir():
         capabilities.append("Commands")
     if (bundle_dir / ".mcp.json").is_file():
         capabilities.append("MCP")
@@ -154,7 +150,7 @@ def write_codex_manifest(bundle_dir: Path, base: Mapping[str, Any], *, category:
         manifest["skills"] = "./skills/"
     if (bundle_dir / ".mcp.json").is_file():
         manifest["mcpServers"] = "./.mcp.json"
-    manifest["interface"] = _codex_interface(base, bundle_dir, category, legacy_manifest=True)
+    manifest["interface"] = _interface_block(base, bundle_dir, category, lists_commands=True)
     write_json(bundle_dir / ".codex-plugin" / "plugin.json", manifest)
 
 
@@ -171,58 +167,97 @@ def write_agent_plugin_manifest(
     """
     manifest: dict[str, Any] = {"$schema": AGENT_PLUGINS_SCHEMA, **_manifest_identity(base)}
     manifest["license"] = license_expression
-    interface = _codex_interface(base, bundle_dir, category, legacy_manifest=False)
-    manifest["extensions"] = {CODEX_DIR: {"interface": interface}}
+    interface = _interface_block(base, bundle_dir, category, lists_commands=False)
+    manifest["extensions"] = {CODEX_NAMESPACE: {"interface": interface}}
     write_json(bundle_dir / "plugin.json", manifest)
 
 
 # --- MCP -------------------------------------------------------------------
 
 
-def mcp_server_plugin_ids(
-    packages: Sequence[workspace.Package], marketplace_name: str
-) -> dict[str, str]:
-    """Every MCP server any package declares -> the `<package>@<marketplace>` contributing it.
+@dataclass(frozen=True, slots=True)
+class McpServerOwners:
+    """Every MCP server some package declares, and the plugin that contributes it.
 
-    Copilot needs its keys, Codex its values; see `write_harness_components`.
-    A server name has one owner across the marketplace: an agent names a server
-    as `mcp__<server>`, which cannot say which of two packages it means.
+    A restricted Copilot agent keeps the servers by name (Copilot can only list
+    what it keeps); a Codex role files a server's tool policy under its
+    `<package>@<marketplace>` plugin ID, and Claude Code names a bundled
+    server's tools by that ID's plugin part.
     """
-    owners: dict[str, str] = {}
-    for package in packages:
-        for name in workspace.mcp_server_names(package.manifest):
-            if f"mcp__{name}__".startswith(agent_render.CLAUDE_PLUGIN_TOOL_PREFIX):
-                raise LayoutError(
-                    f"{package.name}: MCP server {name!r} would read as a Claude Code plugin "
-                    f"server in an agent's `mcp__{name}`; rename it"
-                )
-            first = owners.setdefault(name, package.name)
-            if first != package.name:
-                raise LayoutError(
-                    f"MCP server {name!r} is declared by both {first} and {package.name}; "
-                    "agents name a server without its package, so the name must be unique"
-                )
-    return {name: f"{owner}@{marketplace_name}" for name, owner in sorted(owners.items())}
+
+    plugin_id_by_server: Mapping[str, str]
+
+    @property
+    def server_names(self) -> tuple[str, ...]:
+        return tuple(self.plugin_id_by_server)
+
+    @classmethod
+    def from_packages(
+        cls, packages: Sequence[workspace.Package], marketplace_name: str
+    ) -> McpServerOwners:
+        """The owner of every server `packages` declare; LayoutError on an unusable name."""
+        owners: dict[str, str] = {}
+        for package in packages:
+            for name in workspace.mcp_server_names(package.manifest):
+                if _reads_as_claude_plugin_server(name):
+                    raise LayoutError(
+                        f"{package.name}: MCP server {name!r} would read as a Claude Code plugin "
+                        f"server in an agent's `mcp__{name}`; rename it"
+                    )
+                _claim_server(owners, name, package.name)
+        return cls({name: f"{owner}@{marketplace_name}" for name, owner in sorted(owners.items())})
+
+
+def _reads_as_claude_plugin_server(name: str) -> bool:
+    """Whether an agent's `mcp__<name>...` would start like Claude Code's plugin tool names."""
+    return f"mcp__{name}__".startswith(agent_render.CLAUDE_PLUGIN_TOOL_PREFIX)
+
+
+def _claim_server(owners: dict[str, str], name: str, package: str) -> None:
+    """Record `package` as the owner of server `name`; agents name a server without its package."""
+    first = owners.setdefault(name, package)
+    if first != package:
+        raise LayoutError(
+            f"MCP server {name!r} is declared by both {first} and {package}; "
+            "agents name a server without its package, so the name must be unique"
+        )
+
+
+def _references_secret(config: Mapping[str, Any]) -> bool:
+    """Whether a remote server sends a header from a secret, which mcp.json cannot reference."""
+    return bool(config.get("env_http_headers")) or any(
+        "${" in str(value) for value in (config.get("headers") or {}).values()
+    )
+
+
+def _required(name: str, config: Mapping[str, Any], key: str, kind: str) -> Any:
+    if not config.get(key):
+        raise LayoutError(f"MCP server {name!r} is {kind} but has no `{key}`")
+    return config[key]
 
 
 def agent_plugin_server(name: str, config: Mapping[str, Any]) -> dict[str, Any]:
     """One `.mcp.json` server in the closed Agent Plugins `mcp.json` shape."""
     kind = config.get("type", "stdio" if "command" in config else None)
     if kind == "stdio":
-        server: dict[str, Any] = {"type": "stdio", "command": config["command"]}
+        server: dict[str, Any] = {
+            "type": "stdio",
+            "command": _required(name, config, "command", kind),
+        }
         for key in ("args", "env", "cwd"):
             if config.get(key):
                 server[key] = config[key]
         return server
     if kind in ("http", "streamable-http", "sse"):
-        if config.get("env_http_headers") or any(
-            "${" in str(value) for value in (config.get("headers") or {}).values()
-        ):
+        if _references_secret(config):
             raise LayoutError(
                 f"MCP server {name!r} sends a header from a secret; Agent Plugins "
                 "mcp.json has no way to reference one"
             )
-        server = {"type": "sse" if kind == "sse" else "streamable-http", "url": config["url"]}
+        server = {
+            "type": "sse" if kind == "sse" else "streamable-http",
+            "url": _required(name, config, "url", kind),
+        }
         if config.get("headers"):
             server["headers"] = config["headers"]
         return server
@@ -250,107 +285,139 @@ def write_agent_plugin_mcp(bundle_dir: Path) -> None:
 # --- Agents ----------------------------------------------------------------
 
 
-def _agent_files(source_dir: Path) -> list[Path]:
-    """The agent files in a bundle's `agents/`, in the order they are written."""
-    return sorted(source_dir.glob("*.md")) if source_dir.is_dir() else []
+@dataclass(frozen=True, slots=True)
+class AgentFile:
+    """One agent file in a bundle's `agents/`, parsed."""
+
+    path: Path
+    agent: agent_render.Agent
+
+    @property
+    def label(self) -> str:
+        """`<bundle>: <file>`, which an error about the file starts with."""
+        return f"{self.path.parent.parent.name}: {self.path.name}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AgentTarget:
+    """Where one harness's copy of each agent goes, and how it is made."""
+
+    directory: Path
+    suffix: str
+    render: Callable[[agent_render.Agent], agent_render.Rendered]
+    rewrites_links: bool  # a Markdown copy; its relative links are rewritten for the new place
+
+
+def read_agents(source_dir: Path) -> list[AgentFile]:
+    """Every agent in a bundle's `agents/`, parsed once, in the order copies are written.
+
+    Two files whose names reduce to one stem (`a.md`, `a.agent.md`) are refused:
+    every copy is named by the stem, so one would overwrite the other.
+    """
+    if not source_dir.is_dir():
+        return []
+    found: list[AgentFile] = []
+    by_stem: dict[str, Path] = {}
+    for path in sorted(source_dir.glob("*.md")):
+        stem = agent_render.agent_stem(path)
+        if (other := by_stem.setdefault(stem, path)) != path:
+            raise LayoutError(
+                f"{source_dir.parent.name}: {other.name} and {path.name} are both agent "
+                f"{stem!r}, and every harness names its copy by that; rename one"
+            )
+        try:
+            agent = agent_render.parse_agent(path.read_text(encoding="utf-8"), stem=stem)
+        except agent_render.RenderError as error:
+            raise LayoutError(f"{source_dir.parent.name}: {path.name}: {error}") from error
+        found.append(AgentFile(path, agent))
+    return found
+
+
+def _write_relinked(text: str, *, source_dir: Path, target: Path, rewrites_links: bool) -> None:
+    """Write `text` to `target`, its relative links rewritten when it is Markdown."""
+    if rewrites_links:
+        text = markdown_links.relink(text, source_dir=source_dir, target_dir=target.parent)
+    target.write_text(text, encoding="utf-8", newline="\n")
 
 
 def write_agent_copies(
-    source_dir: Path,
-    target_dir: Path,
-    suffix: str,
-    render: Callable[[agent_render.Agent], agent_render.Rendered],
-    *,
-    relink: bool,
-    log: Log = print,
+    agents: Sequence[AgentFile], target: AgentTarget, *, log: Log = print
 ) -> None:
-    """Write one harness's copy of every agent in `source_dir` to `target_dir`.
-
-    Logs the files written and what the harness cannot express. `relink`
-    rewrites relative Markdown links for the new location; a TOML copy has
-    none. `source_dir` is a bundle's `agents/`, so an error names the bundle
-    and the file.
-    """
-    paths = _agent_files(source_dir)
-    if not paths:
+    """Write one harness's copy of every agent, logging the files and what it cannot express."""
+    if not agents:
         return
-    target_dir.mkdir(parents=True, exist_ok=True)
-    stems: list[str] = []
-    for path in paths:
-        stem = agent_render.agent_stem(path)
+    target.directory.mkdir(parents=True, exist_ok=True)
+    names: list[str] = []
+    for source in agents:
         try:
-            agent = agent_render.parse_agent(path.read_text(encoding="utf-8"), stem=stem)
-            rendered = render(agent)
+            rendered = target.render(source.agent)
         except agent_render.RenderError as error:
-            raise LayoutError(f"{source_dir.parent.name}: {path.name}: {error}") from error
+            raise LayoutError(f"{source.label}: {error}") from error
         for warning in rendered.warnings:
-            log(f"       warning: {stem}: {warning}")
-        text = rendered.text
-        if relink:
-            text = markdown_links.relink(text, source_dir=source_dir, target_dir=target_dir)
-        (target_dir / f"{stem}{suffix}").write_text(text, encoding="utf-8", newline="\n")
-        stems.append(stem)
-    label = f"{target_dir.parent.name}/{target_dir.name}"
-    log(f"       {label}: {', '.join(f'{stem}{suffix}' for stem in stems)}")
+            log(f"       warning: {source.agent.stem}: {warning}")
+        name = f"{source.agent.stem}{target.suffix}"
+        _write_relinked(
+            rendered.text,
+            source_dir=source.path.parent,
+            target=target.directory / name,
+            rewrites_links=target.rewrites_links,
+        )
+        names.append(name)
+    log(f"       {target.directory.parent.name}/{target.directory.name}: {', '.join(names)}")
 
 
-def write_claude_agents(
-    bundle_dir: Path, plugin_id_by_server: Mapping[str, str], *, log: Log = print
+def rewrite_claude_agent_tool_names(
+    agents: Sequence[AgentFile], owners: McpServerOwners, *, log: Log = print
 ) -> None:
-    """Add Claude Code's plugin name for each bundled MCP tool an agent names, in place.
-
-    The other copies are rendered from the same files and skip the added
-    names, so the order of the writers does not matter.
-    """
+    """Add Claude Code's plugin name for each bundled MCP tool to APM's agent files, in place."""
     rewritten: list[str] = []
-    for path in _agent_files(bundle_dir / "agents"):
-        text = path.read_text(encoding="utf-8")
+    for source in agents:
         try:
             rendered = agent_render.render_claude(
-                text,
-                stem=agent_render.agent_stem(path),
-                plugin_id_by_server=plugin_id_by_server,
+                source.agent, plugin_id_by_server=owners.plugin_id_by_server
             )
         except agent_render.RenderError as error:
-            raise LayoutError(f"{bundle_dir.name}: {path.name}: {error}") from error
-        if rendered.text != text:
-            path.write_text(rendered.text, encoding="utf-8", newline="\n")
-            rewritten.append(path.name)
+            raise LayoutError(f"{source.label}: {error}") from error
+        if rendered.text != source.agent.source:
+            source.path.write_text(rendered.text, encoding="utf-8", newline="")
+            rewritten.append(source.path.name)
     if rewritten:
         log(f"       agents: Claude plugin MCP tool names added to {', '.join(rewritten)}")
 
 
-def write_copilot_agents(bundle_dir: Path, mcp_servers: Sequence[str], *, log: Log = print) -> None:
+def write_copilot_agents(
+    bundle_dir: Path, agents: Sequence[AgentFile], owners: McpServerOwners, *, log: Log = print
+) -> None:
     """Write the Copilot copy of every packed agent."""
-    write_agent_copies(
-        bundle_dir / "agents",
-        bundle_dir / COPILOT_DIR / "agents",
-        ".agent.md",
-        lambda agent: agent_render.render_copilot(agent, mcp_servers=mcp_servers),
-        relink=True,
-        log=log,
+    target = AgentTarget(
+        directory=bundle_dir / COPILOT_NAMESPACE / "agents",
+        suffix=".agent.md",
+        render=lambda agent: agent_render.render_copilot(agent, mcp_servers=owners.server_names),
+        rewrites_links=True,
     )
+    write_agent_copies(agents, target, log=log)
 
 
 def write_codex_agents(
-    bundle_dir: Path, plugin_id_by_server: Mapping[str, str], *, log: Log = print
+    bundle_dir: Path, agents: Sequence[AgentFile], owners: McpServerOwners, *, log: Log = print
 ) -> None:
-    """Write each agent as a Codex role TOML.
+    """Write each agent as a Codex role file.
 
     `com.openai/` is the Agent Plugins client-extension directory for Codex's
     namespace (Codex already reads `extensions.com.openai` from the manifest).
-    Codex does not read agents from a plugin yet; the roles written to
+    Codex does not read agents from a plugin yet; the role files written to
     `com.openai/agents/` are there for when it does. Until then a user copies
     them into `.codex/agents/`.
     """
-    write_agent_copies(
-        bundle_dir / "agents",
-        bundle_dir / CODEX_DIR / "agents",
-        ".toml",
-        lambda agent: agent_render.render_codex(agent, plugin_id_by_server=plugin_id_by_server),
-        relink=False,
-        log=log,
+    target = AgentTarget(
+        directory=bundle_dir / CODEX_NAMESPACE / "agents",
+        suffix=".toml",
+        render=lambda agent: agent_render.render_codex(
+            agent, plugin_id_by_server=owners.plugin_id_by_server
+        ),
+        rewrites_links=False,
     )
+    write_agent_copies(agents, target, log=log)
 
 
 # --- Copilot commands, rules and hooks -------------------------------------
@@ -367,13 +434,15 @@ def copy_copilot_components(bundle_dir: Path) -> None:
         source_dir = bundle_dir / source_name
         if not source_dir.is_dir():
             continue
-        target_dir = bundle_dir / COPILOT_DIR / copilot_name
+        target_dir = bundle_dir / COPILOT_NAMESPACE / copilot_name
         target_dir.mkdir(parents=True, exist_ok=True)
         for path in sorted(source_dir.glob("*.md")):
-            text = markdown_links.relink(
-                path.read_text(encoding="utf-8"), source_dir=source_dir, target_dir=target_dir
+            _write_relinked(
+                path.read_text(encoding="utf-8"),
+                source_dir=source_dir,
+                target=target_dir / path.name,
+                rewrites_links=True,
             )
-            (target_dir / path.name).write_text(text, encoding="utf-8", newline="\n")
 
 
 def copilot_hooks(claude_hooks: Mapping[str, Any]) -> dict[str, Any]:
@@ -388,6 +457,7 @@ def copilot_hooks(claude_hooks: Mapping[str, Any]) -> dict[str, Any]:
                                          by ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}
     hook.timeout                      -> entry.timeoutSec
     hook.type other than "command"    -> LayoutError
+    hook without a command            -> LayoutError
     ```
 
     Under the Agent Plugins schema Copilot reads plugin hooks only from this
@@ -407,6 +477,8 @@ def copilot_hooks(claude_hooks: Mapping[str, Any]) -> dict[str, Any]:
                     raise LayoutError(
                         f"hook type {hook.get('type')!r} on {event} has no Copilot equivalent"
                     )
+                if not hook.get("command"):
+                    raise LayoutError(f"a command hook on {event} has no `command`")
                 command = str(hook["command"]).replace(
                     "${CLAUDE_PLUGIN_ROOT}", "${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}"
                 )
@@ -420,18 +492,32 @@ def copilot_hooks(claude_hooks: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def write_copilot_hooks(bundle_dir: Path, base: Mapping[str, Any]) -> None:
-    """Write the hooks the Claude manifest `base` declares where Copilot reads them."""
+    """Write the hooks the Claude manifest `base` declares where Copilot reads them.
+
+    APM declares packed hooks as one path inside the bundle. An inline object or
+    a list of paths, which Claude Code also accepts, is refused rather than
+    left out of the Copilot plugin unnoticed.
+    """
     declared = base.get("hooks")
-    if not isinstance(declared, str):
+    if declared is None:
         return
+    if not isinstance(declared, str):
+        raise LayoutError(
+            f"{bundle_dir.name}: the Claude manifest declares hooks as "
+            f"{type(declared).__name__}; only a path to a hooks file can be copied to Copilot"
+        )
     source = (bundle_dir / declared).resolve()
+    if not source.is_relative_to(bundle_dir.resolve()):
+        raise LayoutError(
+            f"{bundle_dir.name}: the Claude manifest's hooks {declared} are outside the bundle"
+        )
     if not source.is_file():
         raise LayoutError(
             f"{bundle_dir.name}: the Claude manifest declares missing hooks {declared}"
         )
     with source.open(encoding="utf-8") as handle:
         hooks = copilot_hooks(json.load(handle))
-    write_json(bundle_dir / COPILOT_DIR / "hooks" / "hooks.json", hooks)
+    write_json(bundle_dir / COPILOT_NAMESPACE / "hooks" / "hooks.json", hooks)
 
 
 # --- One bundle --------------------------------------------------------------
@@ -442,83 +528,24 @@ def write_harness_components(
     *,
     category: str,
     license_expression: str,
-    plugin_id_by_server: Mapping[str, str],
+    owners: McpServerOwners,
     log: Log = print,
 ) -> None:
     """Write every file in the bundle tree above that APM does not.
 
-    `plugin_id_by_server` has three consumers: its keys are the MCP servers a
-    restricted Copilot agent keeps (Copilot can only list what it keeps), its
-    values the plugin IDs Codex files a server's tool policy under, and whose
-    plugin part Claude Code names a bundled server's tools by.
+    The agents are read once, before any writer runs, so every copy is
+    rendered from APM's files as packed even though the Claude rewrite edits
+    them in place.
     """
     base = read_claude_manifest(bundle_dir)
+    agents = read_agents(bundle_dir / "agents")
     write_codex_manifest(bundle_dir, base, category=category)
     write_agent_plugin_manifest(
         bundle_dir, base, category=category, license_expression=license_expression
     )
     write_agent_plugin_mcp(bundle_dir)
-    write_copilot_agents(bundle_dir, tuple(plugin_id_by_server), log=log)
+    write_copilot_agents(bundle_dir, agents, owners, log=log)
     copy_copilot_components(bundle_dir)
     write_copilot_hooks(bundle_dir, base)
-    write_codex_agents(bundle_dir, plugin_id_by_server, log=log)
-    write_claude_agents(bundle_dir, plugin_id_by_server, log=log)
-
-
-# --- Pi --------------------------------------------------------------------
-#
-# Pi installs a package from the root of a git repository (`pi install
-# git:...`) and reads a `pi` key in its package.json; it has no notion of a
-# plugin marketplace or of selecting a subdirectory. So the marketplace root
-# is itself the Pi package. Its package.json points Pi at every bundle's
-# skills and commands by glob. Agents differ: the pi-subagents extension
-# reads `pi.subagents.agents`, which takes directories, not globs, so every
-# bundle's agents are rendered into one flat directory and agent names must
-# be unique across bundles.
-
-
-def write_pi_agents(marketplace: Path, bundles: Sequence[str], *, log: Log = print) -> None:
-    """Render every bundle's agents into the flat directory pi-subagents reads.
-
-    Every name is checked before anything is written, so a clash stops the
-    pack before one bundle's copy overwrites another's.
-    """
-    source_dirs = {bundle: marketplace / "plugins" / bundle / "agents" for bundle in bundles}
-    owners: dict[str, str] = {}
-    for bundle, source_dir in source_dirs.items():
-        for path in _agent_files(source_dir):
-            stem = agent_render.agent_stem(path)
-            if stem in owners:
-                raise LayoutError(
-                    f"agent {stem!r} is in both {owners[stem]} and {bundle}; pi-subagents "
-                    "has one namespace, so rename one of them"
-                )
-            owners[stem] = bundle
-    agents_dir = marketplace / PI_AGENTS_DIR
-    if agents_dir.exists():
-        shutil.rmtree(agents_dir)
-    agents_dir.mkdir(parents=True)
-    for source_dir in source_dirs.values():
-        write_agent_copies(
-            source_dir, agents_dir, ".md", agent_render.render_pi, relink=True, log=log
-        )
-
-
-def write_pi_package(
-    marketplace: Path, catalogue: Mapping[str, Any], marketplace_name: str
-) -> None:
-    """Write the package.json that makes the marketplace root installable in Pi."""
-    package = {
-        "name": marketplace_name,
-        "version": str(catalogue.get("version", "0.0.0")),
-        "private": True,
-        "description": str(catalogue.get("description", "")),
-        "license": str(catalogue.get("license", "")),
-        "keywords": ["pi-package"],
-        "pi": {
-            "skills": ["./plugins/*/skills"],
-            "prompts": ["./plugins/*/commands/*.md"],
-            "subagents": {"agents": [f"./{PI_AGENTS_DIR.as_posix()}"]},
-        },
-    }
-    write_json(marketplace / "package.json", package)
+    write_codex_agents(bundle_dir, agents, owners, log=log)
+    rewrite_claude_agent_tool_names(agents, owners, log=log)

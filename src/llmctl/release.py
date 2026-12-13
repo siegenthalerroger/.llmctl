@@ -19,9 +19,9 @@ from pathlib import Path
 
 import typer
 
+from . import bundle_inputs, pack_marketplace, release_notes, workspace
 from . import commits as commitlib
 from . import github as githublib
-from . import pack_marketplace, release_notes, workspace
 from . import versions as versionlib
 from .workspace import Log, Package, WorkspaceError, git
 
@@ -81,16 +81,22 @@ def tag_plan(ws: Path, package: Package, tag: str) -> versionlib.Plan:
     )
     changes = None
     if previous and not commits:
-        changes = versionlib.mcp_server_changes_since(ws, _package_at(ws, package, tag), previous)
+        changes = versionlib.server_changes_forcing_rerelease(
+            ws,
+            _package_at(ws, package, tag),
+            previous,
+            servers_at=lambda ref: bundle_inputs.mcp_servers_at(ws, ref),
+        )
+    # A tag that exists was released for some reason; without commits or a
+    # server change it was a forced one.
+    reason = versionlib.reason_for(commits, changes, forced=True) or versionlib.Forced()
     return versionlib.Plan(
         directory=package.directory,
         name=package.name,
         previous=previous,
         next=versionlib.version_of(tag),
-        commits=commits,
+        reason=reason,
         mismatches=[],
-        forced=not commits and changes is None,
-        mcp_server_changes=changes,
     )
 
 
@@ -238,7 +244,7 @@ def release(
 ) -> None:
     # The same code `apm run versions` prints from, so a preview cannot disagree
     # with what gets published.
-    plans, skips = versionlib.plan(ws, only=only, force=force, version=version)
+    plans, skips = versionlib.plan(ws, ref="HEAD", only=only, force=force, version=version)
     versionlib.report(plans, skips)
 
     client = githublib.GitHub(token) if token else None
@@ -269,11 +275,13 @@ def release(
     refuse_dirty(marketplace, allow_dirty)
     refuse_taken_tags(ws, plans)
 
-    versions = pack_marketplace.version_map(ws, plans, source="HEAD")
+    scratch = ws / "build"
     try:
-        pack_marketplace.pack_all(
-            ws, marketplace, versions, {p.name for p in plans}, scratch=ws / "build", source="HEAD"
-        )
+        with pack_marketplace.pack_root(ws, "HEAD", scratch) as root:
+            versions = pack_marketplace.version_map(ws, root, plans)
+            pack_marketplace.pack_all(
+                root, marketplace, versions, {p.name for p in plans}, scratch=scratch
+            )
     except pack_marketplace.PackError as exc:
         raise pack_marketplace.PackError(f"{exc}\nNothing was committed or tagged.") from exc
 

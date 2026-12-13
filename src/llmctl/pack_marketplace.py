@@ -35,17 +35,17 @@ import shutil
 import subprocess
 import sys
 import tarfile
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal, NamedTuple, assert_never
+from typing import Literal, NamedTuple, assert_never
 
 import typer
 
-from . import check_frontmatter, gen_notices, harness_layout, provenance, workspace
+from . import check_frontmatter, gen_notices, harness_layout, pi_package, provenance, workspace
 from . import versions as versionlib
-from .workspace import Log, WorkspaceError
+from .workspace import Catalogue, Log, WorkspaceError
 
 # What a marketplace tree may contain at the top level. Anything else is
 # deleted by sync(): the repo holds generated output and nothing authored.
@@ -62,9 +62,8 @@ TOP_LEVEL = frozenset(
         "THIRD-PARTY-NOTICES.md",
         "ALWAYS_ON_INSTRUCTIONS.md",
         "plugins",
-        "package.json",
-        "pi",
     }
+    | pi_package.ROOT_ENTRIES
 )
 
 # Authored in the workspace, copied verbatim. apm.yml is emitted, not copied.
@@ -191,26 +190,6 @@ def pack_json(args: list[str], cwd: Path | str) -> dict:
 # --- One package -----------------------------------------------------------
 
 
-def _ref_of(source: PackSource) -> str | None:
-    """The commit a pack from `source` reads, or None for the worktree."""
-    match source:
-        case "HEAD":
-            return "HEAD"
-        case "worktree":
-            return None
-        case _:
-            assert_never(source)
-
-
-def source_packages(ws: Path, source: PackSource) -> list[workspace.Package]:
-    """Every package as `source` holds it: committed at HEAD, or in the worktree.
-
-    `version_map` reads this before the pack, so it versions exactly the
-    packages `pack_root` hands the pack.
-    """
-    return workspace.packages(ws, ref=_ref_of(source))
-
-
 def export_tree(ws: Path, ref: str, dest: Path) -> None:
     """Extract the whole tree committed at `ref` into `dest`, replacing it."""
     if dest.exists():
@@ -236,14 +215,19 @@ def pack_root(ws: Path, source: PackSource, scratch: Path) -> Iterator[Path]:
     A release packs HEAD, so the catalogue, the licence texts and map, the
     marketplace files and every package come from that one commit, and nothing
     uncommitted reaches the marketplace. The export is removed afterwards.
-    This is the one place that knows which of the two it is.
+    Everything a pack reads, versions included, is read from the tree this
+    yields, so this is the one place that knows which of the two it is.
     """
-    ref = _ref_of(source)
-    if ref is None:
-        yield ws
-        return
+    match source:
+        case "worktree":
+            yield ws
+            return
+        case "HEAD":
+            pass
+        case _:
+            assert_never(source)
     snapshot = scratch / SNAPSHOT_DIR
-    export_tree(ws, ref, snapshot)
+    export_tree(ws, source, snapshot)
     try:
         yield snapshot
     finally:
@@ -542,6 +526,11 @@ def audit_export(export: Path, name: str, log: Log) -> None:
     log("       audit: clean")
 
 
+def bundle_dir_name(name: str, version: str) -> str:
+    """The directory under `plugins/` a package's bundle is packed into."""
+    return f"{name}-{version}"
+
+
 @dataclass(frozen=True, kw_only=True)
 class Packer:
     """The parts of a pack run that are the same for every package."""
@@ -550,8 +539,8 @@ class Packer:
     plugins_dir: Path
     dep_map: dict
     scratch: Path
+    owners: harness_layout.McpServerOwners
     log: Callable = print
-    plugin_id_by_server: Mapping[str, str] = field(default_factory=dict)
 
     def pack(self, package: workspace.Package, version: str, category: str) -> Path:
         """Export, stamp, install, audit, pack and finish one bundle."""
@@ -566,7 +555,7 @@ class Packer:
                 "(update.py produces it) before packing"
             )
 
-        bundle_dir = self.plugins_dir / (f"{package.name}-{version}")
+        bundle_dir = self.plugins_dir / bundle_dir_name(package.name, version)
         if bundle_dir.exists():
             shutil.rmtree(bundle_dir)
         self.plugins_dir.mkdir(parents=True, exist_ok=True)
@@ -598,7 +587,7 @@ class Packer:
                 bundle_dir,
                 category=category,
                 license_expression=" AND ".join(carried),
-                plugin_id_by_server=self.plugin_id_by_server,
+                owners=self.owners,
                 log=self.log,
             )
         except harness_layout.LayoutError as error:
@@ -609,7 +598,7 @@ class Packer:
 # --- The marketplace tree --------------------------------------------------
 
 
-def read_catalogue(ws: Path) -> Any:
+def read_catalogue(ws: Path) -> Catalogue:
     path = ws / CATALOGUE
     if not path.is_file():
         raise PackError(f"no {CATALOGUE} in {ws} -- the marketplace catalogue is authored there")
@@ -643,7 +632,7 @@ def catalogue_entries(packages: Sequence[workspace.Package]) -> list[dict[str, s
 
 
 def emit_catalogue(
-    catalogue: Any,
+    catalogue: Catalogue,
     marketplace: Path,
     entries: Sequence[dict[str, str]],
     versions: dict[str, str],
@@ -653,7 +642,7 @@ def emit_catalogue(
     data["marketplace"]["packages"] = [
         {
             "name": entry["name"],
-            "source": "./plugins/{}-{}".format(entry["name"], versions[entry["name"]]),
+            "source": f"./plugins/{bundle_dir_name(entry['name'], versions[entry['name']])}",
             "version": versions[entry["name"]],
             "description": entry["description"],
             "category": entry["category"],
@@ -747,74 +736,47 @@ def sync(marketplace: Path, expected_bundles: set[str]) -> list[str]:
     return removed
 
 
-def pack_all(
-    ws: Path,
-    marketplace: Path,
-    versions: dict[str, str],
-    repack: set[str],
-    *,
-    scratch: Path,
-    source: PackSource,
-    log: Log = print,
-) -> PackReport:
-    """Bring `marketplace` to the state `versions` describes.
-
-    `versions` maps every package name to the version its bundle must carry;
-    `repack` names the ones to pack afresh. A package outside `repack` whose
-    bundle is missing is packed anyway -- that is what heals a marketplace whose
-    push failed after the workspace was tagged. Every input comes from
-    `pack_root(ws, source, scratch)`: HEAD for a release, the worktree for a
-    preview.
-    """
-    ws, marketplace, scratch = Path(ws), Path(marketplace), Path(scratch)
-    with pack_root(ws, source, scratch) as root:
-        return _pack_from(
-            root,
-            marketplace=marketplace,
-            versions=versions,
-            repack=repack,
-            scratch=scratch,
-            log=log,
-        )
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PackInputs:
     """What every bundle of one pack is rendered against, all read from one root."""
 
     packages: list[workspace.Package]
-    catalogue: Any
+    catalogue: Catalogue
     marketplace_name: str
-    plugin_id_by_server: dict[str, str]
+    owners: harness_layout.McpServerOwners
 
 
-def read_pack_inputs(root: Path, marketplace: Path) -> PackInputs:
+def read_pack_inputs(root: Path) -> PackInputs:
     """The packages, catalogue, marketplace name and MCP server owners under `root`."""
     packages = workspace.packages(root)
     catalogue = read_catalogue(root)
-    name = str(catalogue.get("name", marketplace.name))
     try:
-        plugin_ids = harness_layout.mcp_server_plugin_ids(packages, name)
-    except harness_layout.LayoutError as error:
+        name = workspace.marketplace_name(catalogue)
+        owners = harness_layout.McpServerOwners.from_packages(packages, name)
+    except (harness_layout.LayoutError, WorkspaceError) as error:
         raise PackError(str(error)) from error
-    return PackInputs(
-        packages=packages,
-        catalogue=catalogue,
-        marketplace_name=name,
-        plugin_id_by_server=plugin_ids,
-    )
+    return PackInputs(packages=packages, catalogue=catalogue, marketplace_name=name, owners=owners)
 
 
-def _pack_from(
+def pack_all(
     root: Path,
-    *,
     marketplace: Path,
     versions: dict[str, str],
     repack: set[str],
+    *,
     scratch: Path,
-    log: Log,
+    log: Log = print,
 ) -> PackReport:
-    inputs = read_pack_inputs(root, marketplace)
+    """Bring `marketplace` to the state `versions` describes, from the tree at `root`.
+
+    `root` is what `pack_root` yields: every input is read from it.
+    `versions` maps every package name to the version its bundle must carry;
+    `repack` names the ones to pack afresh. A package outside `repack` whose
+    bundle is missing is packed anyway -- that is what heals a marketplace whose
+    push failed after the workspace was tagged.
+    """
+    root, marketplace, scratch = Path(root), Path(marketplace), Path(scratch)
+    inputs = read_pack_inputs(root)
     entries = catalogue_entries(inputs.packages)
     categories = {entry["name"]: entry["category"] for entry in entries}
 
@@ -829,15 +791,15 @@ def _pack_from(
         plugins_dir=marketplace / "plugins",
         dep_map=gen_notices.read_license_map(root / "dependency-licenses.yml"),
         scratch=scratch,
+        owners=inputs.owners,
         log=log,
-        plugin_id_by_server=inputs.plugin_id_by_server,
     )
     marketplace.mkdir(parents=True, exist_ok=True)
 
     packed, kept = [], []
     for package in inputs.packages:
         version = versions[package.name]
-        bundle = f"{package.name}-{version}"
+        bundle = bundle_dir_name(package.name, version)
         if package.name not in repack and (packer.plugins_dir / bundle).is_dir():
             kept.append(bundle)
             continue
@@ -847,16 +809,18 @@ def _pack_from(
 
     emit_catalogue(inputs.catalogue, marketplace, entries, versions)
     copy_marketplace_files(root, marketplace)
-    bundles = [f"{n}-{v}" for n, v in versions.items()]
+    bundles = [bundle_dir_name(n, v) for n, v in versions.items()]
     removed = sync(marketplace, set(bundles))
     for entry in removed:
         log(f"[sync] removed {entry}")
     write_always_on_instructions(marketplace, bundles)
     try:
-        harness_layout.write_pi_agents(marketplace, bundles, log=log)
+        pi_package.write_pi_agents(marketplace, bundles, log=log)
     except harness_layout.LayoutError as error:
         raise PackError(str(error)) from error
-    harness_layout.write_pi_package(marketplace, inputs.catalogue, inputs.marketplace_name)
+    pi_package.write_pi_package(
+        marketplace, inputs.catalogue, name=inputs.marketplace_name, versions=versions
+    )
     run(["apm", "pack"], marketplace)
     gen_notices.write(root, marketplace)
     log(
@@ -866,20 +830,19 @@ def _pack_from(
     return PackReport(packed, kept, removed, versions)
 
 
-def version_map(
-    ws: Path, plans: Sequence[versionlib.Plan], *, source: PackSource
-) -> dict[str, str]:
+def version_map(ws: Path, root: Path, plans: Sequence[versionlib.Plan]) -> dict[str, str]:
     """Every package's version after a release, whether or not it is in it.
 
     The marketplace holds one bundle per package and a catalogue naming all of
     them, so a release of one package still has to say what version the other
     four are at: the tag each already carries. Derived from every package rather
     than from the plan, because a plan narrowed by --package knows nothing about
-    the rest.
+    the rest. The packages are the ones under `root`, the tree the pack reads;
+    their tags are `ws`'s.
     """
     planned = {p.name: p.next for p in plans}
     versions = {}
-    for package in source_packages(ws, source):
+    for package in workspace.packages(root):
         if package.name in planned:
             versions[package.name] = planned[package.name]
             continue
@@ -915,19 +878,21 @@ def main(
         sys.stderr.write(f"{marketplace} is not a git checkout -- pass the marketplace clone\n")
         raise typer.Exit(1)
     try:
-        plans, _ = versionlib.plan(ws, only=(), force=False, fetch=True)
-        versions = version_map(ws, plans, source="worktree")
-        repack = set(versions) if all_ else {p.name for p in plans}
-        if package:
-            repack = {p.name for p in workspace.select(ws, package)}
-        if dry_run:
-            for name in sorted(versions):
-                print(
-                    "[{}] {} {}".format("pack" if name in repack else "keep", name, versions[name])
-                )
-            print("\n[dry-run] no files written")
-            return
-        pack_all(ws, marketplace, versions, repack, scratch=ws / "build", source="worktree")
+        # A local pack reads the worktree throughout: the plan, the versions and the content.
+        plans, _ = versionlib.plan(ws, ref=None, fetch=True)
+        scratch = ws / "build"
+        with pack_root(ws, "worktree", scratch) as root:
+            versions = version_map(ws, root, plans)
+            repack = set(versions) if all_ else {p.name for p in plans}
+            if package:
+                repack = {p.name for p in workspace.select(ws, package)}
+            if dry_run:
+                for name in sorted(versions):
+                    state = "pack" if name in repack else "keep"
+                    print(f"[{state}] {name} {versions[name]}")
+                print("\n[dry-run] no files written")
+                return
+            pack_all(root, marketplace, versions, repack, scratch=scratch)
     except (PackError, WorkspaceError) as exc:
         raise workspace.die(exc) from None
 

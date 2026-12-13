@@ -1,21 +1,18 @@
 """What each package's next version would be, and why. Writes nothing.
 
 A package is planned when `packages/<dir>/` has commits since its last
-`<name>@<version>` tag, or when it has a restricted agent and the MCP servers
-the packages declare, or the plugin IDs that name them, changed since that
-tag: the agent's Copilot and Codex copies name servers from every package, and
-its Claude copy the package that bundles each server it names, so its bundle
-would otherwise keep a stale list. The version is `YYYY.M.N`,
-counting that package's releases within the UTC month. Packages, their
-agents, their servers and the catalogue are read as committed at HEAD, the
-snapshot a release exports, never from the worktree.
-release.py imports `plan()` rather than keeping a second copy, so the preview
-cannot disagree with what is published.
-The scheme is in CONTRIBUTING.md#releasing.
+`<name>@<version>` tag, or when its bundle's agent copies would go stale
+(`McpServerChanges.EXPLANATION`). The version is `YYYY.M.N`, counting that
+package's releases within the UTC month. Packages, their agents, their servers
+and the catalogue are read from one snapshot: HEAD for a release, which is what
+it exports, or the worktree for a local pack. release.py imports `plan()`
+rather than keeping a second copy, so the preview cannot disagree with what is
+published. The scheme is in CONTRIBUTING.md#releasing.
 """
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 import sys
@@ -23,51 +20,81 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import NamedTuple, TextIO
+from typing import ClassVar, NamedTuple, TextIO, assert_never
 
 import typer
 
-from . import agent_render, harness_layout, workspace
 from . import commits as commitlib
+from . import workspace
+from .bundle_inputs import McpServers, agent_copies_depend_on_servers, mcp_servers_at
 from .workspace import Log, Package, WorkspaceError, git
 
 CALVER_RE = re.compile(r"^(?P<y>\d{4})\.(?P<m>\d{1,2})\.(?P<n>\d+)$")
 
 
-# (server, `<package>@<marketplace>` plugin ID) for every MCP server some
-# package declares: the pairs a Codex role files a server's policy under.
-McpServers = frozenset[tuple[str, str]]
+@dataclass(frozen=True, slots=True)
+class Commits:
+    """Released because commits touched the package since its last tag."""
+
+    commits: tuple[commitlib.Commit, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class McpServerChanges:
-    """The (server, plugin ID) pairs added and removed between two refs."""
+    """Released with no commit of its own, because the servers its agent copies name changed."""
+
+    EXPLANATION: ClassVar[str] = (
+        "its restricted agents' Claude, Copilot and Codex copies name the marketplace's MCP "
+        "servers and the plugins that bundle them, so its bundle is re-packed when those change"
+    )
 
     added: McpServers
     removed: McpServers
 
     def labels(self) -> list[str]:
-        """`+server (plugin)` for each pair added, then `-server (plugin)` for each removed."""
-        return [f"+{server} ({plugin})" for server, plugin in sorted(self.added)] + [
-            f"-{server} ({plugin})" for server, plugin in sorted(self.removed)
+        """`+server (plugin ID)` for each server added, then `-server (plugin ID)` per removal."""
+        return [f"+{s.server} ({s.plugin_id})" for s in sorted(self.added)] + [
+            f"-{s.server} ({s.plugin_id})" for s in sorted(self.removed)
         ]
 
 
-# `mismatches` is [(subject, scope)] -- commits whose scope names a package
-# other than the one whose paths they touched. `mcp_server_changes` is set when
-# a package with no commits is released because the MCP servers changed since
-# `previous`; `forced` when it has neither commits nor that reason.
-class Plan(NamedTuple):
-    """A package that will be released, and the commits that earned it."""
+@dataclass(frozen=True, slots=True)
+class Forced:
+    """Released with neither, because `--force` or `--version` asked for it."""
+
+
+Reason = Commits | McpServerChanges | Forced
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Plan:
+    """A package that will be released, and why.
+
+    `mismatches` is [(subject, scope)]: commits whose scope names a package
+    other than the one whose paths they touched.
+    """
 
     directory: str
     name: str
     previous: str | None
     next: str
-    commits: list[commitlib.Commit]
+    reason: Reason
     mismatches: list[tuple[str, str]]
-    forced: bool
-    mcp_server_changes: McpServerChanges | None = None
+
+    @property
+    def commits(self) -> tuple[commitlib.Commit, ...]:
+        return self.reason.commits if isinstance(self.reason, Commits) else ()
+
+
+def reason_for(
+    history: Sequence[commitlib.Commit], changes: McpServerChanges | None, *, forced: bool
+) -> Reason | None:
+    """Why a package is released, the strongest reason first; None when it is not."""
+    if history:
+        return Commits(tuple(history))
+    if changes is not None:
+        return changes
+    return Forced() if forced else None
 
 
 class Skip(NamedTuple):
@@ -119,70 +146,20 @@ def check_forced(repo: Path | str, name: str, previous: str | None, version: str
         )
 
 
-def mcp_servers_at(repo: Path | str, ref: str) -> McpServers:
-    """Every MCP server some package declares at `ref`, with its plugin ID there.
-
-    Built by the function the packer renders restricted agents with
-    (`harness_layout.mcp_server_plugin_ids`), so renaming the marketplace
-    changes the result just as adding a server does. Read from git so a tag
-    can be compared. Without a catalogue `name` the pack names the marketplace
-    after its directory, which the planner cannot see, so a missing name
-    compares as an empty one at every ref.
-    """
-    packages = workspace.packages(repo, ref=ref)
-    try:
-        plugin_ids = harness_layout.mcp_server_plugin_ids(packages, _marketplace_name_at(repo, ref))
-    except harness_layout.LayoutError as error:
-        raise WorkspaceError(f"at {ref}: {error}") from error
-    return frozenset(plugin_ids.items())
-
-
-def _marketplace_name_at(repo: Path | str, ref: str) -> str:
-    """The catalogue's `name` at `ref`, or "" when it has none."""
-    found = workspace.files_at(repo, ref, workspace.CATALOGUE)
-    catalogue = workspace.yaml_rt().load(found[workspace.CATALOGUE]) if found else None
-    return str(catalogue.get("name", "")) if isinstance(catalogue, dict) else ""
-
-
-def has_restricted_agent(repo: Path | str, package: Package) -> bool:
-    """Whether some agent in `package` restricts its tools.
-
-    The agents are read where `package` was (its `ref`). An agent that does not
-    parse counts as restricted: releasing it lets the pack report the error.
-    """
-    for rel, text in workspace.package_files(repo, package, ".apm/agents/*.md").items():
-        try:
-            agent = agent_render.parse_agent(text, stem=agent_render.agent_stem(Path(rel)))
-        except agent_render.RenderError:
-            return True
-        if agent.restrictions.restricted:
-            return True
-    return False
-
-
-def mcp_server_changes_since(
+def server_changes_forcing_rerelease(
     repo: Path | str,
     package: Package,
     previous: str,
     *,
-    servers_at: Callable[[str], McpServers] | None = None,
+    servers_at: Callable[[str | None], McpServers],
 ) -> McpServerChanges | None:
-    """The MCP server changes from `previous` to `package.ref` that re-release `package`.
+    """The MCP server changes from `previous` to where `package` was read that re-release it.
 
-    None when the servers did not change or `package` has no restricted agent.
-    A restricted agent's copies name servers from every package: a Copilot
-    copy of a denylist-only agent lists them all, and a Codex role switches
-    off the ones an allowlist leaves out, filed under each server's
-    `<package>@<marketplace>` plugin ID. So its bundle goes stale when any
-    package's servers change or the marketplace is renamed, even with no
-    commit of its own. `servers_at` looks the servers up by ref; `plan` passes
-    one that caches them.
+    None when the servers did not change or no agent copy in `package` names
+    them. `servers_at` looks the servers up by ref (None: the worktree).
     """
-    if package.ref is None:
-        raise ValueError(f"{package.name} was read from the worktree, which has no ref to compare")
-    lookup = servers_at or (lambda ref: mcp_servers_at(repo, ref))
-    before, after = lookup(previous), lookup(package.ref)
-    if before == after or not has_restricted_agent(repo, package):
+    before, after = servers_at(previous), servers_at(package.ref)
+    if before == after or not agent_copies_depend_on_servers(repo, package):
         return None
     return McpServerChanges(added=after - before, removed=before - after)
 
@@ -190,15 +167,20 @@ def mcp_server_changes_since(
 def plan(
     repo: Path | str,
     *,
+    ref: str | None,
     only: Sequence[str] = (),
     force: bool = False,
     version: str | None = None,
     fetch: bool = True,
     log: Log = print,
 ) -> tuple[list[Plan], list[Skip]]:
-    """(plans, skips) for every package, in discovery order."""
+    """(plans, skips) for every package, in discovery order.
+
+    Packages, agents, servers and the catalogue are read at `ref`, or from the
+    worktree when it is None: the snapshot the caller then packs.
+    """
     repo = Path(repo)
-    packages = workspace.select(repo, list(only), ref="HEAD")
+    packages = workspace.select(repo, list(only), ref=ref)
     if (force or version) and not only:
         raise WorkspaceError("--force/--version need --package to say which")
     if version and len(packages) != 1:
@@ -207,14 +189,8 @@ def plan(
     if fetch:
         workspace.fetch_tags(repo, log=log)
 
+    servers_at = functools.cache(functools.partial(mcp_servers_at, repo))
     plans, skips = [], []
-    servers_by_ref: dict[str, McpServers] = {}
-
-    def servers_at(ref: str) -> McpServers:
-        if ref not in servers_by_ref:
-            servers_by_ref[ref] = mcp_servers_at(repo, ref)
-        return servers_by_ref[ref]
-
     for package in packages:
         tag = last_tag(repo, package.name)
         history = commitlib.log(
@@ -222,8 +198,9 @@ def plan(
         )
         changes = None
         if tag and not history:
-            changes = mcp_server_changes_since(repo, package, tag, servers_at=servers_at)
-        if not history and changes is None and not (force or version):
+            changes = server_changes_forcing_rerelease(repo, package, tag, servers_at=servers_at)
+        reason = reason_for(history, changes, forced=force or bool(version))
+        if reason is None:
             skips.append(Skip(package.directory, package.name, tag, version_of(tag)))
             continue
         if version:
@@ -243,23 +220,31 @@ def plan(
                 name=package.name,
                 previous=tag,
                 next=target,
-                commits=history,
+                reason=reason,
                 mismatches=mismatches,
-                forced=not history and changes is None,
-                mcp_server_changes=changes,
             )
         )
     return plans, skips
 
 
+def _reason_label(reason: Reason) -> str:
+    match reason:
+        case Commits(commits):
+            return f"{len(commits)} commit(s)"
+        case McpServerChanges():
+            return "MCP servers changed"
+        case Forced():
+            return "forced"
+        case _:
+            assert_never(reason)
+
+
 def line(p: Plan) -> str:
     """The one-line summary, shared so release.py and this CLI cannot diverge."""
     previous = version_of(p.previous) or "unreleased"
-    forced = ", forced" if p.forced else ""
-    servers = ", MCP servers changed" if p.mcp_server_changes is not None else ""
     return (
         f"[release] {p.name:<18} {previous} -> {p.next:<10} "
-        f"({len(p.commits)} commit(s) since {p.previous or 'the start'}{forced}{servers})"
+        f"({_reason_label(p.reason)} since {p.previous or 'the start'})"
     )
 
 
@@ -274,19 +259,19 @@ def report(plans: Sequence[Plan], skips: Sequence[Skip], out: TextIO | None = No
                 f"packages/{p.directory}: {subject[:60]}",
                 file=out,
             )
-        if p.mcp_server_changes is not None:
-            labels = ", ".join(p.mcp_server_changes.labels())
+        if isinstance(p.reason, McpServerChanges):
+            labels = ", ".join(p.reason.labels())
             print(f"          ~ MCP servers: {labels}", file=out)
     for s in skips:
         print(f"[skip]    {s.name:<18} no commits since {s.tag or 'the start'}", file=out)
 
 
-def _changes_json(changes: McpServerChanges | None) -> dict[str, list[dict[str, str]]] | None:
-    if changes is None:
+def _changes_json(reason: Reason) -> dict[str, list[dict[str, str]]] | None:
+    if not isinstance(reason, McpServerChanges):
         return None
     return {
-        side: [{"server": server, "plugin": plugin} for server, plugin in sorted(pairs)]
-        for side, pairs in (("added", changes.added), ("removed", changes.removed))
+        side: [pair._asdict() for pair in sorted(pairs)]
+        for side, pairs in (("added", reason.added), ("removed", reason.removed))
     }
 
 
@@ -300,8 +285,8 @@ def as_json(plans: Sequence[Plan], skips: Sequence[Skip]) -> dict:
                 "next": p.next,
                 "commits": len(p.commits),
                 "shas": [c.sha for c in p.commits],
-                "forced": p.forced,
-                "mcp_server_changes": _changes_json(p.mcp_server_changes),
+                "forced": isinstance(p.reason, Forced),
+                "mcp_server_changes": _changes_json(p.reason),
                 "scope_mismatches": [{"subject": s, "scope": c} for s, c in p.mismatches],
             }
             for p in plans
@@ -331,7 +316,12 @@ def main(
     """Show what each package's next calendar version would be, and why."""
     try:
         plans, skips = plan(
-            repo.resolve(), only=package, force=force, version=version or None, fetch=not no_fetch
+            repo.resolve(),
+            ref="HEAD",
+            only=package,
+            force=force,
+            version=version or None,
+            fetch=not no_fetch,
         )
     except WorkspaceError as exc:
         raise workspace.die(exc) from None
