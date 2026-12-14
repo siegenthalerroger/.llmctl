@@ -253,6 +253,19 @@ Two plugins run a small check after the assistant edits a file. They stay silent
 To switch a check off, set `LLMCTL_HOOKS_OFF` to its name before starting the assistant, for example `LLMCTL_HOOKS_OFF=ruff-format`. Separate several names with commas, or use `all`.
 
 They run in Claude Code and need `python3` on your PATH (`mermaid-check` also needs Node.js). Codex does not run plugin hooks from these bundles yet, GitHub Copilot CLI has not been seen running them, and Pi support is in progress.
+### See which skills you use
+
+To find skills you never use, turn on `llmctl-baseline`'s skill-usage log. It is off until its file exists:
+
+```sh
+mkdir -p ~/.local/state/llmctl && touch ~/.local/state/llmctl/skill-usage.jsonl
+```
+
+From then on, each time a skill or slash command runs, Claude Code appends one line to that file: the time, the skill, its plugin, the session id and whether you or the assistant invoked it. Nothing else is recorded, and the file never leaves your computer. Delete it to stop. `doctor.py --usage --days 30` lists the installed skills with their use counts, unused ones first.
+
+Only Claude Code writes this log. The other assistants have no hook event that sees a skill being used: Codex runs the plugin's hooks once you trust them, but has no skill tool or slash-command event for this one to match, so it never fires there; Copilot CLI's hooks do not match its skill tool; and Pi's generated extension leaves this hook out.
+
+Claude Code also tracks usage itself, on your computer: `/skill-doctor` shows what each skill costs in context and how often it is used, `/plugin` marks plugins you have not used recently, and `claude plugin details PLUGIN_NAME` shows a plugin's context cost. See [Measure plugin usage](https://code.claude.com/docs/en/plugins/measure).
 
 ## Always-on instructions
 
