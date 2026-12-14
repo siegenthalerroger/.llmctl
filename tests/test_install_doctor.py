@@ -398,6 +398,206 @@ class PrerequisitesTest(unittest.TestCase):
         self.assertEqual(self.found(LLMCTL_HOOKS_OFF="other"), "")
 
 
+SLUG = ("o", "r")
+SHA = "a" * 40
+
+
+class MarketplaceStateTest(unittest.TestCase):
+    """Where each harness has the marketplace from, whether it updates, and its versions."""
+
+    def setUp(self) -> None:
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def claude(self, source: dict, **entry: object) -> None:
+        write(
+            self.home,
+            ".claude/plugins/known_marketplaces.json",
+            json.dumps({MARKET: {"source": source, **entry}}),
+        )
+
+    def sources(self) -> dict:
+        return {
+            h: v["state"] for h, v in doctor.marketplace_sources(self.home, MARKET, SLUG).items()
+        }
+
+    def test_the_published_repository_in_every_record_shape(self) -> None:
+        self.claude({"source": "git", "url": "https://github.com/o/r.git"})
+        settings = {
+            "extraKnownMarketplaces": {MARKET: {"source": {"source": "github", "repo": "o/r"}}}
+        }
+        write(self.home, ".copilot/settings.json", json.dumps(settings))
+        write(
+            self.home,
+            ".codex/config.toml",
+            f'[marketplaces.{MARKET}]\nsource_type = "git"\nsource = "https://github.com/o/r.git"\n',
+        )
+        write(
+            self.home, ".pi/agent/settings.json", json.dumps({"packages": ["git:github.com/o/r"]})
+        )
+        self.assertEqual(set(self.sources().values()), {"the published repository"})
+
+    def test_a_pin_a_fork_and_a_local_path_are_named(self) -> None:
+        self.claude({"source": "github", "repo": "o/r", "ref": SHA})
+        settings = {
+            "extraKnownMarketplaces": {
+                MARKET: {"source": {"source": "directory", "path": "/src/r"}}
+            }
+        }
+        write(self.home, ".copilot/settings.json", json.dumps(settings))
+        write(
+            self.home,
+            ".codex/config.toml",
+            f'[marketplaces.{MARKET}]\nsource_type = "git"\nsource = "https://github.com/fork/r.git"\n',
+        )
+        write(
+            self.home,
+            ".pi/agent/settings.json",
+            json.dumps({"packages": ["git:github.com/o/r@v1"]}),
+        )
+        found = self.sources()
+        self.assertIn("pinned to commit aaaaaaaaaaaa: it never moves", found["Claude Code"])
+        self.assertIn("a local path", found["Copilot CLI"])
+        self.assertIn("not the published o/r", found["Codex"])
+        self.assertIn("pinned to ref v1", found["Pi"])
+
+    def test_auto_update_per_harness(self) -> None:
+        self.claude({"source": "github", "repo": "o/r"}, autoUpdate=True)
+        write(
+            self.home,
+            ".copilot/settings.json",
+            json.dumps({"extraKnownMarketplaces": {MARKET: {"source": {}}}}),
+        )
+        write(
+            self.home,
+            ".codex/config.toml",
+            f'[marketplaces.{MARKET}]\nsource = "x"\nref = "{SHA}"\n',
+        )
+        write(self.home, ".pi/agent/settings.json", "{}")
+        found = doctor.auto_update(self.home, MARKET, {})
+        self.assertEqual(found["Claude Code"], "on")
+        self.assertTrue(found["Copilot CLI"].startswith("off"))
+        self.assertIn("pinned to commit", found["Codex"])
+        self.assertTrue(found["Pi"].startswith("none"))
+        blocked = doctor.auto_update(self.home, MARKET, {"DISABLE_AUTOUPDATER": "1"})
+        self.assertIn("DISABLE_AUTOUPDATER is set", blocked["Claude Code"])
+        forced = doctor.auto_update(
+            self.home, MARKET, {"DISABLE_AUTOUPDATER": "1", "FORCE_AUTOUPDATE_PLUGINS": "1"}
+        )
+        self.assertEqual(forced["Claude Code"], "on")
+
+    def test_a_clone_behind_the_published_versions(self) -> None:
+        clone = self.home / "clone"
+        catalogue = {
+            "plugins": [{"name": "a", "version": "2026.1.1"}, {"name": "b", "version": "2026.2.1"}]
+        }
+        write(clone, ".claude-plugin/marketplace.json", json.dumps(catalogue))
+        self.claude({"source": "github", "repo": "o/r"}, installLocation=str(clone))
+        latest = type("L", (), {"plugins": {"a": "2026.2.1", "b": "2026.2.1"}})()
+        found = doctor.clone_freshness(self.home, MARKET, SLUG, latest, {})
+        self.assertEqual(found["Claude Code"], "1 plugin(s) behind the published versions (a)")
+
+    def test_a_harness_older_than_a_feature_the_bundle_uses(self) -> None:
+        bin_dir = self.home / "bin"
+        tool = write(bin_dir, "codex", "#!/bin/sh\necho 'codex-cli 0.140.2'\n")
+        tool.chmod(0o755)
+        bundle = self.home / "b"
+        write(
+            bundle,
+            "plugin.json",
+            json.dumps({"extensions": {"com.openai": {"hooks": "./hooks.json"}}}),
+        )
+        harnesses = {
+            "Claude Code": {"installs": [], "meta": {}},
+            "Codex": {"installs": [{"plugin": "p", "path": str(bundle)}], "meta": {}},
+        }
+        versions, found = doctor.version_findings(harnesses, {"PATH": str(bin_dir)})
+        self.assertEqual(versions, {"Codex": "0.140.2"})
+        self.assertIn(
+            "Codex 0.140.2 is older than 0.146.0, which plugin hooks from the root manifest need",
+            found[0]["what"],
+        )
+
+    def test_a_harness_cli_not_on_path_is_not_checked(self) -> None:
+        harnesses = {"Pi": {"installs": [{"plugin": "p", "path": ""}], "meta": {}}}
+        versions, found = doctor.version_findings(harnesses, {"PATH": str(self.home)})
+        self.assertTrue(versions["Pi"].startswith(doctor.NOT_CHECKED))
+        self.assertEqual(found, [])
+
+
+class McpAndTrustTest(unittest.TestCase):
+    """Plugin servers defined by hand too, unset plugin options, and Codex hook approval."""
+
+    def setUp(self) -> None:
+        tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.home, self.cwd, self.bundle = tmp / "home", tmp / "repo", tmp / "bundle"
+        write(self.bundle, ".mcp.json", json.dumps({"mcpServers": {"docs": {}, "my.web": {}}}))
+        options = {"key": {"type": "string", "sensitive": True}, "mode": {"type": "string"}}
+        write(
+            self.bundle,
+            ".claude-plugin/plugin.json",
+            json.dumps({"name": "p", "userConfig": options}),
+        )
+        hooks = {"com.openai": {"hooks": "./hooks.json"}}
+        write(self.bundle, "plugin.json", json.dumps({"extensions": hooks}))
+        row = {"plugin": "p", "path": str(self.bundle)}
+        self.harnesses = {
+            name: {"installs": [dict(row)], "meta": {}} for name in doctor.VERSION_COMMANDS
+        }
+
+    def test_a_server_defined_by_hand_is_reported_per_harness(self) -> None:
+        write(self.home, ".claude.json", json.dumps({"mcpServers": {"docs": {}}}))
+        write(self.home, ".codex/config.toml", '[mcp_servers.docs]\ncommand = "x"\n')
+        write(self.home, ".pi/agent/mcp.json", json.dumps({"mcpServers": {"my_web": {}}}))
+        found = "\n".join(
+            f"{p['what']} | {p['fix']}"
+            for p in doctor.duplicate_servers(self.home, self.cwd, self.harnesses)
+        )
+        self.assertIn("Claude Code: p's MCP server docs is also defined by hand", found)
+        self.assertIn("Codex: p's MCP server docs is also defined by hand", found)
+        self.assertIn("Pi: p's MCP server my.web is also defined by hand | intended if", found)
+        self.assertNotIn("Copilot", found)
+
+    def test_unset_options_are_named_and_no_secret_is_read_out(self) -> None:
+        found, unchecked = doctor.claude_options(self.home, MARKET, self.harnesses, "linux")
+        self.assertEqual(
+            sorted(p["what"].split(" option ")[1] for p in found),
+            ["key has no value", "mode has no value"],
+        )
+        write(
+            self.home,
+            ".claude/.credentials.json",
+            json.dumps({"pluginSecrets": {f"p@{MARKET}": {"key": "s3cret"}}}),
+        )
+        write(
+            self.home,
+            ".claude/settings.json",
+            json.dumps({"pluginConfigs": {f"p@{MARKET}": {"options": {"mode": "x"}}}}),
+        )
+        found, unchecked = doctor.claude_options(self.home, MARKET, self.harnesses, "linux")
+        self.assertEqual((found, unchecked), ([], []))
+        found, unchecked = doctor.claude_options(self.home, MARKET, self.harnesses, "darwin")
+        (self.home / ".claude/.credentials.json").unlink()
+        found, unchecked = doctor.claude_options(self.home, MARKET, self.harnesses, "darwin")
+        self.assertEqual(found, [])
+        self.assertIn("macOS keeps it in the Keychain", unchecked[0])
+        self.assertNotIn("s3cret", json.dumps([found, unchecked]))
+
+    def test_codex_hooks_never_trusted_or_switched_off(self) -> None:
+        found, unchecked = doctor.codex_hook_trust(self.home, MARKET, self.harnesses)
+        self.assertIn("never been trusted", found[0]["what"])
+        key = f"p@{MARKET}:hooks.json:session_start:0:0"
+        write(
+            self.home,
+            ".codex/config.toml",
+            f'[hooks.state."{key}"]\nenabled = false\ntrusted_hash = "sha256:x"\n',
+        )
+        found, unchecked = doctor.codex_hook_trust(self.home, MARKET, self.harnesses)
+        self.assertEqual(
+            [p["what"] for p in found], [f"Codex: hook {key} is switched off in /hooks"]
+        )
+        self.assertIn("modified", unchecked[0])
+
+
 class CodexRolesTest(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
