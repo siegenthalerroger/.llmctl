@@ -91,7 +91,7 @@ Every agent file has YAML frontmatter and a markdown body. `description` is requ
 
 ### Description length
 
-An agent description is routing text, keyed to the words a caller would use and to its **sibling agents**, in the directive shape from the [router, section 3](../SKILL.md#3-description-craft--all-four-types): what it does, `ALWAYS invoke when <triggers>`, and what it does not cover with the sibling to use instead. House target: **under ~600 characters**, single-line YAML. Past that, cut adjectives before cutting triggers or negative space. This is the one place the number is kept.
+An agent description is routing text, keyed to the words a caller would use and to its **sibling agents**, in the shape from the [router, section 3](../SKILL.md#3-description-craft--all-four-types): what it does, `Use when <triggers>`, and what it does not cover with the sibling to use instead. House target: **under ~600 characters**, single-line YAML. Past that, cut adjectives before cutting triggers or negative space. This is the one place the number is kept.
 
 ### Provenance
 
@@ -139,9 +139,9 @@ So pass every task fact the subagent needs in the delegation prompt, and repeat 
 
 ### Agent Descriptions
 
-✅ **GOOD** - Directive, with a negative constraint that differentiates it from a sibling `security-fixer` agent:
+✅ **GOOD** - Says what it does and when, and names the sibling `security-fixer` agent for what it leaves out:
 ```yaml
-description: "Scans code for OWASP vulnerabilities (SQL injection, XSS, auth flaws) before merges and deployments. ALWAYS invoke before approving a PR touching auth, input validation, or dependencies. Does not fix issues — hand off to security-fixer for remediation."
+description: "Scans code for OWASP vulnerabilities (SQL injection, XSS, auth flaws) before merges and deployments. Use before approving a PR that touches auth, input validation or dependencies. Not for fixing what it finds — use security-fixer."
 ```
 
 ❌ **BAD** - Vague, no trigger words, no differentiation:
@@ -217,7 +217,7 @@ The cross-type anti-patterns (second person, "when to use" in the body, blurred 
 
 ### Frontmatter
 
-- [ ] `description` is directive, names concrete triggers, states negative space against sibling agents, is single-line and under ~600 chars
+- [ ] `description` says what the agent does, `Use when` with concrete triggers, and what it leaves to a named sibling; no capitals for emphasis, no procedure; single-line and under ~600 chars
 - [ ] `name` is unique, contains no `:`, and matches every handoff/`agents:`/prompt that references it
 - [ ] No `tools:`, or only Copilot-aliased Claude names and MCP tools (see [Tools field](#tools-field)); restrictions via `disallowedTools:`
 - [ ] `model`/`effort` resolved from `metadata.modelProfile` by `meta-update-models`

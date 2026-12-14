@@ -159,7 +159,7 @@ Test each sub-agent on its own before wiring it into an orchestrator.
 ```yaml
 ---
 name: "Project Setup Orchestrator"
-description: "Orchestrates new project setup: planning, scaffolding and validation via sub-agents. ALWAYS invoke to create a new project from a brief. Does not modify existing projects — use Executor (Broad)."
+description: "Orchestrates new project setup — planning, scaffolding and validation — through subagents. Use to create a new project from a brief. Not for changing an existing project — use Executor (Broad)."
 include-custom-instructions: true
 ---
 

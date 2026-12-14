@@ -1,6 +1,6 @@
 ---
 name: "meta-review-steering"
-description: "Reviews this repository's steering files — skills, agents, instructions, prompts and hooks — against the meta-steering and meta-harness guidance that governs them, starting from the files git says were last touched before that guidance moved. ALWAYS invoke when asked whether the existing skills still follow the authoring conventions, to sweep the repository for steering that has fallen behind, or after the guidance itself has been refreshed. Do not judge a file compliant from its frontmatter alone, and do not rewrite one because a report called it behind — read the guidance commits in the gap first and close the ones that changed no rule it has to follow. Keywords: steering review, alignment sweep, authoring conventions, meta-steering, meta-harness, compliance audit, description shape, drift, stale skill, check-steering."
+description: "Reviews this repository's steering files — skills, agents, instructions, prompts and hooks — against the meta-steering and meta-harness guidance, starting from the files git says were last touched before that guidance moved, and closing the ones no rule change reached. Use when asked whether the existing steering still follows the authoring conventions, to sweep the repository for steering that has fallen behind, or after the guidance has been refreshed. Not for changing the guidance itself — use meta-refresh-steering."
 compatibility: "Repo-local: needs `uv` and `git`, and drives this repository's `check-steering` and `check` commands. Runs offline."
 ---
 
@@ -53,7 +53,7 @@ What no gate can check, and what this review is for:
 
 | | Against |
 | --- | --- |
-| Is the description a directive with an explicit negative constraint, front-loaded, name-first? | [meta-steering §3](../../../packages/baseline/.apm/skills/meta-steering/SKILL.md#3-description-craft--all-four-types) |
+| Does the description say what the file does, `Use when` with concrete triggers (including ones where the user does not name the domain) and `Not for` a named sibling, front-loaded and name-first, in plain words — no capitals for emphasis, no `Keywords:` list, no summary of the procedure? A stronger form needs a measured under-triggering note beside it. | [meta-steering §3](../../../packages/baseline/.apm/skills/meta-steering/SKILL.md#3-description-craft--all-four-types) |
 | Is this the right customization type at all, or a rule wearing the wrong one? | [meta-steering §1](../../../packages/baseline/.apm/skills/meta-steering/SKILL.md#1-pick-the-customization-type-first) |
 | Does the description fit the discovery budget its harnesses share? | [meta-steering §3, context budget](../../../packages/baseline/.apm/skills/meta-steering/SKILL.md#context-budget--four-distinct-surfaces) |
 | Is every frontmatter key honoured, stripped or destructive on each deployed target, and does a stripped key's intent survive in the body? | [meta-steering §4](../../../packages/baseline/.apm/skills/meta-steering/SKILL.md#4-frontmatter-shared-by-all-four-types) and [the deploy matrix](../../../packages/baseline/.apm/skills/meta-steering/references/frontmatter-deploy.md#the-matrix) |

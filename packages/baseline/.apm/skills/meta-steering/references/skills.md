@@ -66,7 +66,7 @@ Each skill **must** have its own subdirectory containing at minimum a `SKILL.md`
 ```yaml
 ---
 name: "example-skill"
-description: "Scaffolds example widgets. ALWAYS invoke when asked to create or modify a widget. Do not hand-write widget boilerplate — use this skill first."
+description: "Scaffolds example widgets. Use when asked to create or modify a widget, including a new screen built from widgets. Not for styling an existing widget — use widget-theming."
 ---
 ```
 
@@ -110,7 +110,7 @@ If `description` is omitted, Claude Code falls back to the first non-empty body 
 
 #### Description Best Practices
 
-`name` and `description` are the primary discovery mechanism, and the lever is shape and naming rather than keyword density. The full rule set — directive shape, front-loading, sibling negative space, the reserved words, and the single-line YAML requirement — is in [the router, section 3](../SKILL.md#3-description-craft--all-four-types), because it applies identically to agents, instructions and prompts. Skill-specific examples are in [skill-frontmatter.md](./skill-frontmatter.md).
+`name` and `description` are the primary discovery mechanism, and the lever is shape and naming rather than keyword density. The full rule set — the `<what it does>. Use when <triggers>. Not for <scope> — use <sibling>.` shape, plain wording without capitals, no procedure, front-loading, sibling negative space, the reserved words, and the single-line YAML requirement — is in [the router, section 3](../SKILL.md#3-description-craft--all-four-types), because it applies identically to agents, instructions and prompts. Skill-specific examples are in [skill-frontmatter.md](./skill-frontmatter.md).
 
 ### Body Content
 
@@ -247,7 +247,7 @@ Before publishing a skill, ensure:
 - [ ] `name` does not start/end with hyphen, no consecutive hyphens (`--`)
 - [ ] `name` contains no XML tags or reserved words (`anthropic`, `claude`, `copilot`, `openai`)
 - [ ] `description` is 1-1024 characters and non-empty, written as a single-line YAML value
-- [ ] `description` follows the directive + negative-constraint shape (see [Description Best Practices](#description-best-practices)), not a passive "Use when…" list
+- [ ] `description` follows the shape `<what it does>. Use when <triggers>. Not for <scope> — use <sibling>.` (see [Description Best Practices](#description-best-practices)), in plain words: no capitals for emphasis, no `Keywords:` list, no summary of the procedure
 - [ ] `description` front-loads the differentiating verb/scope and states sibling negative space where another skill overlaps
 - [ ] `description` uses third person ("Processes files", not "I process files")
 - [ ] `description` contains no XML tags

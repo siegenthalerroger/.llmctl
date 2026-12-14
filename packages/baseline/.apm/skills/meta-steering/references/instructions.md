@@ -62,7 +62,7 @@ paths: ["**/*.tsx"]
 
 # React Development
 
-When working with these files, ALWAYS use the following skills as your primary reference:
+When working with these files, load these skills before editing; they hold the conventions this file does not repeat:
 - [React Component Generator](../skills/react-gen/SKILL.md)
 - [React Testing Library](../skills/react-test/SKILL.md)
 ```
