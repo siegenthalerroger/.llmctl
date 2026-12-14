@@ -1,0 +1,9 @@
+pack:
+  format: claude-plugin
+  target: claude
+  packed_at: '2026-12-14T00:00:00+00:00'
+lockfile_version: '1'
+apm_version: 0.40.3
+dependencies:
+- repo_url: example/upstream
+  resolved_commit: 0123456789abcdef0123456789abcdef01234567

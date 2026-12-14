@@ -1,0 +1,146 @@
+"""One bundle packed end to end, offline, against a stored bundle tree.
+
+`apm pack` is replaced by a stand-in that writes a canned bundle shaped like
+APM 0.40.3's output (plugin.json at the root, an embedded apm.lock.yaml, a
+vendored skill carrying its upstream's repository scaffolding); the install and
+audit steps, which need the network, do nothing. Everything the packer does to
+the bundle after that runs for real, and the result, with the marketplace's
+ALWAYS_ON_INSTRUCTIONS.md beside it, must match tests/golden/marketplace/ file
+for file.
+
+Regenerate the golden tree with LLMCTL_UPDATE_GOLDEN=1, then read its diff:
+every changed file is a change to what the release ships.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from llmctl import harness_layout, pack_marketplace, workspace
+
+from .support import write
+
+GOLDEN = Path(__file__).parent / "golden" / "marketplace"
+NAME, VERSION = "llmctl-demo", "2026.12.1"
+BUNDLE = pack_marketplace.bundle_dir_name(NAME, VERSION)
+
+MANIFEST = """\
+name: llmctl-demo
+displayName: llmctl Demo
+version: 0.0.0
+description: Demo bundle for the golden pack test.
+license: MIT AND CC-BY-SA-4.0
+category: Development
+pluginDependencies: [llmctl-baseline]
+dependencies:
+  apm:
+    - example/upstream#0123456789abcdef0123456789abcdef01234567
+  mcp: []
+"""
+
+# What `apm pack -o <dir>` leaves in <dir>/<name>-<version>/ for MANIFEST.
+CANNED_BUNDLE = {
+    "plugin.json": (
+        '{\n  "name": "llmctl-demo",\n  "version": "2026.12.1",\n'
+        '  "description": "Demo bundle for the golden pack test.",\n'
+        '  "license": "MIT AND CC-BY-SA-4.0"\n}'
+    ),
+    "apm.lock.yaml": (
+        "pack:\n  format: claude-plugin\n  target: claude\n"
+        "  packed_at: '2026-12-14T00:00:00+00:00'\n"
+        "lockfile_version: '1'\napm_version: 0.40.3\ndependencies:\n"
+        "- repo_url: example/upstream\n"
+        "  resolved_commit: 0123456789abcdef0123456789abcdef01234567\n"
+    ),
+    "agents/helper.agent.md": (
+        "---\nname: helper\ndescription: Answers questions about the demo.\n---\n\nHelp.\n"
+    ),
+    "instructions/style.instructions.md": "---\ndescription: Style.\n---\n\nBe brief.\n",
+    "instructions/python.instructions.md": (
+        "---\ndescription: Python rules.\napplyTo: '**/*.py'\n---\n\nType everything.\n"
+    ),
+    "skills/demo/SKILL.md": "---\nname: demo\ndescription: Demo skill.\n---\n\nDo it.\n",
+    # A vendored upstream: kept are its licence, skill and references; the rest is cruft.
+    "skills/vendored/SKILL.md": (
+        "---\nname: vendored\ndescription: Vendored skill.\nlicense: Apache-2.0\n---\n\n"
+        "See [the guide](references/guide.md).\n"
+    ),
+    "skills/vendored/LICENSE": "Apache licence of the upstream.\n",
+    "skills/vendored/references/guide.md": "Guide.\n",
+    "skills/vendored/.github/workflows/ci.yml": "on: push\n",
+    "skills/vendored/CLAUDE.md": "Upstream's own instructions.\n",
+    "skills/vendored/apm.yml": "name: upstream\n",
+    "skills/vendored/.gitignore": "*.pyc\n",
+}
+
+
+def fake_run(args: list[str], cwd: Path | str) -> None:
+    """Stand in for `apm pack -o <dir>`; any other command is a new dependency of the test."""
+    if args[:3] != ["apm", "pack", "-o"]:
+        raise AssertionError(f"unexpected command in {cwd}: {args}")
+    for rel, text in CANNED_BUNDLE.items():
+        write(Path(args[3]) / BUNDLE, rel, text)
+
+
+def make_workspace(root: Path) -> workspace.Package:
+    """A workspace with one package and licence texts kept short for the golden tree."""
+    write(root, "packages/demo/apm.yml", MANIFEST)
+    write(root, "packages/demo/apm.lock.yaml", "lockfile_version: '1'\ndependencies: []\n")
+    write(root, "LICENSE", "MIT licence of the workspace.\n")
+    for spdx in ("MIT", "CC-BY-SA-4.0", "Apache-2.0"):
+        write(root, f"LICENSES/{spdx}.txt", f"{spdx} licence text.\n")
+    write(root, "dependency-licenses.yml", "github.com/example/upstream:\n  spdx: Apache-2.0\n")
+    (package,) = workspace.packages(root)
+    return package
+
+
+def tree(top: Path) -> dict[str, str]:
+    return {
+        path.relative_to(top).as_posix(): path.read_text(encoding="utf-8")
+        for path in sorted(top.rglob("*"))
+        if path.is_file()
+    }
+
+
+class GoldenBundleTest(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        root, self.marketplace = tmp / "ws", tmp / "marketplace"
+        package = make_workspace(root)
+        self.logged: list[str] = []
+        packer = pack_marketplace.Packer(
+            root=root,
+            plugins_dir=self.marketplace / "plugins",
+            dep_map=pack_marketplace.gen_notices.read_license_map(root / "dependency-licenses.yml"),
+            scratch=tmp / "scratch",
+            owners=harness_layout.McpServerOwners({}),
+            log=self.logged.append,
+        )
+        with (
+            mock.patch.object(pack_marketplace, "install_reproducibly"),
+            mock.patch.object(pack_marketplace, "audit_export"),
+            mock.patch.object(pack_marketplace, "run", side_effect=fake_run),
+        ):
+            packer.pack(package, VERSION, "Development")
+        pack_marketplace.write_always_on_instructions(self.marketplace, [BUNDLE])
+
+    def test_the_packed_bundle_matches_the_golden_tree(self) -> None:
+        generated = tree(self.marketplace)
+        if os.environ.get("LLMCTL_UPDATE_GOLDEN"):
+            shutil.rmtree(GOLDEN, ignore_errors=True)
+            for rel, text in generated.items():
+                write(GOLDEN, rel, text)
+        golden = tree(GOLDEN)
+        self.assertEqual(sorted(generated), sorted(golden))
+        for rel, text in generated.items():
+            with self.subTest(file=rel):
+                self.assertEqual(text, golden[rel])
+
+    def test_the_strip_is_reported(self) -> None:
+        stripped = "vendored/.github, vendored/.gitignore, vendored/CLAUDE.md, vendored/apm.yml"
+        self.assertIn(f"       stripped 4 vendored path(s): {stripped}", self.logged)
