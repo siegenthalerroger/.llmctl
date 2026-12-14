@@ -27,10 +27,10 @@ Every bundled skill spends the consumer's shared discovery budget — design the
 
 | Platform | Manifest | Components supported | Installation |
 | --- | --- | --- | --- |
-| Claude Code | `plugin.json` (typically `.claude-plugin/plugin.json`) | skills, commands, agents, hooks, MCP servers, LSP, monitors (output styles, themes experimental) | `--plugin-dir` / `--plugin-url` for local testing, or marketplace install |
-| Codex / ChatGPT | Root `plugin.json` declaring Agent Plugins **1.0.0** (other versions rejected), then `.codex-plugin/plugin.json`, then `.claude-plugin/plugin.json` (no `interface` there) | skills and MCP; **no agents** in any format (openai/codex#18988). Hooks and commands-as-skills only through the legacy manifests (probed on 0.172.0) | Native plugin discovery/install surfaces; shared ChatGPT/Codex directory |
+| Claude Code | `plugin.json` (typically `.claude-plugin/plugin.json`) | skills, commands, agents, hooks, MCP servers, LSP, output styles, workflows; themes, monitors and evals under `experimental` | `--plugin-dir` / `--plugin-url` for local testing, or marketplace install |
+| Codex / ChatGPT | Root `plugin.json` declaring Agent Plugins **1.0.0** (other versions rejected), then `.codex-plugin/plugin.json`, then `.claude-plugin/plugin.json` (no `interface` there) | skills and MCP; **no agents** in any format (openai/codex#18988). Under a root manifest, hooks, apps and an onboarding skill come only from `extensions.com.openai` (the legacy manifest's `hooks` are then ignored), and commands are not turned into skills (openai/codex `core-plugins` at rust-v0.177.4); hook processes get `PLUGIN_ROOT` and `CLAUDE_PLUGIN_ROOT`. Marketplaces are found at `.agents/plugins/marketplace.json`, `.agents/plugins/api_marketplace.json`, `.claude-plugin/marketplace.json`, then `.cursor-plugin/marketplace.json`, first one present | Native plugin discovery/install surfaces; shared ChatGPT/Codex directory |
 | Copilot CLI and the GitHub Copilot app | Root `plugin.json` declaring Agent Plugins 1.0.0/1.1.0 wins; legacy order `.plugin/`, `plugin.json`, `.github/plugin/`, `.claude-plugin/` (the legacy format is not deprecated) | portable skills/MCP; agents, commands, hooks, LSP from `com.github.copilot/`. Rules are documented there but 1.0.117 does not load them (probed) | Native CLI plugin install/discovery; a local path install warns that only `plugin@marketplace` installs will stay supported |
-| Pi | No plugin format: a git or npm package whose root `package.json` has a `pi` key (`skills`, `prompts`, `extensions`, `themes`); no subdirectory selection | skills, prompt templates, extensions; agents only through an extension such as pi-subagents | `pi install git:…` / `npm:…` |
+| Pi | No plugin format: a git or npm package whose root `package.json` has a `pi` key (`skills`, `prompts`, `extensions`, `themes`); no subdirectory selection, but a consumer narrows what loads with the object form of `settings.packages` (per-type globs, checked on 1.10.0) | skills, prompt templates, extensions; MCP is built in (`.pi/mcp.json`, stdio and streamable HTTP) and an extension can register servers, but a package declares none; agents only through an extension such as pi-subagents | `pi install git:…` / `npm:…` |
 | VS Code Copilot | Agent Plugins 1.0 root `plugin.json`; Claude and legacy formats remain supported | portable skills/MCP; Copilot agents/hooks and other additions under `com.github.copilot/` and `extensions.com.github.copilot` | Agent Plugins UI / source install |
 | APM | `apm.yml` source; `apm pack` defaults to `claude-plugin`, or `--format agent-plugin`. With `targets:` naming `codex` or `copilot` it also writes `.codex-plugin/plugin.json` or `.github/plugin/plugin.json`, into the source tree rather than the bundle, and the Codex one with no `interface`, `skills` or `displayName` (0.40.3) | Claude bundle has Claude component layout; Agent Plugins 1.0 output carries only skills and MCP | `apm pack` produces a distributable. Consuming an Agent Plugins v1 package via `apm install` registers it only for the `copilot` target; since APM 0.31 the install exits 1 when that exclusion leaves nothing deployed |
 
@@ -48,8 +48,14 @@ When hand-authoring Copilot content, use the [Copilot CLI plugin contract](https
 
 ### Claude-Compatible Manifests
 
-- Identity: `name` (required, the namespace anchor), `version`, `description`; optional `author`, `license`, `homepage`, `repository`, `keywords`. Marketplace-facing metadata can live in the marketplace entry instead.
-- Component fields: `skills`, `agents`, `hooks`, `mcpServers` — paths, or (for `hooks`) an inline object or an array of paths. A custom `agents` list **replaces** the default `agents/` scan; list `./agents/` explicitly to keep it.
+Claude Code's [manifest reference](https://code.claude.com/docs/en/plugins-reference), checked 2026-12-14:
+
+- Identity: `name` (the only required key, and the namespace anchor), `displayName` (the title a UI shows), `version`, `description`; optional `author`, `homepage`, `repository`, `license`, `keywords`, `metadata`. Directory-listing fields Claude Code itself does not read: `icon`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl`, `termsOfServiceUrl`. Marketplace-facing metadata can live in the marketplace entry instead.
+- Behaviour: `defaultEnabled`, `engines` (minimum Claude Code version), `dependencies` (other plugins), `network` (declared hosts; it allows and blocks nothing), `userConfig` (values the user is asked for), `channels`.
+- Components: `skills`, `commands` (a path, a list, or an object map), `agents`, `hooks`, `mcpServers`, `lspServers`, `outputStyles`, `workflows`, and `experimental` holding `themes`, `monitors` and `evals`.
+- **How a component key combines with its default directory differs.** `skills` **adds** to the default `skills/` scan; `commands`, `agents`, `outputStyles`, `workflows`, `experimental.themes` and `experimental.monitors` **replace** theirs; `hooks`, `mcpServers` and `lspServers` **merge** with their default files.
+- **`agents` entries are `.md` files, never directories**: `claude plugin validate` rejects `"agents": "./agents/"` (2.1.346). To keep the default scan, leave the key out; to add files, list each one.
+- **`version` is a plain string, not checked against semver, and pins every install until it changes**: a plugin that sets it reaches existing users only when the string moves. If the marketplace entry and `plugin.json` both set it, `plugin.json` wins and `claude plugin validate` warns on a relative-path entry.
 
 ### Root tokens and runtime variables
 
@@ -59,6 +65,7 @@ When hand-authoring Copilot content, use the [Copilot CLI plugin contract](https
 | `${CLAUDE_PLUGIN_DATA}` | Claude | Persistent per-plugin data directory that survives updates |
 | `${CLAUDE_PROJECT_DIR}` | Claude | Project root |
 | `${PLUGIN_ROOT}` / `${PLUGIN_DATA}` | Agent Plugins 1.0 (VS Code also accepts `${PLUGIN_ROOT}` in Claude/Copilot formats) | Plugin root / data directory |
+| `${COPILOT_PLUGIN_ROOT}` / `${COPILOT_PLUGIN_DATA}` | Copilot CLI, which also exports `PLUGIN_ROOT` and `CLAUDE_PLUGIN_ROOT` to plugin hooks (1.0.26) | Plugin root / data directory |
 
 Claude exports its three as environment variables to hook, MCP and LSP processes. Prefer root tokens over absolute paths; install locations differ by platform, scope, and marketplace source.
 
@@ -92,8 +99,10 @@ Claude exports its three as environment variables to hook, MCP and LSP processes
 
 ### Consumer reach and fidelity
 
-Claude Code plugin facts last checked against 2.1.332 (2026-11-30). A Claude plugin marketplace reaches **Claude Code CLI, the Claude Desktop app, claude.ai's Cowork surface, and claude.ai Chat** — each loads a different subset ([platform support](https://claude.com/docs/plugins/platform-support)). Chat loads skills, loads commands as skills, and lists remote MCP servers on the plugin's Connectors tab; it ignores agents, hooks and local MCP servers. Cowork loads agents and hooks too. LSP servers, output styles, themes and settings load only in Claude Code, and a top-level `bin/` makes Chat and Cowork refuse the whole plugin. OpenAI now has a native plugin ecosystem with a shared ChatGPT/Codex directory; a Claude marketplace alone does not establish publication there. Follow [OpenAI's build and distribution contract](https://developers.openai.com/plugins/build/plugins), and verify each component's availability in the consuming surface.
+Claude Code plugin facts last checked against 2.1.346 (2026-12-14). A Claude plugin marketplace reaches **Claude Code CLI, the Claude Desktop app, claude.ai's Cowork surface, and claude.ai Chat** — each loads a different subset ([platform support](https://claude.com/docs/plugins/platform-support)). Chat loads skills, loads commands as skills, and lists remote MCP servers on the plugin's Connectors tab; it ignores agents, hooks and local MCP servers. Cowork loads agents and hooks too. LSP servers, output styles, themes and settings load only in Claude Code, and a top-level `bin/` makes Chat and Cowork refuse the whole plugin. OpenAI now has a native plugin ecosystem with a shared ChatGPT/Codex directory; a Claude marketplace alone does not establish publication there. Follow [OpenAI's build and distribution contract](https://developers.openai.com/plugins/build/plugins), and verify each component's availability in the consuming surface.
 
+- **Claude Code on the web (cloud sessions)** loads no plugin installed on a computer at user or local scope, and does not add the marketplaces a repository lists under `extraKnownMarketplaces`, because that needs the workspace trust dialog. Add the plugin to the claude.ai account at claude.ai/customize/plugins, then start a new session ([install](https://code.claude.com/docs/en/plugins/install), [loading](https://code.claude.com/docs/en/plugins/loading)). claude.ai plugins also reach Cowork.
+- **Third-party marketplaces do not auto-update by default.** Auto-update is off for every marketplace except Anthropic's own; a consumer turns it on per marketplace in `/plugin`.
 - **Cowork "Add marketplace"** takes a **Git repository** (`owner/repo` or an `https://…` git URL; GitLab/Bitbucket public too) — NOT a GitHub Pages / static `marketplace.json` URL (that is Claude Code CLI-only), and its UI exposes **no branch field** (tracks the default branch; pin versions at the plugin-source level instead).
 - **A marketplace added by direct `marketplace.json` URL cannot use relative-path sources** — Claude Code downloads only that file, so relative paths do not resolve. Use `github`, `url`, `npm` or `archive` sources for URL-based distribution.
 - **The default APM Claude bundle has reduced fidelity vs. `apm install`.** It carries **skills** (`skills` field accepts a directory) and **commands** (`commands` field; APM writes each `*.prompt.md` to `commands/` as `*.md`). It does NOT carry **instructions** (no plugin component — `apm pack` copies them in but Claude ignores them). **MCP servers** from `apm.yml` `dependencies.mcp` are packed into the bundle's `.mcp.json`, merged with any project-root `.mcp.json`, but `apm pack` drops every server's `env` and `headers`, `${VAR}` placeholders included, by design ([pack reference](https://github.com/microsoft/apm/blob/main/docs/src/content/docs/reference/cli/pack.md)): a server that needs a credential arrives without one. Passthrough keys such as `oauth` are kept since 0.39.4. **Hooks** are declared in the manifest (`"hooks": "./hooks.json"`), with the scripts they reference copied in and their `${CLAUDE_PLUGIN_ROOT}` paths rewritten. **Agents** load from the plugin's `agents/` directory or the `agents` field, subject to the ignored fields listed under [Component Types](#component-types). Use `apm install` where native deployment is needed, and verify that the installed APM version preserves the required behavior. These caveats do not describe every native plugin format.
@@ -133,7 +142,7 @@ my-plugin/
 1. Start with the smallest vertical slice (manifest + one skill).
 2. Load locally (`--plugin-dir` or equivalent install-from-source flow).
 3. Verify component discovery (skills, agents, hooks, MCP servers).
-4. After edits, run `/reload-plugins` for hooks, MCP and LSP; **restart the session** after skill, agent or monitor changes, which it does not reload.
+4. After edits, run `/reload-plugins`: it reloads skills, agents, hooks, plugin MCP servers and LSP servers (Claude Code). Restart the session for a monitor that changed mid-session; in `-p`, SDK and desktop sessions the reload does not connect or disconnect plugin MCP servers, and a reload that changes MCP tools needs `--force`.
 5. Validate behavior with representative tasks and failure cases.
 6. Package only after local validation passes.
 
@@ -149,7 +158,7 @@ my-plugin/
 - Manifest contains required identity fields and valid naming.
 - Component paths are valid, relative, and exist; root tokens used instead of absolute or user-home paths.
 - Plugin is tested locally before any distribution step.
-- Versioning follows semver and is bumped for publishable changes.
+- `version` changes with every publishable change: Claude Code does not check it against semver, but an install stays on the old string until it moves. Set it in `plugin.json` or the marketplace entry, not both.
 - Hooks/MCP components were reviewed as executable trust boundaries.
 - Bundle does not flood the consumer's skill-discovery budget.
 

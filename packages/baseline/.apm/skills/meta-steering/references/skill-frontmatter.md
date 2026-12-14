@@ -63,6 +63,10 @@ paths:
   - "playwright.config.*"
 ```
 
+**`model` (Claude Code)** applies only when the user runs the skill as `/name`. When Claude invokes it on its own, or in plan or auto mode, the session keeps its model; with `context: fork` it is the forked subagent's model. Do not rely on it to route autonomous use to a cheaper model.
+
+**`hooks` (Claude Code)** in skill, command or agent frontmatter cannot approve a tool call in auto mode: since 2.1.345 auto mode ignores their approvals, while hooks in settings and plugins still approve.
+
 **`context: fork` (Claude Code; VS Code, experimental)** — run the skill body as an isolated subagent instead of loading it inline:
 
 ```yaml

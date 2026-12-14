@@ -49,7 +49,9 @@ One `*.agent.md` serves every target, so every key reaches every Copilot runtime
 - `model` takes one model ID or an ordered list, tried until one is available; when none is, the agent falls back to the session model with a notice. `model-policy: required` deselects the agent instead. `reasoning-effort` takes `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`.
 - `model` and `tools` are shared with Claude; see [Model field](#model-field) and [Tools field](#tools-field). In marketplace bundles both reach Copilot from a rendered copy instead ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)).
 
-**Compatibility only:** VS Code documents `argument-hint`, `agents`, `user-invocable`, `disable-model-invocation`, `target` (`vscode` / `github-copilot`), `handoffs`, and Local-only `hooks`. Cloud ignores `argument-hint` and `handoffs`; `mcp-servers` is not used by IDE agents. Fields absent from the CLI table are unestablished there, not automatically invalid or destructive. Do not add VS Code-only fields for new CLI behavior.
+- Also read by the CLI, though not in its reference table: `skills` (preloaded into the agent's context; 1.0.108 warns when a listed skill is missing), agent-scoped `hooks` (`command` and `http`, CLI only, 1.0.97) and `deferred-tool-loading` (1.0.52; plugin agents since 1.0.79). The packer's Copilot copy does not carry them yet.
+
+**Compatibility only:** VS Code documents `argument-hint`, `agents`, `user-invocable`, `disable-model-invocation`, `target` (`vscode` / `github-copilot`), `handoffs` and `hooks` (Local and Copilot harnesses). `argument-hint`, `agents` and `handoffs` work only in the **Local** harness, which is deprecated since VS Code 1.146 and removed in February 2027; the Copilot harness, the default since 1.143, rejects them, as it does tool sets and `#tool:` / `#file:` references. Converting an agent for the Copilot harness, VS Code does not forward `model-policy`, `mcp-servers`, `github`, `deferred-tool-loading`, `strict-tools-list` or `include-custom-instructions` ([custom agent file reference](https://github.com/microsoft/vscode-docs/blob/main/docs/agents/reference/custom-agent-file-reference.md)). Cloud ignores `argument-hint` and `handoffs`; `mcp-servers` is not used by IDE agents. Fields absent from the CLI table are unestablished there, not automatically invalid or destructive. Do not add VS Code-only fields for new CLI behavior.
 
 **Claude Code contract** (do not infer Copilot behavior from it):
 - `model` is a shared key with different value conventions; see [Model field](#model-field)
@@ -131,7 +133,7 @@ The body is the agent's durable operating contract. Well-structured bodies inclu
 
 So pass every task fact the subagent needs in the delegation prompt, and repeat critical constraints, tool rules and output expectations in the agent file itself.
 
-**Degrade gracefully.** A body that names a runtime-specific tool (`#tool:vscode/askQuestions`, `#tool:agent/runSubagent`, `#tool:todo`) must say what to do where it is absent. Claude Code removes `AskUserQuestion`, `EnterPlanMode` and `ExitPlanMode` from every subagent, so a subagent that "asks the user" has to return its questions in the final report instead.
+**Degrade gracefully.** A body that names a runtime-specific tool (`#tool:vscode/askQuestions`, `#tool:agent/runSubagent`, `#tool:todo`) must say what to do where it is absent; `#tool:` references work only in VS Code's Local harness, which is removed in February 2027. Claude Code removes `AskUserQuestion`, `EndConversation`, `EnterPlanMode` and `ExitPlanMode`, among others, from every subagent, so a subagent that "asks the user" has to return its questions in the final report instead.
 
 ## Good vs Bad Examples
 
@@ -189,7 +191,7 @@ Match tools to responsibilities (least privilege). Large tool surfaces degrade t
 
 The recommended pattern is **prompt-based orchestration**: the orchestrator defines a step-by-step workflow in natural language, delegates each step to a named agent, and passes the task facts that agent needs.
 
-- **Spawn tool:** Claude Code `Agent`, VS Code `agent` / `runSubagent`, Copilot CLI `task`. Do not add it via `tools:` in a dual-deployed file; all three expose it by default. Restrict which agents VS Code may call with `agents:`.
+- **Spawn tool:** Claude Code `Agent`; Copilot CLI and VS Code's Copilot harness `task`; VS Code's Local harness `agent` / `runSubagent` (deprecated, removed February 2027). Do not add it via `tools:` in a dual-deployed file; every harness exposes it by default. Only the Local harness restricts which agents may be called, with `agents:`.
 - **Depth:** Claude Code allows subagents to spawn their own "up to three layers below the main conversation", then withholds `Agent`. Keep chains shallow, and write the fallback for when the spawn tool is missing (do the work in-thread).
 - **Tool ceiling:** Claude subagents "inherit the built-in tools and MCP tools available in the main conversation", narrowed by filters; nothing a subagent lists can exceed that pool.
 - **Not** for large-scale data processing or pipelines beyond ~5-10 sequential steps — each invocation adds latency and context overhead.

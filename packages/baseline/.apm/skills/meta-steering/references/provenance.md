@@ -4,6 +4,8 @@
 
 One convention for every file type this guide covers: skills, agents, instructions, prompts, and the reference pages a skill ships. Provenance lives under `metadata.provenance` in the file's frontmatter and nowhere else, as a mapping that holds `adaptedFrom`, `authoritativeSpec` or both, and no other key. A block placed or spelt any other way is not read as provenance, and this repository's `licences` gate rejects it. What a skill adds for its bundled files (reference pages, scripts, assets) is in [skill-structure.md](./skill-structure.md#provenance-on-bundled-files).
 
+**A deliberate divergence from the Agent Skills spec.** The [spec](https://github.com/agentskills/agentskills/blob/main/docs/specification.mdx) types `metadata` as a map from string keys to string values; `metadata.provenance` nests lists and objects inside it. That is chosen, not overlooked: provenance has to travel inside the file it describes, and `metadata` is the one key every harness passes through without reading. A validator that enforces the spec's value type would reject these files. The harnesses the bundles target load them: Claude Code 2.1.346 and Pi 1.10.0 both listed the travel skills, whose `SKILL.md` files carry the block, on 2026-12-14.
+
 ## Keys
 
 Two keys with different jobs:
