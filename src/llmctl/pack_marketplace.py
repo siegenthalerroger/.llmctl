@@ -43,7 +43,15 @@ from typing import Literal, NamedTuple, assert_never
 
 import typer
 
-from . import check_frontmatter, gen_notices, harness_layout, pi_package, provenance, workspace
+from . import (
+    check_frontmatter,
+    check_references,
+    gen_notices,
+    harness_layout,
+    pi_package,
+    provenance,
+    workspace,
+)
 from . import versions as versionlib
 from .workspace import Catalogue, Log, WorkspaceError
 
@@ -286,6 +294,23 @@ def apply_display_name(bundle_dir: Path, display_name: str | None) -> None:
         return
     manifest = harness_layout.read_claude_manifest(bundle_dir)
     manifest["displayName"] = display_name
+    harness_layout.write_json(bundle_dir / ".claude-plugin" / "plugin.json", manifest)
+
+
+def apply_plugin_dependencies(bundle_dir: Path, dependencies: Sequence[str]) -> None:
+    """Declare the sibling plugins a package depends on in its Claude manifest.
+
+    Bare names, so Claude Code resolves each in this same marketplace and
+    accepts any version: a version range resolves against `<name>--v<version>`
+    tags, and releases here are tagged `<name>@<version>`. The other harnesses
+    have no dependency field (Agent Plugins 1.0, Codex, Copilot CLI), so the
+    root and Codex manifests leave it out and README.marketplace.md states the
+    requirement instead.
+    """
+    if not dependencies:
+        return
+    manifest = harness_layout.read_claude_manifest(bundle_dir)
+    manifest["dependencies"] = list(dependencies)
     harness_layout.write_json(bundle_dir / ".claude-plugin" / "plugin.json", manifest)
 
 
@@ -574,6 +599,9 @@ class Packer:
         if not relocate_manifest(bundle_dir):
             raise PackError(f"{package.name}: packed bundle has no plugin.json")
         apply_display_name(bundle_dir, display_name)
+        apply_plugin_dependencies(
+            bundle_dir, check_references.declared_dependencies(package.manifest)
+        )
         carried = add_licenses(
             self.root,
             bundle_dir,

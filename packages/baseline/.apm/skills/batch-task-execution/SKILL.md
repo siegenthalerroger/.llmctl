@@ -2,6 +2,8 @@
 name: "batch-task-execution"
 description: "Plans and runs a batch of tasks from a todo list, a backlog or a request with several items, confirming the list, parallelising safely and catching overlapping changes. Use when asked to work through a list of tasks, to start several subagents in parallel, or to tackle several items at once. Not for a single task, and not for research fan-out — use complex-research."
 metadata:
+  # Agents from other packages, named only where the text says what to do without them.
+  softReferences: [code-reviewer, ux-expert]
   provenance:
     adaptedFrom:
       - url: "https://github.com/obra/superpowers/blob/main/skills/subagent-driven-development/SKILL.md"
@@ -96,7 +98,7 @@ Require every dispatch to close with one of four statuses, and handle each diffe
 Review the diff the task produced, not the whole tree. Run two stages, in this order:
 
 1. **Spec compliance** — does the result do what the brief asked, with nothing missing and nothing extra? Check against the brief, not against your memory of the request.
-2. **Quality** — tests, existing patterns, maintainability. Dispatch the *Code Reviewer* agent for code changes.
+2. **Quality** — tests, existing patterns, maintainability. For code changes, dispatch the *Code Reviewer* agent if it is available; otherwise review the diff against the same criteria yourself, or with a fresh executor briefed as a reviewer.
 
 Stage 1 first: quality feedback on work that solves the wrong problem is wasted.
 
@@ -127,7 +129,7 @@ At the cap, rule explicitly on every finding still open:
 ### When the agent's value is the conversation, not just the output
 
 - Do **not** run conversational agents as subagents when design decisions require user input
-- Instead, present the task to the user and recommend they invoke the agent directly (e.g. "This needs UX discovery — switch to the UX Expert agent to work through it interactively")
+- Instead, present the task to the user and recommend they invoke the agent directly (e.g., where a UX Expert agent is installed: "This needs UX discovery — switch to the UX Expert agent to work through it interactively")
 - If multiple conversational tasks exist, list them for the user and let them sequence the conversations
 
 ### When subagent delegation is acceptable

@@ -15,7 +15,14 @@ from pathlib import Path
 
 import typer
 
-from . import check_frontmatter, check_licenses, gen_notices, pack_marketplace, workspace
+from . import (
+    check_frontmatter,
+    check_licenses,
+    check_references,
+    gen_notices,
+    pack_marketplace,
+    workspace,
+)
 from . import commits as commitlib
 from . import gates as gatelib
 from .gates import Context, Gate, Need, Outcome, fail, ok, skip
@@ -121,6 +128,23 @@ def gate_frontmatter(ctx: Context) -> Outcome:
         check_frontmatter.summary(report),
         warnings=[{"file": f, "message": m} for f, m in report.warnings],
     )
+
+
+def gate_references(ctx: Context) -> Outcome:
+    """Does every skill or agent a package's steering names come with the package?
+
+    Only the package itself and the plugins in its `pluginDependencies` are
+    sure to be installed beside it; a name only another package carries must
+    be declared or marked soft.
+    """
+    report = check_references.check(ctx.repo)
+    if report.errors:
+        shown = "; ".join("{}: {}".format(*pair) for pair in report.errors[:2])
+        return fail(
+            f"{len(report.errors)} unresolved reference(s): {shown[:250]}",
+            errors=[{"file": f, "message": m} for f, m in report.errors],
+        )
+    return ok(f"checked {report.checked} file(s)")
 
 
 def gate_commits(ctx: Context) -> Outcome:
@@ -258,6 +282,11 @@ GATES = [
         gate_tooling,
     ),
     Gate("frontmatter", "customization frontmatter conventions", gate_frontmatter),
+    Gate(
+        "references",
+        "every skill or agent a package names is its own or a declared dependency's",
+        gate_references,
+    ),
     Gate(
         "commits",
         "conventional commits since --since",
