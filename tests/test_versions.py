@@ -9,7 +9,7 @@ import unittest
 from collections.abc import Sequence
 from pathlib import Path
 
-from llmctl import agent_render, harness_layout, pack_marketplace, release, release_notes, workspace
+from llmctl import agent_render, harness_layout, pack_marketplace, release_notes, workspace
 from llmctl import versions as versionlib
 from llmctl.bundle_inputs import ServerPlugin
 from llmctl.workspace import WorkspaceError
@@ -196,7 +196,7 @@ class TagPlanTest(_TaggedPackages):
 
     def tag_plan(self, name: str) -> versionlib.Plan:
         package = next(p for p in workspace.packages(self.root, ref="HEAD") if p.name == name)
-        return release.tag_plan(self.root, package, f"{name}@2026.1.2")
+        return release_notes.tag_plan(self.root, package, f"{name}@2026.1.2")
 
     def test_a_restricted_agent_was_released_for_the_server_change(self) -> None:
         plan = self.tag_plan("a")
@@ -354,7 +354,7 @@ class LayoutChangePlanTest(_TaggedPackages):
         self.retag("c", layout=0)
         release_tag(self.root, "c", "2026.1.2")
         package = next(p for p in workspace.packages(self.root, ref="HEAD") if p.name == "c")
-        plan = release.tag_plan(self.root, package, "c@2026.1.2")
+        plan = release_notes.tag_plan(self.root, package, "c@2026.1.2")
         self.assertEqual(
             plan.reason, versionlib.LayoutChange(previous=0, current=harness_layout.LAYOUT)
         )

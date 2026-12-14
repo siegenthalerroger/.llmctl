@@ -137,7 +137,7 @@ Commits are **conventional**:
 
 The gate lints a range, not all of history: CI passes the pull request's base (and its title), and a run with no range reports the gate skipped rather than inventing one. Locally: `uv run llmctl-check --repo . --since origin/main`.
 
-**Prose for the release notes goes in the pull request body**, under a `## Release notes` heading. The release copies that section, and only that section, into the GitHub release of every package the pull request touched; ordinary review discussion in the same body stays out.
+**Prose for the release notes goes in the pull request body**, under a `## Release notes` heading. The release copies that section, and only that section, into the GitHub release of every package the pull request touched; ordinary review discussion in the same body stays out. The same notes are recorded in the release tag's annotation, and the marketplace's generated `CHANGELOG.md` is rebuilt from those annotations on every pack, the newest releases of each package first ([changelog.py](src/llmctl/changelog.py)). That is the only place a consumer of the marketplace, or of a private workspace that cannot publish release pages, sees them. Tags cut before notes were recorded get theirs rebuilt from the commits.
 
 ## Releasing
 

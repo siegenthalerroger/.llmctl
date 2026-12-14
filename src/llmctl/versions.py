@@ -122,23 +122,42 @@ LAYOUT_TRAILER = "Packer-Layout"
 _LAYOUT_RE = re.compile(rf"^{LAYOUT_TRAILER}: (\d+)$", re.MULTILINE)
 
 
-def tag_message(name: str, version: str) -> str:
-    """The annotation of a release tag: the release, and the packer layout it was packed with."""
-    return f"{name} {version}\n\n{LAYOUT_TRAILER}: {harness_layout.LAYOUT}"
+def tag_message(name: str, version: str, notes: str = "") -> str:
+    """The annotation of a release tag: the release, its notes, and the packer layout.
+
+    The notes ride along so the marketplace changelog can be rebuilt from tags
+    alone, pull request prose included, in a workspace that cannot publish a
+    release page. The layout trailer stays last, where `layout_of` reads it.
+    """
+    body = f"{notes.strip()}\n\n" if notes.strip() else ""
+    return f"{name} {version}\n\n{body}{LAYOUT_TRAILER}: {harness_layout.LAYOUT}"
 
 
-def layout_of(repo: Path | str, tag: str) -> int:
-    """The packer layout `tag` records; 0 for a tag cut before layouts were recorded.
+def annotation(repo: Path | str, tag: str) -> str | None:
+    """The message of an annotated `tag`; None for a lightweight one.
 
     A lightweight tag has no annotation of its own (`%(contents)` would be the
-    commit message), so it counts as unrecorded.
+    commit message), so it has none to report.
     """
     out = git(["for-each-ref", f"refs/tags/{tag}", "--format=%(objecttype)%00%(contents)"], repo)
     kind, _, contents = out.partition("\0")
-    if kind != "tag":
-        return 0
-    found = _LAYOUT_RE.search(contents)
-    return int(found[1]) if found else 0
+    return contents if kind == "tag" else None
+
+
+def layout_of(repo: Path | str, tag: str) -> int:
+    """The packer layout `tag` records; 0 for a tag cut before layouts were recorded."""
+    found = _LAYOUT_RE.findall(annotation(repo, tag) or "")
+    return int(found[-1]) if found else 0
+
+
+def notes_of(repo: Path | str, tag: str) -> str:
+    """The release notes `tag` records; "" for a tag cut before notes were recorded."""
+    contents = annotation(repo, tag) or ""
+    body = contents.partition("\n")[2]
+    trailers = list(_LAYOUT_RE.finditer(body))
+    if trailers:
+        body = body[: trailers[-1].start()]
+    return body.strip()
 
 
 def layout_forcing_rerelease(repo: Path | str, tag: str) -> LayoutChange | None:

@@ -16,8 +16,9 @@ across a `..` boundary:
                   package's apm.yml, copy the other `*.marketplace.*`
                   sources, delete everything that is not expected output,
                   collect the bundles' always-on instructions into
-                  ALWAYS_ON_INSTRUCTIONS.md, write the Pi package (package.json,
-                  pi/agents/ and pi/extensions/), `apm pack`, regenerate the notices
+                  ALWAYS_ON_INSTRUCTIONS.md and CHANGELOG.md, write the Pi package
+                  (package.json, pi/agents/ and pi/extensions/), `apm pack`,
+                  regenerate the notices
 
 Nothing there is authored: `sync()` deletes whatever the two phases did not
 produce, which is what lets a release commit the whole tree with `git add -A`.
@@ -38,18 +39,21 @@ import tarfile
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal, NamedTuple, assert_never
 
 import typer
 
 from . import (
+    changelog,
     check_frontmatter,
     check_references,
     gen_notices,
     harness_layout,
     pi_package,
     provenance,
+    release_notes,
     workspace,
 )
 from . import versions as versionlib
@@ -69,6 +73,7 @@ TOP_LEVEL = frozenset(
         "LICENSES",
         "THIRD-PARTY-NOTICES.md",
         "ALWAYS_ON_INSTRUCTIONS.md",
+        changelog.CHANGELOG,
         "plugins",
     }
     | pi_package.ROOT_ENTRIES
@@ -873,6 +878,7 @@ def pack_all(
     repack: set[str],
     *,
     scratch: Path,
+    releases: Sequence[changelog.Entry] = (),
     log: Log = print,
 ) -> PackReport:
     """Bring `marketplace` to the state `versions` describes, from the tree at `root`.
@@ -881,7 +887,8 @@ def pack_all(
     `versions` maps every package name to the version its bundle must carry;
     `repack` names the ones to pack afresh. A package outside `repack` whose
     bundle is missing is packed anyway -- that is what heals a marketplace whose
-    push failed after the workspace was tagged.
+    push failed after the workspace was tagged. `releases` is what CHANGELOG.md
+    lists (`changelog.history`); the tree has no tags of its own to read.
     """
     root, marketplace, scratch = Path(root), Path(marketplace), Path(scratch)
     inputs = read_pack_inputs(root)
@@ -926,6 +933,7 @@ def pack_all(
     for entry in removed:
         log(f"[sync] removed {entry}")
     write_always_on_instructions(marketplace, bundles)
+    changelog.write(marketplace, releases)
     try:
         pi_package.write_pi_agents(marketplace, bundles, log=log)
         extensions = pi_package.write_pi_extensions(
@@ -979,6 +987,18 @@ def version_map(ws: Path, root: Path, plans: Sequence[versionlib.Plan]) -> dict[
     return versions
 
 
+def preview_history(
+    ws: Path, root: Path, plans: Sequence[versionlib.Plan]
+) -> list[changelog.Entry]:
+    """What a local pack's changelog lists: the tagged releases, plus each planned
+    one as its notes would read without a GitHub token, dated today."""
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
+    pending = {
+        p.name: changelog.Entry(p.name, p.next, today, release_notes.build(p)) for p in plans
+    }
+    return changelog.history(ws, workspace.packages(root), pending=pending)
+
+
 def main(
     repo: Path = workspace.REPO_OPTION,
     marketplace: Path = workspace.MARKETPLACE_OPTION,
@@ -1014,7 +1034,14 @@ def main(
                     print(f"[{state}] {name} {versions[name]}")
                 print("\n[dry-run] no files written")
                 return
-            pack_all(root, marketplace, versions, repack, scratch=scratch)
+            pack_all(
+                root,
+                marketplace,
+                versions,
+                repack,
+                scratch=scratch,
+                releases=preview_history(ws, root, plans),
+            )
     except (PackError, WorkspaceError) as exc:
         raise workspace.die(exc) from None
 
