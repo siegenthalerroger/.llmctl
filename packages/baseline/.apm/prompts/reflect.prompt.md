@@ -1,6 +1,6 @@
 ---
 name: "reflect"
-description: "Reflects on the current conversation and folds the learnings back into the steering files that produced them, tracing a file to its real source when it arrived from a plugin marketplace rather than this repo. ALWAYS invoke when asked to self-improve, capture a lesson, or stop a mistake from recurring after a conversation went wrong. Do not edit steering files ad hoc and never write a fix into an installed copy — route every improvement through this prompt to the source the copy was packed from."
+description: "Reflects on the current conversation and folds what it taught back into the steering files that produced the behaviour, tracing a file installed from a plugin marketplace to the source it was packed from. Use when asked to self-improve, capture a lesson or stop a mistake from recurring after a conversation went wrong. Not for editing an installed copy — every fix goes to the source."
 agent: agent
 argument-hint: "optional: the mistake or lesson to capture"
 ---

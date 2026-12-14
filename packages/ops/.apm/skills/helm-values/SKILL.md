@@ -1,6 +1,6 @@
 ---
 name: "helm-values"
-description: "Authoring values.yaml in Helm charts with mandatory helm-docs documentation comments and helm-schema type annotations. ALWAYS invoke when creating or editing values.yaml, adding value descriptions, generating values.schema.json or README docs, setting up helm-docs/helm-schema pre-commit hooks, or reviewing values for missing annotations. Do not add or edit a values.yaml entry without this skill — every value needs its annotation; for chart structure use helm-charts, for templates/ use helm-templates. Keywords: helm, values.yaml, helm-docs, helm-schema, values.schema.json, annotations, documentation, schema, pre-commit."
+description: "Authors values.yaml in Helm charts with the helm-docs comment and helm-schema annotation every value needs, and generates values.schema.json and the README from them. Use when creating or editing values.yaml, documenting values, setting up helm-docs or helm-schema pre-commit hooks, or reviewing values for missing annotations. Not for chart structure — use helm-charts; not for templates/ — use helm-templates."
 metadata:
   provenance:
     authoritativeSpec:

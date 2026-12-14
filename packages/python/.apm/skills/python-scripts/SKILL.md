@@ -1,6 +1,6 @@
 ---
 name: "python-scripts"
-description: "Single-file Python script discipline: PEP 723 inline script metadata as the only way a script declares its dependencies, an executable shebang, locking for reproducibility, argument/stream/exit-code conventions, and the criteria for graduating a script into a project. ALWAYS invoke before creating or editing a standalone .py file that is run rather than imported — automation, a one-off, a tool, a CI helper. Do not write a script that assumes pre-installed packages, ships a sidecar requirements.txt, or tells the user to install anything globally. Runner-agnostic: uv is the default, but any PEP 723-aware runner satisfies the rule. Conventions for the code inside the script belong to `python-standards`; multi-file project tooling to `modern-python`. Keywords: script, standalone, one-off, automation, shebang, PEP 723, inline metadata, uv run, pipx, cli, argparse, exit code."
+description: "Single-file Python script discipline: PEP 723 inline metadata as the only way a script declares dependencies, an executable shebang, locking, argument, stream and exit-code conventions, and when a script should become a project. Use before creating or editing a standalone .py file that is run rather than imported — automation, a one-off, a tool or a CI helper — so it needs no pre-installed packages, requirements.txt or global install; uv is the default runner. Not for the code inside the script — use python-standards; not for multi-file project tooling — use modern-python."
 metadata:
   provenance:
     authoritativeSpec:

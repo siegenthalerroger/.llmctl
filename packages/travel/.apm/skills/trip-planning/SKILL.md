@@ -1,6 +1,6 @@
 ---
 name: "trip-planning"
-description: "Runs a trip from a vague idea to a booked plan: intake, a mandatory destination-timing check before dates are fixed, two or three positioned options, logistics, itinerary, and a reservation tracker with deadlines. ALWAYS invoke when asked to plan, research, cost or book a trip, holiday, city break or multi-stop journey, and before recommending destinations or dates. Do not price, recommend or book anything before the timing check has run and the traveller has said what booking authority is being given — an agent that books on assumed authority spends real money on non-refundable inventory. Keywords: plan a trip, trip planning, travel planning, holiday, vacation, city break, itinerary, where should I go, when should I go, book flights, book hotel, travel budget, multi-stop, road trip, honeymoon, family holiday."
+description: "Takes a trip from a vague idea to a booked plan: intake, the destination-timing check before dates are fixed, two or three positioned options, logistics, itinerary and a reservation tracker with deadlines. Use when asked to plan, research, cost or book a trip, holiday, city break, road trip or multi-stop journey, and before recommending destinations or dates, including when someone only asks where they should go. Do not price or book anything before the timing check and before the traveller says what booking authority they give. Not for a single entry-rule question — use travel-entry-requirements."
 metadata:
   provenance:
     adaptedFrom:

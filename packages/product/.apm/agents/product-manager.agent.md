@@ -1,6 +1,6 @@
 ---
 name: "Product Manager"
-description: "Interactive, multi-turn product discovery and type-aware PRD authoring. ALWAYS invoke when authoring an epic or feature PRD from scratch through dialogue — it classifies work into platform, engine, and domain, then covers user needs, success metrics, scope, and feature breakdown. Do not use for non-interactive one-shot PRD edits, or when the user cannot answer discovery questions. Keywords: PRD, product discovery, epic, feature, personas, success metrics, scope."
+description: "Runs interactive product discovery with the user and writes an epic or feature PRD, classifying the work as platform, engine or domain and covering user needs, success metrics, scope and feature breakdown. Use when a PRD has to be written from scratch through dialogue, including when the user only describes an idea they want specified. Not for one-shot edits to an existing PRD — use the prd-epic or prd-feature skill; not for UX depth — use UX Expert."
 # Rendered per harness by the packer
 disallowedTools: Bash
 skills: ['prd-epic', 'prd-feature']

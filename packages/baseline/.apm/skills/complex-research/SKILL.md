@@ -1,6 +1,6 @@
 ---
 name: "complex-research"
-description: "Guidelines for delegating complex research tasks that need multi-source investigation, synthesis, and comprehensive analysis. ALWAYS invoke when research needs extensive web searches, documentation queries, repository exploration, or cross-referencing multiple sources — delegate to a researcher agent rather than researching inline. Do not run a large multi-source investigation in the main thread without this skill. Keywords: research, multi-source, synthesis, delegate, investigation, cross-reference."
+description: "Delegates research that needs many sources — web searches, documentation, repositories — to a researcher agent and turns its findings into a synthesis. Use when a question needs cross-referenced sources, a comparison of options or an investigation too large to run inline, including when the user just asks which option is best. Not for a lookup one source answers — answer it directly; not for running a list of unrelated tasks — use batch-task-execution."
 ---
 
 # Complex Research Delegation

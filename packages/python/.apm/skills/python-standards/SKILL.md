@@ -1,6 +1,6 @@
 ---
 name: "python-standards"
-description: "Authoring conventions for Python source: typing discipline, data modelling, module and API boundaries, error handling, resource and subprocess safety, logging, and concurrency choice. ALWAYS invoke when writing, reviewing or refactoring .py files — modules, packages, tests, or the body of a script. Covers how the code reads, not how the project is tooled: uv/pyproject setup, linter and type-checker configuration, packaging, CI and migration off pip/Poetry belong to the `modern-python` skill; single-file script mechanics and PEP 723 inline metadata belong to `python-scripts`. Do not write or review Python without this skill. Keywords: python, typing, type hints, annotations, dataclass, protocol, exceptions, pathlib, asyncio, logging, subprocess, docstring, api design."
+description: "Authoring conventions for Python source: typing, data modelling, module and API boundaries, error handling, resource and subprocess safety, logging and the choice of concurrency model. Use when writing, reviewing or refactoring .py files — modules, packages, tests or the body of a script. Not for project tooling — uv and pyproject setup, linters, type-checker configuration, packaging, CI — use modern-python; not for single-file script mechanics or PEP 723 metadata — use python-scripts."
 metadata:
   provenance:
     authoritativeSpec:

@@ -1,6 +1,6 @@
 ---
 name: prd-feature
-description: "Creates type-aware Feature PRDs derived from a parent epic (platform, engine, domain). ALWAYS invoke when writing or auditing a feature-level PRD so personas, workflows, requirements, and UX depth inherit the parent epic's type. Do not draft a Feature PRD without this skill — for the parent epic-level PRD use prd-epic. Keywords: PRD, feature, epic, persona, workflow, requirements, UX."
+description: "Writes and reviews feature-level PRDs derived from a parent epic, so personas, workflows, requirements and UX depth inherit the epic's type (platform, engine or domain). Use when drafting or auditing a feature PRD, or when one feature of an epic needs its requirements specified. Not for the parent epic — use prd-epic; not for UX discovery through dialogue — use the UX Expert agent."
 metadata:
   provenance:
     adaptedFrom:

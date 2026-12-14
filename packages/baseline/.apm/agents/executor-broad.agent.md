@@ -1,6 +1,6 @@
 ---
 name: "Executor (Broad)"
-description: "Execution agent for well-specified work spanning multiple components, systems, or files — code, configuration, IaC, documentation, or specs. ALWAYS invoke for cross-cutting refactors, migrations, bulk rewrites, and multi-file changes that need sustained reasoning across a large surface. Do not use for tightly-scoped single-component edits (use Executor (Focused)) or for unspecified work that needs a plan first (use the Plan agent). Keywords: implement, refactor, migrate, restructure, bulk edit, multi-component, cross-cutting, large change."
+description: "Carries out well-specified work that spans several components, systems or many files — code, configuration, infrastructure as code, documentation or specs. Use for cross-cutting refactors, migrations, bulk rewrites, restructures and multi-file changes that need sustained reasoning across a large surface. Not for a change inside one component — use Executor (Focused); not for work without a plan yet — use Plan."
 # Invocation (decision table: meta-steering agent-frontmatter.md#invocation)
 user-invocable: false
 # Rendered per harness by the packer

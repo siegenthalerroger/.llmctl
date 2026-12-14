@@ -1,6 +1,6 @@
 ---
 name: "colour"
-description: "Derives colour palettes from perceptual reasoning — lightness, chroma and hue as separable axes — rather than from named harmony rules or handed-over values, and covers how colours alter each other in combination and what a combination makes a viewer feel. ALWAYS invoke before choosing, naming, adjusting or judging any colour, palette or colour token, and when encoding data by colour. Owns colour-vision-deficiency and contrast verification for every medium; it does not cover layout, type, print production or projection. Do not pick a hex value, apply a complementary or triadic scheme, or eyeball a contrast ratio without this skill. Keywords: colour, color, palette, hue, chroma, saturation, lightness, contrast, accessibility, colour blindness, OKLCH, accent, neutrals, theme, dark mode."
+description: "Derives colour palettes from perceptual reasoning — lightness, chroma and hue as separate axes — rather than named harmony rules, and covers how colours affect each other and the viewer, with colour-vision-deficiency and contrast checks for every medium. Use before choosing, naming, adjusting or judging any colour, palette, theme, dark mode or colour token, and when encoding data by colour. Not for layout, type, print production or projection — use layout, typography or presentation."
 metadata:
   provenance:
     adaptedFrom:

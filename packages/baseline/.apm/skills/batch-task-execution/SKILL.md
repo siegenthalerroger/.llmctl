@@ -1,6 +1,6 @@
 ---
 name: "batch-task-execution"
-description: "Guidelines for planning and executing batches of tasks from todo lists, backlogs, or multi-item requests. ALWAYS invoke when asked to work through a list of tasks, start multiple sub-agents in parallel, or tackle several items at once. Do not fan out sub-agents or start a multi-item batch without this skill — it covers task confirmation, parallelisation, and overlap detection. Keywords: batch, todo list, backlog, parallel, sub-agents, multi-item, overlap."
+description: "Plans and runs a batch of tasks from a todo list, a backlog or a request with several items, confirming the list, parallelising safely and catching overlapping changes. Use when asked to work through a list of tasks, to start several subagents in parallel, or to tackle several items at once. Not for a single task, and not for research fan-out — use complex-research."
 metadata:
   provenance:
     adaptedFrom:
