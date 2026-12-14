@@ -218,7 +218,7 @@ What each route delivers, observed on 2026-12-14 with APM 0.40.3 and the packer 
 | Claude Code, `apm install` | Carried, `onFailure` kept | `.claude/settings.json` |
 | Codex, plugin | Dropped | The bundle declares no `extensions.com.openai.hooks` (TODO 3l) |
 | Codex, `apm install` | Carried, `onFailure` kept | `.codex/hooks.json`; needs trust in `/hooks`. Not run in a Codex session, and Codex's shell and `apply_patch` payloads are read as documented, not observed |
-| Copilot CLI, plugin | Degraded | `com.github.copilot/hooks/hooks.json` keeps the matcher but not `onFailure` (a command `preToolUse` error denies anyway; a timeout allows). No plugin hook has fired in a Copilot probe yet (TODO 3n) |
+| Copilot CLI, plugin | Degraded | `com.github.copilot/hooks/hooks.json` keeps the matcher; Copilot has no failure-policy field, so there is no `onFailure` to carry: a crash or non-zero exit still denies, a timeout allows. No plugin hook has fired in a Copilot probe yet (TODO 3n) |
 | Copilot CLI, `apm install` | Dropped from `.github/hooks/` | APM 0.40.3 skips a matcher group for Copilot, with a warning. Copilot also reads `.claude/settings.json`, so a Claude-target install may reach it there; not observed. The matchers stay deliberately: without them every tool call on every harness would start an interpreter |
 | Pi | Not yet | Depends on the packer translating command hooks into a Pi extension (pull request #47) |
 
