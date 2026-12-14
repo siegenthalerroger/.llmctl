@@ -152,7 +152,7 @@ APM will not translate a key per target (microsoft/apm #3324 for `model`, #2483 
 |---|---|---|
 | Claude Code | APM's `commands/<name>.md` and the skill | No: given a command and a skill of one name in a plugin, Claude Code 2.1.346 lists one `/<plugin>:<name>` and runs the command (probed with `--plugin-dir`), so `commands/` stays |
 | Copilot CLI and app | the skill; `com.github.copilot/commands/` is no longer written | No. Skills are slash-invocable with arguments and `disable-model-invocation` is honoured (changelog); not run live |
-| Codex | the skill, hidden from the model; the user invokes it by name | No |
+| Codex | the skill, hidden from the model; the user invokes it as `$<plugin>:<name>` | No. On 0.177.4 the skill was absent from the model's catalogue, `$llmctl-baseline:reflect` loaded its body, and a bare `$reflect` did not resolve |
 | VS Code | the skill | No |
 | Pi | the prompt template from `commands/` and the skill (`/skill:<name>`) | **Yes**, until the Pi package excludes the generated skills |
 

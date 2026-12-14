@@ -105,7 +105,7 @@ codex plugin list
 
 Start a new Codex session after installation. Within a session, `/plugins` opens the plugin browser.
 
-`llmctl-baseline` adds its [always-on instructions](#always-on-instructions) with a session-start hook, and Codex runs a plugin's hook only after you approve it. Open `/hooks`, choose **Session start**, select the `llmctl-baseline` hook marked *new* and trust it, then start a new session. Codex asks again after every update of the plugin, because the approval covers the plugin's exact files; until you approve it, the hook does not run and nothing else changes.
+`llmctl-baseline` adds its [always-on instructions](#always-on-instructions) with a session-start hook, and Codex runs a plugin's hook only after you approve it. Open `/hooks`, choose **Session start**, select the `llmctl-baseline` hook marked *new* and trust it, then start a new session. Codex asks again whenever the plugin's files change, including after every update, and marks the hook *modified*; until you approve it, the hook does not run and nothing else changes.
 
 ### Claude Code
 
@@ -197,7 +197,7 @@ For Pi, `--target pi` installs one plugin's skills, commands and MCP servers fro
 
 ## What to expect
 
-Skills and commands are the main content to expect from these bundles everywhere. A command such as `reflect` or `plan-trip` is a slash command in Claude Code and Pi and a skill you invoke by name elsewhere: in Codex pick it from `/skills` or mention it with `$`, in GitHub Copilot type `/` and its name. The assistant does not start it on its own. What else loads depends on the assistant:
+Skills and commands are the main content to expect from these bundles everywhere. A command such as `reflect` or `plan-trip` is a slash command in Claude Code and Pi and a skill you invoke by name elsewhere: in Codex mention it with its full name, such as `$llmctl-baseline:reflect`, in GitHub Copilot type `/` and its name. The assistant does not start it on its own. What else loads depends on the assistant:
 
 | Assistant | Agents | Model and effort per agent | Tool limits per agent |
 | --- | --- | --- | --- |

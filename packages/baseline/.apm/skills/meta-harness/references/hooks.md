@@ -120,7 +120,7 @@ Sources: [Claude hooks](https://code.claude.com/docs/en/hooks), [Codex hooks](ht
 
 ### Codex Trust and Decisions
 
-[Codex hooks](https://learn.chatgpt.com/docs/hooks) require trust of the **exact non-managed hook definitions** before execution (manage it with `/hooks`). Trusting a workspace or having a plugin installed is not evidence that its hooks will run; changed definitions need their trust state checked again. A plugin hook's approval is pinned to a hash of the whole plugin's contents, so every plugin update that changes any file asks for it again (openai/codex `hooks/src/engine/plugin_trust.rs`, main of 2026-12-14).
+[Codex hooks](https://learn.chatgpt.com/docs/hooks) require trust of the **exact non-managed hook definitions** before execution (manage it with `/hooks`). Trusting a workspace or having a plugin installed is not evidence that its hooks will run; changed definitions need their trust state checked again. A plugin hook's approval is pinned to a hash of the whole plugin's contents, so every plugin update that changes any file asks for it again (openai/codex `hooks/src/engine/plugin_trust.rs`). Observed on Codex 0.177.4: editing one skill file of an installed plugin turned its approved hook to *modified*, and it stopped injecting.
 
 **Do not port Claude's `PreToolUse` approval decisions unchanged.** In Codex, `permissionDecision: "ask"` is parsed but unsupported: Codex "marks the hook run as failed, reports the error, and continues the tool call". Only `allow` and `deny` work; a warning or failed handler is not proof that the tool was blocked.
 
