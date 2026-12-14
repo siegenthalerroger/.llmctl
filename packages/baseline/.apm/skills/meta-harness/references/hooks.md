@@ -70,7 +70,13 @@ Each hook gets Claude Code's stdin payload (`session_id`, `transcript_path`, `cw
 
 What does not carry, and what happens instead:
 
-- **Refused at pack time** (the pack fails, naming the bundle and hook): any other event; any handler type but `command`; `if`, `async`, `asyncRewake`, `once`, `shell` or any key other than `type`, `command`, `args`, `timeout`, `onFailure` and `statusMessage`; a SessionStart matcher naming another source. Failing rather than skipping is deliberate: hooks here exist to enforce something, and a Pi consumer silently without the check is the worse outcome. Add the translation, or move the hook, before shipping it.
+- **Refused at pack time** (the pack fails, naming the bundle and hook): any other event; any handler type but `command`; `if`, `async`, `asyncRewake`, `once`, `shell` or any key other than `type`, `command`, `args`, `timeout`, `onFailure` and `statusMessage`; a SessionStart matcher naming another source. Failing rather than skipping is deliberate: hooks here exist to enforce something, and a Pi consumer silently without the check is the worse outcome. Add the translation, or declare the hook not for Pi.
+- **Declared not for Pi**: a handler whose source sets `"x-llmctl-skip": {"pi": "<why>"}` is left out of the Pi extension whatever its event or keys, and the pack logs it with the reason; the generated file lists it under `skippedHooks`. The reason must be a non-empty string, so leaving a hook out is a statement in its source, not a default. Use it for hooks that are Claude-only by nature, such as a `Skill` matcher or a `UserPromptExpansion` event, never to get past a translation gap in a hook Pi users need. The key maps a harness to a reason; only `pi` is read today. APM 0.40.3 packs it unchanged, `claude plugin validate` accepts it (2.1.346), and the packer's Copilot copy drops it.
+
+  ```json
+  { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/usage.py\"", "async": true,
+    "x-llmctl-skip": { "pi": "Pi has no Skill tool or UserPromptExpansion event" } }
+  ```
 - **`updatedInput`** is refused at run time: the call is blocked with a reason, because mapping Claude's input back onto Pi's would be a guess.
 - **`tool_response`** is Pi's result (`content`, `details`), not Claude's tool-specific object; `transcript_path` is Pi's session file, not a Claude transcript.
 - **`continue: false` on `PreToolUse`** lets the call run and aborts the run when its result arrives; `stopReason` is not shown. `systemMessage` and failure messages appear as Pi warnings; `statusMessage` and `suppressOutput` do nothing.
