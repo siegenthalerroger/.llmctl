@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/.apm/hooks/scripts/commit-message-guard.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
