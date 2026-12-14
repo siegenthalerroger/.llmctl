@@ -208,6 +208,23 @@ Explore has no shell or search tool there, so it can only read files it is point
 
 **Codex.** ³ Codex plugins cannot carry agents yet. Each plugin with agents includes them as Codex role files: copy one from `plugins/<plugin>-<version>/com.openai/agents/<agent>.toml` in this repository into your project's `.codex/agents/`. Codex runs the agent with your session's permissions.
 
+## Guardrails and edit checks
+
+Two plugins run small checks on the assistant's tool calls. They stay silent unless they act.
+
+| Plugin | Check | What it does |
+| --- | --- | --- |
+| `llmctl-baseline` | `destructive-command-guard` | Refuses a shell command that deletes your home directory, the filesystem root or the project folder, force-pushes the default branch, runs `git reset --hard` (use `git reset --keep`), or runs `git clean -f` without listing first. It says what to do instead |
+| `llmctl-baseline` | `secret-write-guard` | Refuses writing a `.env` file, or a file containing a private key or a recognisable API token. Templates such as `.env.example` and placeholder values are fine |
+| `llmctl-baseline` | `mermaid-check` | After a Markdown edit, reports errors in its Mermaid diagrams |
+| `llmctl-python` | `ruff-format` | After a Python edit, formats the file with ruff if your project uses ruff and has it installed |
+
+The guards catch mistakes; they are not a sandbox, and a command they cannot read, such as one assembled in a script, passes. When you mean to do one of the refused things, run it yourself in your terminal.
+
+To switch a check off, set `LLMCTL_HOOKS_OFF` to its name before starting the assistant, for example `LLMCTL_HOOKS_OFF=ruff-format`. Separate several names with commas, or use `all`.
+
+They run in Claude Code and need `python3` on your PATH (`mermaid-check` also needs Node.js). Codex does not run plugin hooks from these bundles yet, GitHub Copilot CLI has not been seen running them, and Pi support is in progress.
+
 ## Always-on instructions
 
 `llmctl-baseline` carries always-on instructions: its writing and working style. No plugin host loads instruction files from a plugin, so the plugin adds them to each session with a session-start hook instead. Claude Code runs that hook. GitHub Copilot CLI and Codex have not been checked yet, and Claude on the web, desktop chat and mobile, ChatGPT and Copilot Chat on github.com run no plugin hooks. Where the hook does not run, copy the plugin's section from [ALWAYS_ON_INSTRUCTIONS.md](ALWAYS_ON_INSTRUCTIONS.md) into your personal settings:

@@ -6,14 +6,14 @@
 
 | Package | Scope | Contents | Typical install |
 |---|---|---|---|
-| `packages/baseline` | Global baseline | Domain-neutral agents (plan, explore, executor-\*, researcher); troubleshooting/batch/research/mermaid skills; the `meta-steering` + `meta-harness` authoring skills; documentation, troubleshooting + meta instructions; `reflect` + `setup-mcp` prompts; universal MCP servers | `apm install -g <repo-location>/packages/baseline` |
+| `packages/baseline` | Global baseline | Domain-neutral agents (plan, explore, executor-\*, researcher); troubleshooting/batch/research/mermaid skills; the `meta-steering` + `meta-harness` authoring skills; documentation, troubleshooting + meta instructions; `reflect` + `setup-mcp` prompts; the destructive-command and secret-write guards and the Mermaid edit check (hooks); universal MCP servers | `apm install -g <repo-location>/packages/baseline` |
 | `packages/workflow` | Global (code work) | The `code-reviewer` agent; delivery-discipline skills sourced upstream (TDD, git worktrees, merge conflicts, code-review reception, lint pipelines) | `apm install -g <repo-location>/packages/workflow` |
 | `packages/ops` | Per-project (ops/infra) | Helm/K8s/OpenTofu skills; helm + tf instructions; cloud/IaC doc MCP servers | `apm install <repo>/packages/ops` |
 | `packages/product` | Per-project (product) | PRD skills; product-manager + ux-expert agents | `apm install <repo>/packages/product` |
 | `packages/design` | Per-project (design) | `design-direction`, `colour`, `typography`, `presentation` skills; upstream layout/identity/dataviz practice | `apm install <repo>/packages/design` |
-| `packages/python` | Per-project (Python) | `python-standards` + `python-scripts` skills; python instructions; upstream `modern-python` project tooling | `apm install <repo>/packages/python` |
+| `packages/python` | Per-project (Python) | `python-standards` + `python-scripts` skills; python instructions; upstream `modern-python` project tooling; the ruff format-on-edit hook | `apm install <repo>/packages/python` |
 | `packages/travel` | Per-project (travel) | `destination-calendar` (scripted holiday/event check), `trip-planning`, `travel-entry-requirements` (scripted Schengen count), `itinerary-authoring` skills; the `plan-trip` prompt; flight / hotel / ferry / stay MCP servers |
-| root `.apm/` | Repo-local only | `meta-updater` dispatcher + the `meta-update-repo` / `meta-update-models` / `meta-refresh-steering` / `meta-review-steering`  procedures, the frontmatter-validation hook | Deployed only when developing this repo |
+| root `.apm/` | Repo-local only | `meta-updater` dispatcher + the `meta-update-repo` / `meta-update-models` / `meta-refresh-steering` / `meta-review-steering`  procedures, the frontmatter-validation and commit-message hooks | Deployed only when developing this repo |
 
 ### Rules
 
