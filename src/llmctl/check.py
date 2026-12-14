@@ -17,6 +17,7 @@ from pathlib import Path
 import typer
 
 from . import (
+    agent_plugin_schema,
     bundle_budget,
     changelog,
     check_frontmatter,
@@ -296,17 +297,29 @@ def gate_pack(ctx: Context) -> Outcome:
                 errors=payload.get("errors"),
             )
 
+        bundles = sorted((marketplace / "plugins").iterdir())
+        # Offline, so each bundle's Agent Plugins files are held to their schema
+        # wherever the gate runs, with or without a harness CLI.
+        bad = [
+            f"{bundle.name}: Agent Plugins {problem}"
+            for bundle in bundles
+            for problem in agent_plugin_schema.bundle_problems(bundle)
+        ]
         if shutil.which("claude"):
-            bad = []
-            for bundle in sorted((marketplace / "plugins").iterdir()):
-                got = sh(["claude", "plugin", "validate", "."], bundle)
+            for bundle in bundles:
+                # --strict: a field the runtime tolerates but does not read is
+                # still a bundle that says something no harness acts on.
+                got = sh(["claude", "plugin", "validate", "--strict", "."], bundle)
                 if got.returncode != 0:
-                    bad.append(f"{bundle.name}: {(got.stderr or got.stdout).strip()[:90]}")
-            if bad:
-                return fail("claude plugin validate: {}".format("; ".join(bad)[:300]))
-            notes.append(f"{len(packages)} bundle(s) validated")
+                    detail = (got.stderr or got.stdout).strip()[:90]
+                    bad.append(f"{bundle.name}: claude plugin validate: {detail}")
+            notes.append(f"{len(packages)} bundle(s) validated by schema and claude CLI")
         else:
-            notes.append("claude CLI absent; bundles not validated")
+            notes.append(
+                f"{len(packages)} bundle(s) validated by schema; claude CLI absent, not run"
+            )
+        if bad:
+            return fail("bundle validation: {}".format("; ".join(bad))[:300], errors=bad)
 
         # What a Pi session gets from each plugin's generated extension, with
         # the plugin's real SessionStart hooks run: every always-on text once.
