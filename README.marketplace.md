@@ -23,6 +23,7 @@ Start with [Before you start](#before-you-start), then choose your setup:
 | `llmctl-ops` | Helm, Kubernetes and OpenTofu/Terraform |
 | `llmctl-product` | Writing epic and feature PRDs |
 | `llmctl-design` | Design direction, colour, typography and presentations |
+| `llmctl-python` | Modern Python: source standards, single-file scripts, and uv, ruff and ty tooling |
 | `llmctl-travel` | Destination timing checks, trip planning, entry requirements and itineraries |
 
 `baseline` is the general starting point. Add `workflow` for code work, and the domain plugins where they fit.

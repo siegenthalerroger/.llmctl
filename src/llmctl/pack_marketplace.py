@@ -657,6 +657,47 @@ def emit_catalogue(
     workspace.write_yaml(marketplace / "apm.yml", data, header=header)
 
 
+README_SOURCE = "README.marketplace.md"
+PLUGIN_TABLE_HEADING = "## Pick your plugins"
+_PLUGIN_ROW = re.compile(r"^\|\s*`(?P<name>[^`]+)`\s*\|")
+
+
+def readme_plugin_table(text: str) -> set[str] | None:
+    """The plugin names the README's `Pick your plugins` table lists; None without one.
+
+    A workspace whose marketplace README has no such section has nothing to
+    keep in step, so the check below does not apply to it.
+    """
+    lines = text.splitlines()
+    try:
+        start = lines.index(PLUGIN_TABLE_HEADING) + 1
+    except ValueError:
+        return None
+    names: set[str] = set()
+    for line in lines[start:]:
+        if line.startswith("## "):
+            break
+        if match := _PLUGIN_ROW.match(line):
+            names.add(match["name"])
+    return names
+
+
+def check_readme_plugin_table(text: str, names: Sequence[str]) -> None:
+    """Refuse a marketplace README whose plugin table is not the catalogue."""
+    listed = readme_plugin_table(text)
+    if listed is None:
+        return
+    missing, extra = sorted(set(names) - listed), sorted(listed - set(names))
+    if missing or extra:
+        problems = [f"missing {', '.join(missing)}"] * bool(missing) + [
+            f"not in the catalogue: {', '.join(extra)}"
+        ] * bool(extra)
+        raise PackError(
+            f"{README_SOURCE}: the `{PLUGIN_TABLE_HEADING[3:]}` table disagrees with the "
+            f"catalogue ({'; '.join(problems)})"
+        )
+
+
 def copy_marketplace_files(ws: Path, marketplace: Path) -> None:
     for source, target in MARKETPLACE_SOURCES.items():
         path = ws / source
@@ -778,6 +819,10 @@ def pack_all(
     root, marketplace, scratch = Path(root), Path(marketplace), Path(scratch)
     inputs = read_pack_inputs(root)
     entries = catalogue_entries(inputs.packages)
+    if (readme := root / README_SOURCE).is_file():
+        check_readme_plugin_table(
+            readme.read_text(encoding="utf-8"), [entry["name"] for entry in entries]
+        )
     categories = {entry["name"]: entry["category"] for entry in entries}
 
     missing = {p.name for p in inputs.packages} - set(versions)
