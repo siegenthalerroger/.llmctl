@@ -152,12 +152,20 @@ class _Bundle:
         return [str(g).removeprefix("./") for g in (globs if isinstance(globs, list) else [])]
 
     def pi_matches(self, key: str, path: Path) -> bool:
-        """Whether one of the Pi package's `key` globs covers `path`."""
+        """Whether the Pi package's `key` globs load `path`: one covers it and no `!` one does.
+
+        A glob covers a path it matches or a directory above it, so `plugins/*/skills`
+        covers each skill directory in it, and `!plugins/p/skills/go` leaves `go` out.
+        """
         rel = self.rel(path)
-        return any(
-            fnmatch.fnmatch(rel, glob) or fnmatch.fnmatch(rel, f"{glob}/*")
-            for glob in self.pi_globs(key)
-        )
+
+        def covers(glob: str) -> bool:
+            return fnmatch.fnmatch(rel, glob) or fnmatch.fnmatch(rel, f"{glob}/*")
+
+        globs = self.pi_globs(key)
+        included = any(covers(g) for g in globs if not g.startswith("!"))
+        excluded = any(covers(g[1:].removeprefix("./")) for g in globs if g.startswith("!"))
+        return included and not excluded
 
 
 def _marks(**cells: str | bool) -> dict[str, str]:
@@ -176,7 +184,7 @@ def _skill_marks(b: _Bundle, skill_md: Path) -> dict[str, str]:
         Claude=parent == _dir_of(b.claude, "skills", "skills"),
         Copilot=bool(b.agent_plugins) and parent == _dir_of(b.agent_plugins, "skills", "skills"),
         Codex=parent == _dir_of(b.codex, "skills", "") if b.codex else False,
-        Pi=b.pi_matches("skills", skill_md.parent.parent),
+        Pi=b.pi_matches("skills", skill_md.parent),
     )
 
 

@@ -212,10 +212,23 @@ class PackedDeliveryTest(unittest.TestCase):
         (row,) = [line for line in text.splitlines() if "`/go`" in line]
         self.assertTrue(row.endswith("| ✓ | ✓ | ✓ | ✓ |"), row)
 
-    def test_a_skill_the_model_may_invoke_is_never_taken_for_a_prompt(self) -> None:
-        skill = self.root / BUNDLE / "skills/go/SKILL.md"
-        skill.write_text(md("go", "Goes."), encoding="utf-8")
-        self.assertEqual(pack_marketplace.prompt_skills(self.root / BUNDLE), {})
+    def test_the_mapping_uses_the_packers_own_name_for_the_skill(self) -> None:
+        """The file stem, as harness_layout.prompt_skill_name names it, never a `name` key."""
+        command = self.root / BUNDLE / "commands/go.md"
+        command.write_text(md("other", "Goes."), encoding="utf-8")
+        self.assertEqual(pack_marketplace.prompt_skills(self.root / BUNDLE), {"go.md": "go"})
+
+    def test_a_skill_the_pi_package_excludes_gets_no_pi_mark(self) -> None:
+        pi = {
+            "pi": {
+                "skills": ["./plugins/*/skills", f"!{BUNDLE}/skills/s"],
+                "prompts": ["./plugins/*/commands/*.md"],
+            }
+        }
+        write(self.root, "package.json", json.dumps(pi))
+        rows = self.read(None)
+        self.assertNotIn("Pi", rows["Skill", "s"].harnesses)
+        self.assertIn("Pi", rows["Skill", "go"].harnesses)
 
 
 if __name__ == "__main__":
