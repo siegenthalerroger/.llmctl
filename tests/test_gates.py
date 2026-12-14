@@ -1,0 +1,133 @@
+"""Which gate runs, skips or fails, and the exit code that follows.
+
+The runner is exercised with stand-in gates, so a test says exactly which need is
+missing; check.py's own gates are only asked what they declare, never run.
+"""
+
+from __future__ import annotations
+
+import io
+import tempfile
+import unittest
+from collections.abc import Callable
+from pathlib import Path
+from unittest import mock
+
+from rich.console import Console
+
+from llmctl import check, gates
+from llmctl.gates import Context, Gate, Need, Outcome, Runner
+
+from .support import commit_all, write
+
+
+def quiet(repo: Path, **kwargs: object) -> Context:
+    return Context(repo=repo, console=Console(file=io.StringIO()), **kwargs)  # type: ignore[arg-type]
+
+
+def raises(_ctx: Context) -> Outcome:
+    raise RuntimeError("boom")
+
+
+class RunnerCase(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name)
+        write(self.repo, "f", "x")
+        commit_all(self.repo, "2026-01-01T00:00:00Z")
+        self.ran: list[str] = []
+
+    def gate(self, key: str, *needs: Need, run: Callable[[Context], Outcome] | None = None) -> Gate:
+        def record(_ctx: Context) -> Outcome:
+            self.ran.append(key)
+            return gates.ok()
+
+        return Gate(key, key, run or record, needs=needs)
+
+    def statuses(self, runner: Runner, **context: object) -> tuple[int, dict[str, str]]:
+        code = runner.run(quiet(self.repo, **context))
+        return code, {row["key"]: row["status"] for row in runner.rows}
+
+
+class RunnerTest(RunnerCase):
+    def test_a_gate_whose_needs_are_met_runs(self) -> None:
+        runner = Runner([self.gate("g", Need("network", "skip"))])
+        self.assertEqual(self.statuses(runner), (0, {"g": "pass"}))
+        self.assertEqual(self.ran, ["g"])
+
+    def test_a_missing_need_skips_or_fails_as_declared_without_running(self) -> None:
+        runner = Runner(
+            [self.gate("soft", Need("network", "skip")), self.gate("hard", Need("network"))]
+        )
+        code, seen = self.statuses(runner, offline=True)
+        self.assertEqual((code, seen), (1, {"soft": "skip", "hard": "fail"}))
+        self.assertEqual(self.ran, [])
+        self.assertEqual(runner.rows[0]["detail"], "needs network: --offline")
+
+    def test_a_skip_alone_does_not_fail_the_run(self) -> None:
+        runner = Runner([self.gate("soft", Need("network", "skip")), self.gate("g")])
+        self.assertEqual(self.statuses(runner, offline=True), (0, {"soft": "skip", "g": "pass"}))
+
+    def test_a_raising_gate_fails_and_the_gates_after_it_still_run(self) -> None:
+        runner = Runner([self.gate("bad", run=raises), self.gate("after")])
+        code, seen = self.statuses(runner)
+        self.assertEqual((code, seen), (1, {"bad": "fail", "after": "pass"}))
+        self.assertEqual(runner.rows[0]["detail"], "RuntimeError: boom")
+
+    def test_only_and_skip_choose_the_gates(self) -> None:
+        runner = Runner(
+            [self.gate("a"), self.gate("b"), self.gate("c")], only=["a", "b"], skip_keys=["b"]
+        )
+        self.assertEqual(self.statuses(runner), (0, {"a": "pass", "b": "skip"}))
+        self.assertEqual(self.ran, ["a"])
+
+    def test_an_unknown_gate_key_is_refused(self) -> None:
+        with self.assertRaisesRegex(ValueError, "unknown gate 'nope'"):
+            Runner([self.gate("a")], only=["nope"])
+
+
+class ProbeTest(RunnerCase):
+    def available(self, **context: object) -> dict[str, bool]:
+        return {k: v[0] for k, v in gates.probe(quiet(self.repo, **context)).items()}
+
+    def test_git_range_needs_a_since_ref_that_resolves(self) -> None:
+        self.assertFalse(self.available()["git-range"])
+        self.assertFalse(self.available(since="no-such-ref")["git-range"])
+        self.assertTrue(self.available(since="HEAD")["git-range"])
+
+    def test_network_follows_offline(self) -> None:
+        self.assertTrue(self.available()["network"])
+        self.assertFalse(self.available(offline=True)["network"])
+
+    def test_apm_follows_path(self) -> None:
+        with mock.patch.object(gates.shutil, "which", return_value=None):
+            self.assertFalse(self.available()["apm"])
+        with mock.patch.object(gates.shutil, "which", return_value="/bin/apm"):
+            self.assertTrue(self.available()["apm"])
+
+
+class CheckGatesTest(RunnerCase):
+    """What check.py's gates declare, decided before any of them would run."""
+
+    def outcome(self, key: str, *, apm: bool = True, **context: object) -> tuple[str, str]:
+        runner = Runner(check.GATES, only=[key])
+        with mock.patch.object(gates.shutil, "which", return_value="/bin/apm" if apm else None):
+            runner.run(quiet(self.repo, **context))
+        row = runner.rows[0]
+        return row["status"], row["detail"]
+
+    def test_commits_skip_without_since(self) -> None:
+        self.assertEqual(self.outcome("commits"), ("skip", "needs git-range: no --since ref given"))
+
+    def test_pack_fails_without_apm_even_offline(self) -> None:
+        self.assertEqual(
+            self.outcome("pack", apm=False, offline=True), ("fail", "needs apm: apm is not on PATH")
+        )
+
+    def test_pack_skips_offline(self) -> None:
+        self.assertEqual(self.outcome("pack", offline=True), ("skip", "needs network: --offline"))
+
+
+if __name__ == "__main__":
+    unittest.main()
