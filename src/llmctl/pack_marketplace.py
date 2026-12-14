@@ -985,13 +985,22 @@ def prompt_skills(bundle_dir: Path) -> dict[str, str]:
 
 
 def packed_delivery(marketplace: Path, bundles: Sequence[str]) -> dict[str, catalog.PackedDelivery]:
-    """What the catalogue needs from this pack beyond the bundle files, per bundle."""
-    return {
-        bundle: catalog.PackedDelivery(
-            prompt_skills=prompt_skills(marketplace / "plugins" / bundle)
+    """What the catalogue needs from this pack beyond the bundle files, per bundle.
+
+    The Pi half is the same `pi_package.extension_data` the generated extension is
+    rendered from, over the same always-on text, so the catalogue's Pi column says
+    what each extension carries: None where a bundle gets no extension.
+    """
+    delivery = {}
+    for bundle in bundles:
+        bundle_dir = marketplace / "plugins" / bundle
+        delivery[bundle] = catalog.PackedDelivery(
+            prompt_skills=prompt_skills(bundle_dir),
+            pi_extension=pi_package.extension_data(
+                bundle_dir, instructions=always_on_text(bundle_dir), log=lambda *_: None
+            ),
         )
-        for bundle in bundles
-    }
+    return delivery
 
 
 def version_map(ws: Path, root: Path, plans: Sequence[versionlib.Plan]) -> dict[str, str]:

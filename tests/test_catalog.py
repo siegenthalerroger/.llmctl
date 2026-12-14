@@ -45,7 +45,14 @@ def marketplace(root: Path) -> Path:
     hooks = {
         "hooks": {
             "SessionStart": [
-                {"hooks": [{"command": "python3 x/always.py x/style.instructions.md"}]}
+                {
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": "python3 x/always.py x/style.instructions.md",
+                        }
+                    ]
+                }
             ]
         }
     }
@@ -211,6 +218,17 @@ class PackedDeliveryTest(unittest.TestCase):
         self.assertEqual(text.count("`go`"), 0)
         (row,) = [line for line in text.splitlines() if "`/go`" in line]
         self.assertTrue(row.endswith("| ✓ | ✓ | ✓ | ✓ |"), row)
+
+    def test_the_pack_passes_the_pi_extension_data(self) -> None:
+        """pack_all's packed_delivery reads the extension each bundle gets, as rendered."""
+        delivery = pack_marketplace.packed_delivery(self.root, ["p-1.0"])
+        extension = delivery["p-1.0"].pi_extension or {}
+        self.assertEqual(extension.get("mcpSourceNames"), {"docs": "docs", "local": "local"})
+        (plugin,) = catalog.read_marketplace(self.root, ["p-1.0"], delivery)
+        rows = {(c.kind, c.name): c for c in plugin.components}
+        self.assertEqual(rows["Hook", "SessionStart: always.py"].harnesses.get("Pi"), "✓")
+        self.assertEqual(rows["Instruction", "style"].harnesses.get("Pi"), catalog.VIA_EXTENSION)
+        self.assertEqual(rows["MCP server", "local"].harnesses.get("Pi"), "✓")
 
     def test_the_mapping_uses_the_packers_own_name_for_the_skill(self) -> None:
         """The file stem, as harness_layout.prompt_skill_name names it, never a `name` key."""
