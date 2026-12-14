@@ -87,9 +87,16 @@ def tag_plan(ws: Path, package: Package, tag: str) -> versionlib.Plan:
             previous,
             servers_at=lambda ref: bundle_inputs.mcp_servers_at(ws, ref),
         )
-    # A tag that exists was released for some reason; without commits or a
-    # server change it was a forced one.
-    reason = versionlib.reason_for(commits, changes, forced=True) or versionlib.Forced()
+    layout = None
+    if previous and not commits and changes is None:
+        before, after = versionlib.layout_of(ws, previous), versionlib.layout_of(ws, tag)
+        if before < after:
+            layout = versionlib.LayoutChange(previous=before, current=after)
+    # A tag that exists was released for some reason; without commits, a server
+    # change or a layout change it was a forced one.
+    reason = (
+        versionlib.reason_for(commits, changes, forced=True, layout=layout) or versionlib.Forced()
+    )
     return versionlib.Plan(
         directory=package.directory,
         name=package.name,
@@ -298,8 +305,9 @@ def release(
     head = git(["rev-parse", "HEAD"], ws)
     for tag in tags:
         name, _, number = tag.partition("@")
-        workspace.tag(ws, tag, f"{name} {number}")
-        workspace.tag(marketplace, tag, f"{name} {number}")
+        message = versionlib.tag_message(name, number)
+        workspace.tag(ws, tag, message)
+        workspace.tag(marketplace, tag, message)
         print(f"[tag ] {tag} -> {head[:12]}")
 
     if no_push:

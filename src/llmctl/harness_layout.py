@@ -38,6 +38,7 @@ __all__ = [
     "AGENT_PLUGINS_SCHEMA",
     "CODEX_NAMESPACE",
     "COPILOT_NAMESPACE",
+    "LAYOUT",
     "AgentFile",
     "AgentTarget",
     "LayoutError",
@@ -53,6 +54,17 @@ __all__ = [
     "write_harness_components",
     "write_json",
 ]
+
+# The shape of what the packer writes into a bundle beside the package's own
+# content. Raise it in the commit that changes that shape: a release tag records
+# the layout it was packed with (`Packer-Layout:` in its annotation), and every
+# package whose last tag records an older one is released again
+# (`versions.LayoutChange`), so a layout change reaches every bundle at a new
+# version rather than only the packages that happen to change next.
+#   0  tags cut before the layout was recorded
+#   1  root Agent Plugins manifest and mcp.json, com.github.copilot/ and
+#      com.openai/ copies, one licence expression across every manifest
+LAYOUT = 1
 
 AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 AGENT_PLUGINS_MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
