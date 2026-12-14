@@ -27,7 +27,7 @@ Start with [Before you start](#before-you-start), then choose your setup:
 | `llmctl-python` | Modern Python: source standards, single-file scripts, and uv, ruff and ty tooling |
 | `llmctl-travel` | Destination timing checks, trip planning, entry requirements and itineraries |
 
-`baseline` is the general starting point. Add `workflow` for code work, and the domain plugins where they fit.
+`baseline` is the general starting point. Add `workflow` for code work, and the domain plugins where they fit. [CATALOG.md](CATALOG.md) lists every skill, agent, prompt, hook and MCP server each plugin carries, and which assistant receives it. An assistant can read [llms.txt](llms.txt) for the same overview.
 
 `llmctl-travel` requires `llmctl-baseline`, whose research skill and agent it hands work to. Claude Code installs it with `llmctl-travel`, at the same scope (so a user-scope `llmctl-baseline` gets a second, project-scope entry when you install `llmctl-travel` for one project), and refuses to disable it while `llmctl-travel` needs it. It does let you uninstall it with a warning, after which `llmctl-travel` stops loading; run `claude plugin install llmctl-travel@llmctl-marketplace` again to restore `llmctl-baseline`. Pi installs every plugin. Everywhere else, including Claude Desktop and claude.ai, install `llmctl-baseline` yourself. Other plugins mention skills or agents from plugins they do not require only where they say what to do without them.
 
