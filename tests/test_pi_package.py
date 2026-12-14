@@ -92,6 +92,9 @@ DEMO_HOOKS = {
     "PostToolUse": [
         {"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "fmt", "timeout": 15}]}
     ],
+    "UserPromptExpansion": [
+        {"hooks": [{"type": "command", "command": "usage", "x-llmctl-skip": {"pi": "Claude only"}}]}
+    ],
 }
 DEMO_INSTRUCTIONS = {
     "style.instructions.md": "---\ndescription: x\n---\n\nBe brief.\n",
@@ -149,6 +152,7 @@ class GoldenTest(unittest.TestCase):
         joined = "\n".join(self.logged)
         self.assertIn("microsoft.docs.mcp registered as microsoft_docs_mcp", joined)
         self.assertIn("legacy uses SSE", joined)
+        self.assertIn("UserPromptExpansion hook `usage` left out: Claude only", joined)
 
     def test_a_repack_with_nothing_for_pi_removes_the_directory(self) -> None:
         paths = pi_package.write_pi_extensions(
@@ -166,7 +170,8 @@ class HookTranslationTest(unittest.TestCase):
     """Which hooks reach Pi, and which stop the pack."""
 
     def translate(self, event: str, group: dict) -> dict:
-        return pi_package.pi_hooks({"hooks": {event: [group]}}, bundle="b")
+        hooks, _ = pi_package.pi_hooks({"hooks": {event: [group]}}, bundle="b", log=lambda _: None)
+        return hooks
 
     def refused(self, event: str, group: dict, message: str) -> None:
         with self.assertRaisesRegex(hl.LayoutError, message):
@@ -213,6 +218,52 @@ class HookTranslationTest(unittest.TestCase):
     def test_an_unknown_failure_mode_stops_the_pack(self) -> None:
         group = {"hooks": [{"type": "command", "command": "x", "onFailure": "retry"}]}
         self.refused("PreToolUse", group, "onFailure")
+
+    def test_a_hook_declared_not_for_pi_is_left_out_with_its_reason(self) -> None:
+        skip = {pi_package.SKIP_KEY: {"pi": "Pi has no Skill tool", "copilot": "later"}}
+        claude_only = {"type": "command", "command": "usage", "async": True, **skip}
+        runs = {"type": "command", "command": "fmt"}
+        logged: list[str] = []
+        hooks, skipped = pi_package.pi_hooks(
+            {
+                "hooks": {
+                    "PostToolUse": [{"matcher": "Skill", "hooks": [claude_only, runs]}],
+                    "UserPromptExpansion": [{"hooks": [{**claude_only, "async": False}]}],
+                }
+            },
+            bundle="b",
+            log=logged.append,
+        )
+        self.assertEqual([hook["command"] for hook in hooks["PostToolUse"]], ["fmt"])
+        self.assertEqual(
+            skipped,
+            [
+                {"event": "PostToolUse", "command": "usage", "reason": "Pi has no Skill tool"},
+                {
+                    "event": "UserPromptExpansion",
+                    "command": "usage",
+                    "reason": "Pi has no Skill tool",
+                },
+            ],
+        )
+        self.assertIn(
+            "       pi: b: PostToolUse hook `usage` left out: Pi has no Skill tool", logged
+        )
+
+    def test_an_untranslatable_hook_without_the_declaration_names_it(self) -> None:
+        group = {"hooks": [{"type": "command", "command": "x"}]}
+        self.refused("UserPromptExpansion", group, "x-llmctl-skip")
+
+    def test_a_declaration_for_another_harness_does_not_skip_pi(self) -> None:
+        group = {
+            "hooks": [{"type": "command", "command": "x", pi_package.SKIP_KEY: {"codex": "no"}}]
+        }
+        self.refused("Stop", group, "no Pi event")
+
+    def test_a_skip_without_a_reason_stops_the_pack(self) -> None:
+        for declared in ({"pi": ""}, {"pi": True}, ["pi"]):
+            group = {"hooks": [{"type": "command", "command": "x", pi_package.SKIP_KEY: declared}]}
+            self.refused("PreToolUse", group, "map a harness to a reason")
 
 
 class McpTranslationTest(unittest.TestCase):

@@ -33,6 +33,8 @@ interface Plugin {
 	mcpServers: Record<string, Record<string, unknown>>;
 	notes: string[];
 	hooks: { PreToolUse: Hook[]; PostToolUse: Hook[]; SessionStart: Hook[] };
+	// Hooks whose source declares them not for Pi (`x-llmctl-skip`), kept for the record.
+	skippedHooks: { event: string; command: string; reason: string }[];
 }
 
 const PLUGIN: Plugin = __PLUGIN__;
