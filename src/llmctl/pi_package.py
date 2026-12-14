@@ -130,6 +130,10 @@ def write_pi_package(
     if extensions:
         manifest["extensions"] = [f"./{path}" for path in extensions]
     manifest["subagents"] = {"agents": [f"./{AGENTS_DIR.as_posix()}"]}
+    # A package that loads an extension gets its CHANGELOG.md shown after an
+    # update, matched by `## <version>` headings against this version. The
+    # marketplace's changelog is grouped per plugin, so none is shown.
+    manifest["changelogPath"] = ""
     package = {
         "name": name,
         "version": max(versions.values(), key=version_key, default="0.0.0"),
