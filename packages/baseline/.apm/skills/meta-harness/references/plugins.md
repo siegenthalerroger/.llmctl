@@ -90,6 +90,7 @@ Claude exports its three as environment variables to hook, MCP and LSP processes
 - Publish via marketplace indexes (`marketplace.json`) and versioned entries.
 - Claude source types: a relative path (same repo, resolved from the marketplace root), `github`, `url`, `git-subdir`, `npm`, and in recent versions `archive` and `command` ([plugin sources](https://code.claude.com/docs/en/plugin-marketplaces)).
 - Use pinned versions/refs (`ref`, `sha`) and dependency constraints for reproducibility.
+- Claude's `marketplace.json` ([reference](https://code.claude.com/docs/en/plugins/marketplace-reference), 2026-12-14): top-level `description` (validate warns when it is missing; `metadata.description` is an alternate location), `renames` (a former plugin name to its current one, or `null`), `forceRemoveDeletedPlugins`, `allowCrossMarketplaceDependenciesOn`; per entry `relevance` and `defaultEnabled`, which overrides the plugin's own.
 
 ### APM packaging
 
