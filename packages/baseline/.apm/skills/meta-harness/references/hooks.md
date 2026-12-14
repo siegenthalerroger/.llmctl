@@ -226,7 +226,7 @@ Patterns they settled on:
 
 - **Deny with exit 2 and the dialect's JSON.** Exit 2 with the reason on stderr is a deny on Claude Code, and any failure of a Copilot command `preToolUse` denies; for Codex the JSON `deny` is the documented form ([Codex trust and decisions](#codex-trust-and-decisions)), so both are sent; the JSON on stdout (`hookSpecificOutput.permissionDecision`, or a top-level `permissionDecision` when the payload carries `toolArgs`) covers a harness that reads only stdout.
 - **Judge the command text, never the repository's state.** `git stash && git reset --hard` stashes before the reset runs, so a dirty-tree check made when the hook fires is wrong about it. Prefer a rule with a safe equivalent to name (`git reset --keep`) over a conditional one.
-- **Filter in the script as well as the matcher**, and match each harness's tool names (`Bash|bash`, `Write|Edit|…|apply_patch|create|edit|write`): VS Code Local ignores matchers, and the names differ per harness.
+- **Filter in the script as well as the matcher**, and match each harness's tool names (`Bash|bash`, `Write|Edit|…|apply_patch|create|edit|write`): the names differ per harness, and a route that drops the matcher would otherwise run the hook on every tool.
 - **`onFailure: block` on a deny guard, never on a formatter.** A guard that crashes should stop the call; a formatter that crashes should not stop work.
 - **Never echo what was matched.** The secret guard names the token format, not the value, so the reason does not put the secret back into the transcript.
 
