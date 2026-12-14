@@ -103,9 +103,9 @@ codex plugin add PLUGIN_NAME@llmctl-marketplace
 codex plugin list
 ```
 
-Start a new Codex session after installation. Within a session, `/plugins` opens the plugin browser.
+Start a new Codex session after installation. Within a session, `/plugins` opens the plugin browser. `codex plugin list` should show each plugin as `installed, enabled` with its version. Codex updates the marketplace when it starts; `codex plugin marketplace upgrade` does it now.
 
-`llmctl-baseline` adds its [always-on instructions](#always-on-instructions) with a session-start hook, and Codex runs a plugin's hook only after you approve it. Open `/hooks`, choose **Session start**, select the `llmctl-baseline` hook marked *new* and trust it, then start a new session. Codex asks again whenever the plugin's files change, including after every update, and marks the hook *modified*; until you approve it, the hook does not run and nothing else changes.
+`llmctl-baseline` adds its [always-on instructions](#always-on-instructions) with a session-start hook, and Codex runs a plugin's hook only after you approve it. Open `/hooks`, choose **Session start**, select the `llmctl-baseline` hook marked *new* and trust it, then start a new session. Codex asks again whenever the plugin's files change, including after every update, and marks the hook *modified*; until you approve it, the hook does not run and nothing else changes. Its **Post tool use** hook only logs skill use on Claude Code and never fires on Codex, so it can stay untrusted.
 
 ### Claude Code
 
@@ -123,7 +123,9 @@ If you already have a Claude Code conversation open, use these commands there in
 /plugin install PLUGIN_NAME@llmctl-marketplace
 ```
 
-Start a new session after installation. Use `/plugin` to browse and manage plugins. Claude Code does not update plugins from this marketplace on its own: turn on auto-update for it in `/plugin`, or run `claude plugin marketplace update llmctl-marketplace` followed by `claude plugin update PLUGIN_NAME@llmctl-marketplace`.
+Start a new session after installation. `claude plugin list` should show each plugin with its version and `enabled`, and in a session `/skills` lists its skills as `PLUGIN_NAME:skill-name`. Use `/plugin` to browse and manage plugins.
+
+Claude Code does not update plugins from a third-party marketplace such as this one unless you turn that on: in `/plugin`, open the **Marketplaces** tab, select `llmctl-marketplace` and turn on auto-update. Updates then arrive during a later session; run `/reload-plugins` to apply them. To update by hand, run `claude plugin update PLUGIN_NAME@llmctl-marketplace`; `claude plugin marketplace update` alone refreshes the listing and leaves installed versions as they are. Setting `DISABLE_AUTOUPDATER` or `DISABLE_UPDATES` also stops plugin updates, unless you set `FORCE_AUTOUPDATE_PLUGINS=1` as well.
 
 `llmctl-baseline` includes the Context7 documentation server, which works without an API key at a lower rate limit. To use your [Context7 key](https://context7.com/dashboard), run `/plugin configure llmctl-baseline@llmctl-marketplace` in a session, or in your shell:
 
@@ -133,7 +135,7 @@ echo '{"context7_api_key": "YOUR_KEY"}' | claude plugin configure llmctl-baselin
 
 Claude Code keeps the key in its credential store. Start a new session afterwards. In other assistants the plugin's Context7 server runs without a key; to use one there, add the server yourself with your key in a `CONTEXT7_API_KEY` header.
 
-For Claude Code on the web, add the plugins to your claude.ai account at [claude.ai/customize/plugins](https://claude.ai/customize/plugins) instead. Cloud sessions load none of the plugins installed on your computer, and do not pick up marketplaces a repository lists in its settings.
+**Claude Code on the web and claude.ai.** Plugins you install on your computer stay there: cloud sessions do not load them, and do not add marketplaces a repository lists in its `.claude/settings.json`. Add the marketplace to your claude.ai account instead: at [claude.ai/customize/plugins](https://claude.ai/customize/plugins), choose **Add → Add marketplace**, enter `siegenthalerroger/.llmctl-marketplace` and install the plugins you want. They then load in cloud sessions, in Cowork, in chat on the web, desktop and mobile (skills and commands only), and in Claude Code on any computer where you are signed in to that account, where they appear as `PLUGIN_NAME@synced`. Turn on **Sync automatically** for the marketplace there to receive updates. On Team and Enterprise plans an owner decides whether members may add marketplaces.
 
 ### GitHub Copilot
 
@@ -144,7 +146,7 @@ copilot plugin marketplace add siegenthalerroger/.llmctl-marketplace
 copilot plugin install PLUGIN_NAME@llmctl-marketplace
 ```
 
-Start a new session after installation. `/agents` lists the plugin's agents as `PLUGIN_NAME:agent-name`. The [GitHub Copilot app](https://docs.github.com/en/copilot/how-tos/github-copilot-app/customize-github-copilot-app) is built on the CLI and uses the same plugins; add the marketplace from its **Customize** page.
+Start a new session after installation. `copilot plugin list` should show each plugin with its version, and `/agents` lists the plugin's agents as `PLUGIN_NAME:agent-name`. Copilot updates only its own marketplace on its own. For this one, add `"autoUpdate": true` to the `llmctl-marketplace` entry under `extraKnownMarketplaces` in `~/.copilot/settings.json`, or run `copilot plugin update --all`. The [GitHub Copilot app](https://docs.github.com/en/copilot/how-tos/github-copilot-app/customize-github-copilot-app) is built on the CLI and uses the same plugins; add the marketplace from its **Customize** page.
 
 ### VS Code
 
@@ -191,6 +193,8 @@ What a plugin's extension adds:
 - **Hooks**, run as Claude Code runs them: the same command, before a tool call (and able to block it), after a successful one, or when a session starts. They need the hook's runtime, such as `python3`, on your `PATH`.
 
 pi-subagents does not load extensions into the agents it runs, so agents get none of this.
+
+`pi list` should show the package, and in a session the skills are available as `/skill:name`. Pi tells you at startup when the marketplace has changed; `pi update --extensions` installs the update.
 
 ### APM
 
