@@ -43,6 +43,12 @@ The `frontmatter` gate already covers the mechanical half on every run, and it i
 uv run llmctl-check --repo . --only frontmatter
 ```
 
+Where Claude Code 2.1.283 or later is available, also run its own audit over the files in scope. It reads `CLAUDE.md` files, skills and other configuration for outdated or conflicting instructions, so it covers the consistency pass across files that the table below asks for file by file. Treat what it reports as candidates to check against the guidance, not as findings:
+
+```text
+/doctor prompt-audit <path>
+```
+
 What no gate can check, and what this review is for:
 
 | | Against |
