@@ -11,13 +11,16 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from . import bundle_inputs, workspace
 from . import commits as commitlib
-from .versions import Forced, LayoutChange, McpServerChanges
-from .workspace import Log
+from . import versions as versionlib
+from .versions import Forced, LayoutChange, McpServerChanges, Plan
+from .workspace import Log, Package, WorkspaceError, git
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from .github import GitHub
-    from .versions import Plan
 
 __all__ = [
     "GROUPS",
@@ -26,6 +29,7 @@ __all__ = [
     "group_of",
     "pull_request_sections",
     "reason_paragraph",
+    "tag_plan",
 ]
 
 # Ordered, because the order is the message: what breaks, then what is new,
@@ -156,3 +160,49 @@ def pull_request_sections(
             if text:
                 sections.append((number, str(pull.get("title") or ""), text))
     return sections
+
+
+def tag_plan(ws: Path, package: Package, tag: str) -> versionlib.Plan:
+    """A Plan for a tag already cut, so its notes read like a fresh release's."""
+    siblings = git(["tag", "--list", f"{package.name}@*", "--sort=-v:refname"], ws).split()
+    target = versionlib.version_key(versionlib.version_of(tag))
+    previous = next(
+        (t for t in siblings if versionlib.version_key(versionlib.version_of(t)) < target), None
+    )
+    commits = commitlib.log(
+        ws, f"{previous}..{tag}" if previous else tag, f"packages/{package.directory}"
+    )
+    changes = None
+    if previous and not commits:
+        changes = versionlib.server_changes_forcing_rerelease(
+            ws,
+            _package_at(ws, package, tag),
+            previous,
+            servers_at=lambda ref: bundle_inputs.mcp_servers_at(ws, ref),
+        )
+    layout = None
+    if previous and not commits and changes is None:
+        before, after = versionlib.layout_of(ws, previous), versionlib.layout_of(ws, tag)
+        if before < after:
+            layout = versionlib.LayoutChange(previous=before, current=after)
+    # A tag that exists was released for some reason; without commits, a server
+    # change or a layout change it was a forced one.
+    reason = (
+        versionlib.reason_for(commits, changes, forced=True, layout=layout) or versionlib.Forced()
+    )
+    return versionlib.Plan(
+        directory=package.directory,
+        name=package.name,
+        previous=previous,
+        next=versionlib.version_of(tag),
+        reason=reason,
+        mismatches=[],
+    )
+
+
+def _package_at(ws: Path, package: Package, tag: str) -> Package:
+    """`package` as committed at its own `tag`, so its agents are the released ones."""
+    for found in workspace.packages(ws, ref=tag):
+        if found.name == package.name:
+            return found
+    raise WorkspaceError(f"{tag}: no package named {package.name} at that tag")

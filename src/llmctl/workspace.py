@@ -217,8 +217,11 @@ def git(
 
 def tag(repo: Path | str, name: str, message: str, at: str | None = None) -> None:
     """Create an annotated tag. `--follow-tags` carries annotated tags only, so
-    a lightweight one would never reach the remote on the push that follows."""
-    git(["tag", "-a", name, "-m", message] + ([at] if at else []), repo)
+    a lightweight one would never reach the remote on the push that follows.
+
+    `--cleanup=verbatim`, because the message carries Markdown release notes and
+    the default cleanup strips every line starting with `#` -- their headings."""
+    git(["tag", "-a", "--cleanup=verbatim", name, "-m", message] + ([at] if at else []), repo)
 
 
 def remote_slug(repo: Path | str, remote: str = "origin") -> tuple[str, str]:

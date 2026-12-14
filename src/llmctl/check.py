@@ -17,6 +17,7 @@ from pathlib import Path
 import typer
 
 from . import (
+    changelog,
     check_frontmatter,
     check_licenses,
     check_references,
@@ -231,6 +232,7 @@ def gate_pack(ctx: Context) -> Outcome:
                 versions,
                 set(versions),
                 scratch=Path(tmp) / "scratch",
+                releases=changelog.history(ctx.repo, packages),
                 log=lambda *_: None,
             )
         except pack_marketplace.PackError as exc:

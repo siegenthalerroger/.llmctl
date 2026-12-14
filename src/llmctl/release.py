@@ -15,12 +15,12 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 
 import typer
 
-from . import bundle_inputs, pack_marketplace, release_notes, workspace
-from . import commits as commitlib
+from . import changelog, pack_marketplace, release_notes, workspace
 from . import github as githublib
 from . import versions as versionlib
 from .workspace import Log, Package, WorkspaceError, git
@@ -67,52 +67,6 @@ def refuse_taken_tags(ws: Path, plans: Sequence[versionlib.Plan]) -> None:
             taken.append(f"{tag} (origin)")
     if taken:
         raise WorkspaceError("already released: {}".format(", ".join(taken)))
-
-
-def tag_plan(ws: Path, package: Package, tag: str) -> versionlib.Plan:
-    """A Plan for a tag already cut, so its notes read like a fresh release's."""
-    siblings = git(["tag", "--list", f"{package.name}@*", "--sort=-v:refname"], ws).split()
-    target = versionlib.version_key(versionlib.version_of(tag))
-    previous = next(
-        (t for t in siblings if versionlib.version_key(versionlib.version_of(t)) < target), None
-    )
-    commits = commitlib.log(
-        ws, f"{previous}..{tag}" if previous else tag, f"packages/{package.directory}"
-    )
-    changes = None
-    if previous and not commits:
-        changes = versionlib.server_changes_forcing_rerelease(
-            ws,
-            _package_at(ws, package, tag),
-            previous,
-            servers_at=lambda ref: bundle_inputs.mcp_servers_at(ws, ref),
-        )
-    layout = None
-    if previous and not commits and changes is None:
-        before, after = versionlib.layout_of(ws, previous), versionlib.layout_of(ws, tag)
-        if before < after:
-            layout = versionlib.LayoutChange(previous=before, current=after)
-    # A tag that exists was released for some reason; without commits, a server
-    # change or a layout change it was a forced one.
-    reason = (
-        versionlib.reason_for(commits, changes, forced=True, layout=layout) or versionlib.Forced()
-    )
-    return versionlib.Plan(
-        directory=package.directory,
-        name=package.name,
-        previous=previous,
-        next=versionlib.version_of(tag),
-        reason=reason,
-        mismatches=[],
-    )
-
-
-def _package_at(ws: Path, package: Package, tag: str) -> Package:
-    """`package` as committed at its own `tag`, so its agents are the released ones."""
-    for found in workspace.packages(ws, ref=tag):
-        if found.name == package.name:
-            return found
-    raise WorkspaceError(f"{tag}: no package named {package.name} at that tag")
 
 
 def commit_of(ws: Path, tag: str) -> str:
@@ -167,7 +121,11 @@ def ensure_releases(
             body = prepared.get(tag)
             if body is None:
                 body = release_notes.build(
-                    tag_plan(ws, package, tag), owner, repo, client=client, cache=pulls
+                    release_notes.tag_plan(ws, package, tag),
+                    owner,
+                    repo,
+                    client=client,
+                    cache=pulls,
                 )
             created = client.create_release(
                 owner,
@@ -237,6 +195,28 @@ def main(
         raise workspace.die(exc) from None
 
 
+def pack(
+    ws: Path, marketplace: Path, plans: Sequence[versionlib.Plan], notes: dict[str, str]
+) -> None:
+    """Pack HEAD into `marketplace` at the planned versions, the changelog included."""
+    scratch = ws / "build"
+    try:
+        with pack_marketplace.pack_root(ws, "HEAD", scratch) as root:
+            versions = pack_marketplace.version_map(ws, root, plans)
+            today = datetime.now(UTC).strftime("%Y-%m-%d")
+            pending = {p.name: changelog.Entry(p.name, p.next, today, notes[p.name]) for p in plans}
+            pack_marketplace.pack_all(
+                root,
+                marketplace,
+                versions,
+                {p.name for p in plans},
+                scratch=scratch,
+                releases=changelog.history(ws, workspace.packages(root), pending=pending),
+            )
+    except pack_marketplace.PackError as exc:
+        raise pack_marketplace.PackError(f"{exc}\nNothing was committed or tagged.") from exc
+
+
 def release(
     ws: Path,
     marketplace: Path,
@@ -282,15 +262,7 @@ def release(
     refuse_dirty(marketplace, allow_dirty)
     refuse_taken_tags(ws, plans)
 
-    scratch = ws / "build"
-    try:
-        with pack_marketplace.pack_root(ws, "HEAD", scratch) as root:
-            versions = pack_marketplace.version_map(ws, root, plans)
-            pack_marketplace.pack_all(
-                root, marketplace, versions, {p.name for p in plans}, scratch=scratch
-            )
-    except pack_marketplace.PackError as exc:
-        raise pack_marketplace.PackError(f"{exc}\nNothing was committed or tagged.") from exc
+    pack(ws, marketplace, plans, notes)
 
     summary = ", ".join(f"{p.name} {p.next}" for p in plans)
     tags = [f"{p.name}@{p.next}" for p in plans]
@@ -305,7 +277,7 @@ def release(
     head = git(["rev-parse", "HEAD"], ws)
     for tag in tags:
         name, _, number = tag.partition("@")
-        message = versionlib.tag_message(name, number)
+        message = versionlib.tag_message(name, number, notes[name])
         workspace.tag(ws, tag, message)
         workspace.tag(marketplace, tag, message)
         print(f"[tag ] {tag} -> {head[:12]}")
