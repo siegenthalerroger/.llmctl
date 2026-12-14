@@ -100,7 +100,7 @@ Both MCP servers and plugin bundles spend a budget belonging to the consumer, no
 
 **Bundles carry a copy per harness.** On top of APM's Claude bundle, the packer (`llmctl-pack-marketplace`) renders each agent for Copilot CLI and Pi (and a Codex role file no build reads yet), so agent `model`, effort and tool restriction work beyond Claude. What each copy contains: [bundle renderings](../meta-steering/references/frontmatter-deploy.md#bundle-renderings).
 
-**Copilot authoring baseline.** In this repo the APM canonical hook form in `.apm/hooks/` is the source for every target, Copilot included. The Copilot CLI hook and plugin contracts are the baseline only when hand-authoring Copilot config outside APM; keep VS Code Local and cloud differences as compatibility notes.
+**Copilot authoring baseline.** In this repo the APM canonical hook form in `.apm/hooks/` is the source for every target, Copilot included. The Copilot CLI hook and plugin contracts are the baseline only when hand-authoring Copilot config outside APM; keep VS Code and cloud differences as compatibility notes.
 
 **Plugin installation is code execution.** Hooks and MCP servers in a bundle run arbitrary commands — review them as a trust boundary, not as metadata import.
 

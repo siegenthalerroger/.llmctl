@@ -77,7 +77,7 @@ Read the row for the file being authored. Load the depth files only when the fir
 | Authoring | Read first | Then, for depth |
 |---|---|---|
 | `SKILL.md` | [skills.md](./references/skills.md) | [skill-frontmatter.md](./references/skill-frontmatter.md), [skill-body.md](./references/skill-body.md), [skill-structure.md](./references/skill-structure.md), [skill-spec.md](./references/skill-spec.md) |
-| `*.agent.md` | [agent-guide.md](./references/agent-guide.md) | [agent-frontmatter.md](./references/agent-frontmatter.md), [agent-tools.md](./references/agent-tools.md), [agent-subagent.md](./references/agent-subagent.md), [agent-handoff.md](./references/agent-handoff.md), [agent-patterns.md](./references/agent-patterns.md) |
+| `*.agent.md` | [agent-guide.md](./references/agent-guide.md) | [agent-frontmatter.md](./references/agent-frontmatter.md), [agent-tools.md](./references/agent-tools.md), [agent-subagent.md](./references/agent-subagent.md), [agent-patterns.md](./references/agent-patterns.md) |
 | `*.instructions.md`, `AGENTS.md`, `CLAUDE.md` | [instructions.md](./references/instructions.md) | [instruction-bootstrapping.md](./references/instruction-bootstrapping.md) — writing a repository's *first* context files |
 | `*.prompt.md` | [prompts.md](./references/prompts.md) | — |
 | `metadata.provenance` or `license` on any of the four, or on a skill's reference pages, scripts and assets | [provenance.md](./references/provenance.md) | [skill-structure.md](./references/skill-structure.md#provenance-on-bundled-files) for a skill's bundled files |
@@ -104,7 +104,7 @@ Read the row for the file being authored. Load the depth files only when the fir
 10. Third person, active voice, present tense. Spell out acronyms. No XML tags in `name` or `description`. No reserved words in `name`: Anthropic reserves `anthropic` and `claude`; this repository adds `copilot` and `openai`.
 11. **Single-line YAML.** A multi-line or block-scalar `description` is spec-valid but silently registers as invisible to some loaders.
 
-Per-type shading: agent descriptions are keyed against sibling *agents* and have their own length target ([agent-guide.md](./references/agent-guide.md#description-length)); VS Code instruction descriptions also support semantic discovery, while the Copilot CLI contract uses `applyTo` file matches; prompt descriptions populate the slash-command menu, so lead with a verb.
+Per-type shading: agent descriptions are keyed against sibling *agents* and have their own length target ([agent-guide.md](./references/agent-guide.md#description-length)); instruction descriptions are metadata, since no target discovers an instruction by its description; prompt descriptions populate the slash-command menu, so lead with a verb.
 
 ### Context budget — four distinct surfaces
 

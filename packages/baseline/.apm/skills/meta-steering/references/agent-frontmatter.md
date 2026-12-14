@@ -16,7 +16,7 @@ Routing text, not a capability summary. Shape and length: [agent-guide.md, Descr
 
 **Type:** String. **Required:** by Claude Code; optional on Copilot CLI, VS Code and cloud (defaults to the filename).
 
-Claude Code uses `name` as the agent's **unique identifier** (hooks receive it as `agent_type`, and a name containing `:` is not loaded). Copilot runtimes show it as the display name. Keep it unique, stable and free of `:`; handoffs, `agents:` lists and delegation prompts refer to it.
+Claude Code uses `name` as the agent's **unique identifier** (hooks receive it as `agent_type`, and a name containing `:` is not loaded). Copilot runtimes show it as the display name. Keep it unique, stable and free of `:`; `agents:` lists and delegation prompts refer to it.
 
 ```yaml
 name: "Security Audit Agent"
@@ -53,9 +53,9 @@ When the agent runs as a subagent, include the repository's instruction files (`
 
 ### `target`
 
-**Type:** String. **Required:** No. **VS Code / cloud compatibility.**
+**Type:** String. **Required:** No. **Cloud agent; not authored here.**
 
-`"vscode"` or `"github-copilot"`; unset means both. The Copilot CLI field table does not document it, so do not use it to select CLI behaviour.
+`"vscode"` or `"github-copilot"`; unset means both. The cloud agent hides an agent whose `target` is `vscode`, and VS Code reads the key only to pick the schema it validates the file against. The Copilot CLI does not read it and the packer drops it. Leave it unset; the frontmatter gate refuses `vscode`, which named the removed Local harness.
 
 ### Invocation
 
@@ -71,22 +71,11 @@ Use exactly these forms; never write a default value, and never set `disable-mod
 
 ### `agents`
 
-**Type:** Array of strings. **Required:** No. **VS Code.**
+**Type:** Array of strings. **Required:** No. **Read by the packer only.**
 
-Which subagents this agent may call (`*` for all, `[]` for none). The names must match the targets' `name` fields.
+The subagents this agent hands work to, by their `name`. No harness reads it: VS Code's Copilot harness rejects it. A non-empty list tells the packer the agent delegates on purpose, so its Copilot copy keeps the `agent` tool group even when editing or the shell is denied ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)). Write it only for that.
 
-### `handoffs`
-
-**Type:** Array of objects. **Required:** No. **VS Code only; cloud ignores it.**
-
-Suggested, user-approved transitions. Each entry has `label`, `agent`, optional `prompt`, `send` and `model`. Full schema: [agent-handoff.md](./agent-handoff.md#handoff-properties).
-
-```yaml
-handoffs:
-  - label: "Fix Findings"
-    agent: "security-fixer"
-    prompt: "Fix the vulnerabilities listed above."
-```
+`handoffs` and `argument-hint` were agent keys of VS Code's Local harness, which is removed; no other target reads them on an agent, and the frontmatter gate refuses them. Name the agent the user should select next in the body instead.
 
 ### `license`
 
@@ -156,7 +145,7 @@ disallowedTools: Edit, Write, NotebookEdit  # read-only agent
 
 ### `hooks`
 
-**Type:** Object. Lifecycle hooks scoped to the subagent. VS Code has an agent-scoped `hooks:` field (Local, Preview) with a different schema. See the `meta-harness` skill.
+**Type:** Object. Lifecycle hooks scoped to the subagent. VS Code's Copilot harness and the Copilot CLI read an agent-scoped `hooks:` in Copilot's schema. See the `meta-harness` skill.
 
 ### `mcpServers`
 
@@ -206,11 +195,6 @@ sandbox_mode: read-only   # Codex role only; `apm install` does not deliver it
 model: sonnet
 effort: high
 permissionMode: plan   # ignored on a plugin agent; applies through apm install
-# VS Code fields — dropped from the Copilot copy; a non-empty `agents:` keeps Copilot delegation (TODO 3m)
-handoffs:
-  - label: "Fix Findings"
-    agent: "security-fixer"
-    prompt: "Fix the vulnerabilities listed above."
 # Metadata fields — the packer renders `models` for Copilot CLI and Codex
 metadata:
   models:
@@ -232,7 +216,7 @@ No `tools:`, no `target:`, no `license:`. The body must say "Read-only: never cr
 
 ## Validation Rules
 
-The frontmatter gate (`llmctl-check-frontmatter`) enforces rules 3 and 4; the rest are review.
+The frontmatter gate (`llmctl-check-frontmatter`) enforces rules 3, 4 and 5; the rest are review.
 
 1. **description**: present, single-line, shaped per [agent-guide.md](./agent-guide.md#description-length)
 2. **name**: present, unique, no `:`
@@ -246,14 +230,12 @@ The frontmatter gate (`llmctl-check-frontmatter`) enforces rules 3 and 4; the re
    - `metadata.models.copilot`: a list of Copilot model IDs
    - `metadata.models.codex`: one non-Claude OpenAI slug
    - **sandbox_mode** (authored): `read-only`, `workspace-write` or `danger-full-access`
-5. **target**: `vscode` or `github-copilot` if present
+5. **handoffs**, **argument-hint**, `target: vscode`: absent
 6. **infer**, **user-invocable**, **disable-model-invocation**: one row of the [invocation table](#invocation), matching the description's invocation claim
-7. **handoffs**: follow the [handoff schema](./agent-handoff.md#handoff-properties)
 
 ## Further Reading
 
 - [agent-guide.md](./agent-guide.md) - cross-runtime rules and the `tools:` case 3
 - [agent-tools.md](./agent-tools.md) - tool vocabulary and patterns
-- [agent-handoff.md](./agent-handoff.md) - handoff configuration
 - [agent-subagent.md](./agent-subagent.md) - sub-agent orchestration
 - [frontmatter-deploy.md](./frontmatter-deploy.md) - what APM delivers per target

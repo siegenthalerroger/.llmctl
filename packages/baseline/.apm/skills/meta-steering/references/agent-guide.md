@@ -5,12 +5,12 @@ metadata:
       - url: "https://github.com/github/awesome-copilot/blob/main/instructions/agents.instructions.md"
         license: MIT
         fidelity: partly-derived
-        took: "Prompt-based orchestration and its limit at long sequential pipelines, the well-structured agent body outline, the character-limit and filename checks of the agent creation checklist, and the section topics handoffs configuration, tool configuration, sub-agent invocation and common agent patterns."
+        took: "Prompt-based orchestration and its limit at long sequential pipelines, the well-structured agent body outline, the character-limit and filename checks of the agent creation checklist, and the section topics tool configuration, sub-agent invocation and common agent patterns."
 ---
 
 # Custom Agent File Guidelines
 
-**Contents:** [What is a Custom Agent?](#what-is-a-custom-agent) · [Cross-Tool Compatibility (Copilot + Claude Code)](#cross-tool-compatibility-copilot--claude-code) · [*.agent.md File Structure](#agentmd-file-structure) · [Agent Behavior Definition](#agent-behavior-definition) · [Good vs Bad Examples](#good-vs-bad-examples) · [Handoffs Configuration](#handoffs-configuration) · [Tool Policy](#tool-policy) · [Sub-Agent Orchestration](#sub-agent-orchestration) · [Common Agent Patterns](#common-agent-patterns) · [Anti-Patterns to Avoid](#anti-patterns-to-avoid) · [Validation Checklist](#validation-checklist) · [Hooks and Plugins](#hooks-and-plugins) · [References](#references)
+**Contents:** [What is a Custom Agent?](#what-is-a-custom-agent) · [Cross-Tool Compatibility (Copilot + Claude Code)](#cross-tool-compatibility-copilot--claude-code) · [*.agent.md File Structure](#agentmd-file-structure) · [Agent Behavior Definition](#agent-behavior-definition) · [Good vs Bad Examples](#good-vs-bad-examples) · [Tool Policy](#tool-policy) · [Sub-Agent Orchestration](#sub-agent-orchestration) · [Common Agent Patterns](#common-agent-patterns) · [Anti-Patterns to Avoid](#anti-patterns-to-avoid) · [Validation Checklist](#validation-checklist) · [Hooks and Plugins](#hooks-and-plugins) · [References](#references)
 
 How to write a `*.agent.md` that APM deploys verbatim to Claude Code (`.claude/agents/`) and Copilot (`.github/agents/`), and compiles to Codex TOML. Descriptions, provenance and the cross-type anti-patterns are in the [router](../SKILL.md); which keys survive which target is in [frontmatter-deploy.md](./frontmatter-deploy.md).
 
@@ -35,7 +35,7 @@ One `*.agent.md` serves every target, so every key reaches every Copilot runtime
 ### Shared fields
 
 - `description`: required everywhere; routing text for both.
-- `name`: shared key, different role. Claude Code uses it as the **unique identifier** ("Hooks receive this value as `agent_type`"; it cannot contain `:`). Copilot CLI and VS Code use it as a display name that defaults to the filename. Keep it unique and stable; renaming it breaks every handoff, `agents:` list and delegation prompt that names it.
+- `name`: shared key, different role. Claude Code uses it as the **unique identifier** ("Hooks receive this value as `agent_type`"; it cannot contain `:`). Copilot CLI and VS Code use it as a display name that defaults to the filename. Keep it unique and stable; renaming it breaks every `agents:` list and delegation prompt that names it.
 - Markdown body: the system prompt on every target; Codex receives it as `developer_instructions`.
 
 ### Tool-specific fields
@@ -51,7 +51,7 @@ One `*.agent.md` serves every target, so every key reaches every Copilot runtime
 
 - Also read by the CLI, though not in its reference table: `skills` (preloaded into the agent's context; 1.0.108 warns when a listed skill is missing), agent-scoped `hooks` (`command` and `http`, CLI only, 1.0.97) and `deferred-tool-loading` (1.0.52; plugin agents since 1.0.79). The packer's Copilot copy does not carry them yet.
 
-**Compatibility only:** VS Code documents `argument-hint`, `agents`, `user-invocable`, `disable-model-invocation`, `target` (`vscode` / `github-copilot`), `handoffs` and `hooks` (Local and Copilot harnesses). `argument-hint`, `agents` and `handoffs` work only in the **Local** harness, which is deprecated since VS Code 1.146 and removed in February 2027; the Copilot harness, the default since 1.143, rejects them, as it does tool sets and `#tool:` / `#file:` references. Converting an agent for the Copilot harness, VS Code does not forward `model-policy`, `mcp-servers`, `github`, `deferred-tool-loading`, `strict-tools-list` or `include-custom-instructions` ([custom agent file reference](https://github.com/microsoft/vscode-docs/blob/main/docs/agents/reference/custom-agent-file-reference.md)). Cloud ignores `argument-hint` and `handoffs`; `mcp-servers` is not used by IDE agents. Fields absent from the CLI table are unestablished there, not automatically invalid or destructive. Do not add VS Code-only fields for new CLI behavior.
+**Compatibility only:** VS Code's Copilot harness, which replaces the removed Local harness, runs agents through the CLI's runtime, and VS Code documents `user-invocable`, `disable-model-invocation`, `target` (`vscode` / `github-copilot`) and `hooks` beside them. It rejects `handoffs`, `agents` and `argument-hint`, which belonged to the removed Local harness, as it does tool sets and `#tool:` / `#file:` references. Converting an agent for the Copilot harness, VS Code does not forward `model-policy`, `mcp-servers`, `github`, `deferred-tool-loading`, `strict-tools-list` or `include-custom-instructions` ([custom agent file reference](https://github.com/microsoft/vscode-docs/blob/main/docs/agents/reference/custom-agent-file-reference.md)). Cloud ignores `argument-hint` and `handoffs`; `mcp-servers` is not used by IDE agents. Fields absent from the CLI table are unestablished there, not automatically invalid or destructive.
 
 **Claude Code contract** (do not infer Copilot behavior from it):
 - `model` is a shared key with different value conventions; see [Model field](#model-field)
@@ -133,7 +133,7 @@ The body is the agent's durable operating contract. Well-structured bodies inclu
 
 So pass every task fact the subagent needs in the delegation prompt, and repeat critical constraints, tool rules and output expectations in the agent file itself.
 
-**Degrade gracefully.** A body that names a runtime-specific tool (`#tool:vscode/askQuestions`, `#tool:agent/runSubagent`, `#tool:todo`) must say what to do where it is absent; `#tool:` references work only in VS Code's Local harness, which is removed in February 2027. Claude Code removes `AskUserQuestion`, `EndConversation`, `EnterPlanMode` and `ExitPlanMode`, among others, from every subagent, so a subagent that "asks the user" has to return its questions in the final report instead.
+**Degrade gracefully.** A body that names a runtime-specific tool (`#tool:vscode/askQuestions`, `#tool:agent/runSubagent`, `#tool:todo`) must say what to do where it is absent; no remaining harness resolves a `#tool:` reference, which only VS Code's removed Local harness did. Claude Code removes `AskUserQuestion`, `EndConversation`, `EnterPlanMode` and `ExitPlanMode`, among others, from every subagent, so a subagent that "asks the user" has to return its questions in the final report instead.
 
 ## Good vs Bad Examples
 
@@ -171,14 +171,6 @@ Own test coverage for the change you are given.
 You are a helpful agent that writes tests when asked. Try to write good tests that cover the code.
 ```
 
-## Handoffs Configuration
-
-A `handoffs:` entry is a VS Code-only, user-approved transition: the user clicks a button and reviews the pre-filled prompt before it sends. Cloud ignores it; Claude and the CLI have no equivalent.
-
-**Handoff vs. agent-as-tool:** choose by who owns the final response. Use a handoff when a specialist should take over the conversation. Use agent-as-tool ([Sub-Agent Orchestration](#sub-agent-orchestration)) when the orchestrator must synthesize results into its own final response.
-
-Schema, patterns and troubleshooting: [agent-handoff.md](./agent-handoff.md).
-
 ## Tool Policy
 
 Match tools to responsibilities (least privilege). Large tool surfaces degrade tool selection; see [meta-harness, curating servers and tools](../../meta-harness/references/mcp.md#curating-servers-and-tools).
@@ -191,7 +183,7 @@ Match tools to responsibilities (least privilege). Large tool surfaces degrade t
 
 The recommended pattern is **prompt-based orchestration**: the orchestrator defines a step-by-step workflow in natural language, delegates each step to a named agent, and passes the task facts that agent needs.
 
-- **Spawn tool:** Claude Code `Agent`; Copilot CLI and VS Code's Copilot harness `task`; VS Code's Local harness `agent` / `runSubagent` (deprecated, removed February 2027). Do not add it via `tools:` in a dual-deployed file; every harness exposes it by default. Only the Local harness restricts which agents may be called, with `agents:`.
+- **Spawn tool:** Claude Code `Agent`; Copilot CLI and VS Code's Copilot harness `task`. Do not add it via `tools:` in a dual-deployed file; every harness exposes it by default. No harness reads `agents:`; the packer does ([agents](./agent-frontmatter.md#agents)).
 - **Depth:** Claude Code allows subagents to spawn their own "up to three layers below the main conversation", then withholds `Agent`. Keep chains shallow, and write the fallback for when the spawn tool is missing (do the work in-thread).
 - **Tool ceiling:** Claude subagents "inherit the built-in tools and MCP tools available in the main conversation", narrowed by filters; nothing a subagent lists can exceed that pool.
 - **Not** for large-scale data processing or pipelines beyond ~5-10 sequential steps — each invocation adds latency and context overhead.
@@ -209,7 +201,7 @@ The cross-type anti-patterns (second person, "when to use" in the body, blurred 
 - Granting all tools to every agent without a responsibility that needs them
 - Depending on inherited context that is not restated in the agent file or the delegation prompt
 - Naming a runtime-only tool in the body without a fallback for the other runtimes
-- Circular handoffs without exit conditions
+- Circular delegation without an exit condition
 - Asking for hidden chain-of-thought instead of visible checks or concise rationale
 - Adding a specialist agent without a concrete capability/policy/clarity/legibility justification
 
@@ -218,7 +210,7 @@ The cross-type anti-patterns (second person, "when to use" in the body, blurred 
 ### Frontmatter
 
 - [ ] `description` says what the agent does, `Use when` with concrete triggers, and what it leaves to a named sibling; no capitals for emphasis, no procedure; single-line and under ~600 chars
-- [ ] `name` is unique, contains no `:`, and matches every handoff/`agents:`/prompt that references it
+- [ ] `name` is unique, contains no `:`, and matches every `agents:` list and prompt that references it
 - [ ] No `tools:`, or only Copilot-aliased Claude names and MCP tools (see [Tools field](#tools-field)); restrictions via `disallowedTools:`
 - [ ] `model`/`effort` resolved from `metadata.modelProfile` by `meta-update-models`
 - [ ] `include-custom-instructions: true` if the work depends on repository conventions
@@ -241,7 +233,7 @@ The cross-type anti-patterns (second person, "when to use" in the body, blurred 
 
 ## Hooks and Plugins
 
-Agent-scoped `hooks:` (Claude Code; VS Code Local, Preview) and plugin packaging are covered by the `meta-harness` skill. Add them only when a concrete need arises; prefer structural tool constraints and skills.
+Agent-scoped `hooks:` (Claude Code, Copilot CLI, VS Code's Copilot harness) and plugin packaging are covered by the `meta-harness` skill. Add them only when a concrete need arises; prefer structural tool constraints and skills.
 
 ## References
 
