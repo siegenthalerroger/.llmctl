@@ -393,6 +393,21 @@ class CopilotHooksTest(unittest.TestCase):
             with self.subTest(type(declared).__name__), self.assertRaises(hl.LayoutError):
                 hl.write_copilot_hooks(out, manifest)
 
+    def test_codex_reads_the_hooks_from_its_root_manifest_extension(self) -> None:
+        out = bundle(self.root)
+        self.declare_hooks(out)
+        write(out, "hooks.json", json.dumps(CLAUDE_HOOKS))
+        base = hl.read_claude_manifest(out)
+        hl.write_agent_plugin_manifest(out, base, category="Productivity", license_expression="MIT")
+        codex = load(out / "plugin.json")["extensions"][hl.CODEX_NAMESPACE]
+        self.assertEqual(codex["hooks"], "./hooks.json")
+
+    def test_no_hooks_key_declares_no_codex_hooks(self) -> None:
+        out = bundle(self.root)
+        base = hl.read_claude_manifest(out)
+        hl.write_agent_plugin_manifest(out, base, category="Productivity", license_expression="MIT")
+        self.assertNotIn("hooks", load(out / "plugin.json")["extensions"][hl.CODEX_NAMESPACE])
+
     def test_a_hooks_path_outside_the_bundle_stops_the_pack(self) -> None:
         out = bundle(self.root)
         write(self.root, "hooks.json", json.dumps(CLAUDE_HOOKS))
