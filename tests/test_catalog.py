@@ -125,5 +125,81 @@ class CatalogTest(unittest.TestCase):
         self.assertTrue(summary.endswith("…"))
 
 
+class PackedDeliveryTest(unittest.TestCase):
+    """The packer's own decisions: prompts also written as skills (#50's layout) and
+    the generated Pi extension's inventory (#47's), read alongside the bundle files."""
+
+    def setUp(self) -> None:
+        self.root = marketplace(Path(self.enterContext(tempfile.TemporaryDirectory())))
+        b = f"{BUNDLE}/"
+        # The prompt also packed as a user-invoked skill; no Copilot commands/ copy.
+        (self.root / b / "com.github.copilot/commands/go.md").unlink()
+        write(
+            self.root,
+            b + "skills/go/SKILL.md",
+            md("go", "Goes.", "disable-model-invocation: true\n"),
+        )
+        write(
+            self.root,
+            b + "skills/go/agents/openai.yaml",
+            "policy:\n  allow_implicit_invocation: false\n",
+        )
+        hook = "python3 x/always.py x/style.instructions.md"
+        self.delivery = catalog.PackedDelivery(
+            prompt_skills={"go.md": "go"},
+            pi_extension={
+                "instructions": "Style rules.",
+                "mcpServers": {"docs": {}},
+                "hooks": {"SessionStart": [], "PreToolUse": [], "PostToolUse": []},
+                "skippedHooks": [
+                    {"event": "SessionStart", "command": hook, "reason": "added by the extension"}
+                ],
+            },
+        )
+
+    def read(
+        self, delivery: catalog.PackedDelivery | None
+    ) -> dict[tuple[str, str], catalog.Component]:
+        (plugin,) = catalog.read_marketplace(
+            self.root, ["p-1.0"], {"p-1.0": delivery} if delivery else None
+        )
+        return {(c.kind, c.name): c for c in plugin.components}
+
+    def test_a_prompt_and_its_generated_skill_are_one_row(self) -> None:
+        rows = self.read(self.delivery)
+        self.assertNotIn(("Skill", "go"), rows)
+        self.assertEqual(set(rows["Prompt", "/go"].harnesses), set(catalog.HARNESSES))
+
+    def test_without_the_mapping_the_generated_skill_shows_as_a_skill(self) -> None:
+        rows = self.read(None)
+        self.assertIn(("Skill", "go"), rows)
+        self.assertEqual(set(rows["Prompt", "/go"].harnesses), {"Claude", "Pi"})
+
+    def test_the_pi_column_follows_the_extension_inventory(self) -> None:
+        rows = self.read(self.delivery)
+        self.assertEqual(rows["Instruction", "style"].harnesses.get("Pi"), catalog.VIA_EXTENSION)
+        self.assertNotIn("Pi", rows["Instruction", "tf"].harnesses)
+        self.assertEqual(rows["MCP server", "docs"].harnesses.get("Pi"), "✓")
+        self.assertNotIn("Pi", rows["MCP server", "local"].harnesses)
+        hook = rows["Hook", "SessionStart: always.py"]
+        self.assertNotIn("Pi", hook.harnesses)
+        self.assertIn("Not on Pi: added by the extension.", hook.summary)
+
+    def test_a_hook_the_extension_runs_and_a_renamed_server_are_marked(self) -> None:
+        hook = "python3 x/always.py x/style.instructions.md"
+        delivery = catalog.PackedDelivery(
+            pi_extension={
+                "mcpServers": {"my_docs": {}},
+                "hooks": {"SessionStart": [{"command": hook}]},
+            }
+        )
+        servers = json.loads((self.root / BUNDLE / ".mcp.json").read_text(encoding="utf-8"))
+        servers["mcpServers"]["my.docs"] = {"url": "https://x.example"}
+        (self.root / BUNDLE / ".mcp.json").write_text(json.dumps(servers), encoding="utf-8")
+        rows = self.read(delivery)
+        self.assertEqual(rows["Hook", "SessionStart: always.py"].harnesses.get("Pi"), "✓")
+        self.assertEqual(rows["MCP server", "my.docs"].harnesses.get("Pi"), "as `my_docs`")
+
+
 if __name__ == "__main__":
     unittest.main()
