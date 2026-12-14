@@ -27,6 +27,7 @@ dependencies = [
 [project.scripts]
 llmctl-check = "llmctl.check:cli"
 llmctl-check-frontmatter = "llmctl.check_frontmatter:cli"
+llmctl-check-links = "llmctl.check_links:cli"
 llmctl-update = "llmctl.update:cli"
 llmctl-check-updates = "llmctl.check_updates:cli"
 llmctl-check-steering = "llmctl.check_steering:cli"

@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-__all__ = ["relative_targets", "relink"]
+__all__ = ["link_targets", "relative_targets", "relink"]
 
 # `[text](target)` or `[text](target "title")`: the opening, the target, the rest.
 # A target holding a space is not a link this rewrites.
@@ -118,3 +118,18 @@ def relative_targets(text: str) -> Iterator[str]:
         for match in _REFERENCE_DEFINITION.finditer(segment):
             if not _NON_RELATIVE_TARGET.match(match.group(2)):
                 yield match.group(2)
+
+
+def link_targets(text: str) -> Iterator[str]:
+    """Every link target in `text`, in order, as written: inline links, images and definitions.
+
+    Unlike `relative_targets` it keeps URLs and in-page anchors, for a caller that
+    sorts them itself. Fenced code blocks and inline code spans are skipped.
+    """
+    for segment, is_code in _prose_segments(text):
+        if is_code:
+            continue
+        for match in _INLINE_LINK.finditer(segment):
+            yield match.group(2)
+        for match in _REFERENCE_DEFINITION.finditer(segment):
+            yield match.group(2)
