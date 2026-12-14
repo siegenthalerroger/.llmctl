@@ -22,9 +22,9 @@ import json
 import os
 import re
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
-from typing import Literal, NamedTuple
+from typing import Final, Literal, NamedTuple
 
 import typer
 
@@ -47,6 +47,13 @@ NAME_MAX = 64
 DESC_MAX = 1024
 DISCOVERY_MAX = 1536
 SKILL_LINE_CEILING = 500
+
+# Agent keys of VS Code's Local harness, which is gone; no remaining target
+# reads them on an agent, so one in a source is a leftover, not a choice.
+REMOVED_AGENT_KEYS: Final = {
+    "handoffs": "name the agent the user selects next in the body instead",
+    "argument-hint": "say what input the agent expects in its description or body instead",
+}
 
 
 class Report(NamedTuple):
@@ -194,7 +201,8 @@ def description_rules(
 
 
 def agent_rules(text: str, *, stem: str) -> agent_render.Findings:
-    """What packing this agent would refuse or warn about (`agent_render.lint`).
+    """What packing this agent would refuse or warn about (`agent_render.lint`),
+    plus the keys of VS Code's removed Local harness.
 
     Unlike the rest of this module these need parsed values, so the file is
     parsed the way the packer parses it.
@@ -203,7 +211,25 @@ def agent_rules(text: str, *, stem: str) -> agent_render.Findings:
         agent = agent_render.parse_agent(text, stem=stem)
     except agent_render.RenderError as error:
         return agent_render.Findings((str(error),))
-    return agent_render.lint(agent)
+    findings = agent_render.lint(agent)
+    removed = tuple(removed_agent_key_rules(agent.meta))
+    return agent_render.Findings(findings.errors + removed, findings.warnings)
+
+
+def removed_agent_key_rules(meta: Mapping[str, object]) -> list[str]:
+    """The keys only VS Code's removed Local harness read, and `target: vscode`."""
+    errors = [
+        f"`{key}` belonged to VS Code's removed Local harness and no target reads it "
+        f"on an agent; {use}"
+        for key, use in REMOVED_AGENT_KEYS.items()
+        if key in meta
+    ]
+    if meta.get("target") == "vscode":
+        errors.append(
+            "`target: vscode` names VS Code's removed Local harness and hides the agent "
+            "from the Copilot cloud agent; leave `target` unset"
+        )
+    return errors
 
 
 def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[str]]:

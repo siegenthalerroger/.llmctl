@@ -24,9 +24,7 @@ _READ_ONLY_TEMPLATE = textwrap.dedent(
     ---
     name: Explore
     description: "Fast read-only exploration. Keywords: search, read."
-    argument-hint: "What to look for"
     include-custom-instructions: true   # Copilot CLI
-    target: vscode
     user-invocable: false
     agents: []
     model: haiku

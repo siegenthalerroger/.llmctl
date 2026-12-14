@@ -135,3 +135,16 @@ class AgentRulesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_keys_of_the_removed_local_harness_are_refused(self) -> None:
+        for extra, key in (
+            ("handoffs:\n  - label: Next\n    agent: Other\n", "`handoffs`"),
+            ('argument-hint: "What to look for"\n', "`argument-hint`"),
+            ("target: vscode\n", "`target: vscode`"),
+        ):
+            with self.subTest(key=key):
+                errors = errors_for(extra)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertTrue(errors[0].startswith(key), errors)
+        self.assertEqual(errors_for("target: github-copilot\n"), [])
+        self.assertEqual(errors_for("agents: ['Explore']\n"), [])
