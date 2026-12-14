@@ -130,6 +130,8 @@ See also [terraform-skill's `references/code-intelligence-lsp.md`](https://githu
   - **Copilot CLI** (no login here): confirm the skill appears in the `/` picker, takes its arguments, and that the model cannot start it.
   - **Codex** (CLI not installable here): confirm the skill is absent from `codex debug prompt-input`'s catalogue and runs when mentioned.
   - **VS Code**: confirm it reads `disable-model-invocation` on a plugin skill.
+
+- [ ] **3p — Carry an agent's `skills:` into its Copilot copy.** Researcher (Advanced) and Product Manager preload skills on Claude; `render_copilot` leaves `skills:` out because nobody has seen how Copilot CLI resolves a plugin skill named there. Evidence so far (2026-12-14, no logged-in session): the [plugin reference](https://github.com/github/docs/blob/main/content/copilot/reference/copilot-cli-reference/cli-plugin-reference.md#loading-order-and-precedence) dedupes skills by the bare `name` in `SKILL.md`, which suggests a bare name resolves; the changelog adds "namespaced custom skills" (1.0.88) and a warning when "a selected custom agent's configured skills are missing", neither saying which spelling a plugin agent needs. The 1.0.125 binary could not be run here. **Probe, logged in:** install a bundle whose Copilot agent lists `skills: [complex-research]`, select the agent, and check for the missing-skill warning; repeat with `llmctl-baseline:complex-research`. Then pass the working spelling through in `render_copilot`, with a test, and update the `skills` row of the [bundle renderings](packages/baseline/.apm/skills/meta-steering/references/frontmatter-deploy.md#bundle-renderings).
 ---
 
 ## 4 — CI for Steering-File Correctness and Deployability

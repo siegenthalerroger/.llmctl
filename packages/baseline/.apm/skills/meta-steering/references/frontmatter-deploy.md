@@ -178,7 +178,7 @@ Each agent copy keeps only the keys its harness reads, rendered from the source 
 | `disallowedTools`, `mcp__s` | drops all of `s` | a warning: `excludeTools` takes exact names | `enabled = false` for `s` |
 | edit or shell denied, no `agents:` and no `Task` | drops the `agent` group | — | — |
 | `sandbox_mode` | — | — | `sandbox_mode`, overriding the derived one |
-| `skills` | — (Copilot CLI reads `skills:` to preload skills, but how it resolves a skill bundled in the same plugin is not established, so the copy leaves it out) | `skills`, `inheritSkills: true` | — |
+| `skills` | — (Copilot CLI reads `skills:` to preload skills and warns when one is missing (1.0.x changelog), but how it resolves a skill bundled in the same plugin is not established: its plugin reference dedupes skills by their bare `name`, while 1.0.88 added "namespaced custom skills" without saying whether a plugin agent must write `<plugin>:<skill>`. The copy leaves it out until a logged-in run settles it) | `skills`, `inheritSkills: true` | — |
 
 Codex keeps an MCP policy under `plugins."<plugin>@<marketplace>".mcp_servers.<s>`, the plugin that bundles `s`. A tool name with no mapping fails the gate and stops the pack.
 
