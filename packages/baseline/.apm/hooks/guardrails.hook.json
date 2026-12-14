@@ -13,7 +13,7 @@
         ]
       },
       {
-        "matcher": "Write|Edit|MultiEdit|NotebookEdit|apply_patch|create|edit",
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|apply_patch|create|edit|write",
         "hooks": [
           {
             "type": "command",
