@@ -21,7 +21,7 @@ Start with [Deploy](#deploy) to install the published plugins. If you want to ex
 | `packages/design` | Design work | Direction-setting, colour, typography, presentation + upstream layout / identity / data-visualisation practice |
 | `packages/python` | Python work | Source-authoring standards + single-file script discipline (PEP 723) + upstream uv / ruff / ty project tooling |
 | `packages/travel` | Travel planning | Destination timing checks against public / school holidays and major events, trip planning, entry requirements, itinerary authoring + flight / hotel / ferry / stay MCP servers |
-| _root `.apm/`_ | _**Repo-local only**_ | _`meta-updater` dispatcher + the `meta-update-repo` / `meta-update-models` / `meta-refresh-steering` / `meta-review-steering` procedures, the frontmatter-validation hook_ |
+| _root `.apm/`_ | _**Repo-local only**_ | _`meta-updater` dispatcher + the `meta-update-repo` / `meta-update-models` / `meta-refresh-steering` / `meta-review-steering` procedures, the frontmatter-validation and commit-message hooks_ |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md#packaging-model) for the packaging rules.
 
