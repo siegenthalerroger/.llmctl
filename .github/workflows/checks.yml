@@ -31,7 +31,7 @@ jobs:
           # the pack gate dates each package from its last release tag.
           fetch-depth: 0
 
-      - name: Set up uv and APM
+      - name: Set up uv, APM and Claude Code
         uses: ./.llmctl/.github/actions/setup
 
       - name: Deploy this repo's own primitives
