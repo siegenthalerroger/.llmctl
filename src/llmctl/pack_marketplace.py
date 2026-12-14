@@ -972,24 +972,16 @@ def pack_all(
 
 
 def prompt_skills(bundle_dir: Path) -> dict[str, str]:
-    """Each packed command the packer also wrote as a skill, mapped to that skill's directory.
-
-    `harness_layout.write_prompt_skills` writes a prompt as the user-invoked skill
-    named by its `name`, else its file stem, with `disable-model-invocation: true`;
-    a command is mapped only where that skill is in the bundle, so a bundle packed
-    without prompt skills maps nothing.
-    """
-    mapping: dict[str, str] = {}
-    for command in sorted((bundle_dir / "commands").glob("*.md")):
-        meta = catalog.read_frontmatter(command)
-        name = str(meta.get("name") or command.name.removesuffix(".md").removesuffix(".prompt"))
-        skill = bundle_dir / "skills" / name / "SKILL.md"
+    """Each packed command mapped to the skill `harness_layout.write_prompt_skills` wrote
+    it as, where that skill is in the bundle; a bundle packed without them maps nothing."""
+    commands = bundle_dir / "commands"
+    return {
+        command.name: name
+        for command in sorted(commands.glob("*.md") if commands.is_dir() else [])
         if (
-            skill.is_file()
-            and catalog.read_frontmatter(skill).get("disable-model-invocation") is True
-        ):
-            mapping[command.name] = name
-    return mapping
+            bundle_dir / "skills" / (name := harness_layout.prompt_skill_name(command)) / "SKILL.md"
+        ).is_file()
+    }
 
 
 def packed_delivery(marketplace: Path, bundles: Sequence[str]) -> dict[str, catalog.PackedDelivery]:
