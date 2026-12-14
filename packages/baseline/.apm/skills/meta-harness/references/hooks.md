@@ -1,6 +1,6 @@
 # Lifecycle Hook Guidelines
 
-**Contents:** [When to Use Hooks](#when-to-use-hooks) · [Cross-Tool Compatibility](#cross-tool-compatibility) · [Lifecycle Events](#lifecycle-events) · [Hook Configuration](#hook-configuration) · [File Layout](#file-layout) · [Common Patterns](#common-patterns) · [Hooks This Repository Ships](#hooks-this-repository-ships) · [Quality Checklist](#quality-checklist) · [Anti-Patterns](#anti-patterns)
+**Contents:** [When to Use Hooks](#when-to-use-hooks) · [Cross-Tool Compatibility](#cross-tool-compatibility) · [Lifecycle Events](#lifecycle-events) · [Hook Configuration](#hook-configuration) · [File Layout](#file-layout) · [Common Patterns](#common-patterns) · [Quality Checklist](#quality-checklist) · [Anti-Patterns](#anti-patterns)
 
 Guidance for creating reliable lifecycle hooks across Claude Code, Codex, Copilot CLI, VS Code Copilot, and APM-managed packages. In this repo the APM canonical form in `.apm/hooks/` is the source for every target; the native schemas below matter when reading generated output or hand-authoring outside APM.
 
@@ -80,6 +80,8 @@ Use matchers to scope hook execution narrowly:
 
 Prefer specific matchers over wildcard `*`.
 
+Tool names differ per harness (Codex reports every edit as `apply_patch`), so list each target's names in the matcher and filter by tool name in the script as well: a route that drops the matcher runs the hook on every tool.
+
 VS Code's Copilot harness follows the Copilot hook rules ([VS Code hooks](https://code.visualstudio.com/docs/agent-customization/hooks)); the Local harness, which ignored matchers, is removed.
 
 ### Command Specification
@@ -124,7 +126,7 @@ Sources: [Claude hooks](https://code.claude.com/docs/en/hooks), [Codex hooks](ht
 
 ### Timeout and Failure
 
-- **A failing hook fails open by default.** On Claude Code, "when a hook fails or times out, Claude Code still carries out the action" on most events, `PreToolUse` included: a policy hook with a wrong path or a crashing script lets everything through. Set `"onFailure": "block"` (values `continue` or `block`; v2.1.295, on `mcp_tool` v2.1.328) on a `command`, `http` or `mcp_tool` hook that enforces a policy. It does nothing on `Stop`, `SubagentStop`, `TaskCompleted`, `TeammateIdle` or async hooks, and on `PermissionRequest` a failure denies the request ([Claude hooks](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails)). Codex has the same switch, `onFailure: continue | block` with `continue` the default; it refuses `block` on `SessionEnd`, `PreModelRequest`, `PostModelRequest` and on an async hook, skipping that handler with a load error (openai/codex `protocol/src/hooks.rs` at rust-v0.177.4).
+- **A failing hook fails open by default.** On Claude Code, "when a hook fails or times out, Claude Code still carries out the action" on most events, `PreToolUse` included: a policy hook with a wrong path or a crashing script lets everything through. Set `"onFailure": "block"` (values `continue` or `block`; v2.1.295, on `mcp_tool` v2.1.328) on a `command`, `http` or `mcp_tool` hook that enforces a policy. Leave it off a formatter or checker, whose failure should not stop the work. It does nothing on `Stop`, `SubagentStop`, `TaskCompleted`, `TeammateIdle` or async hooks, and on `PermissionRequest` a failure denies the request ([Claude hooks](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails)). Codex has the same switch, `onFailure: continue | block` with `continue` the default; it refuses `block` on `SessionEnd`, `PreModelRequest`, `PostModelRequest` and on an async hook, skipping that handler with a load error (openai/codex `protocol/src/hooks.rs` at rust-v0.177.4).
 - **Codex caps injected context at about 2,500 tokens per hook** (bytes ÷ 4). Above that it writes the full text to a temporary file and gives the model a truncated preview plus the file's path; `additionalContextLimit` raises or (0) removes the cap for a command hook. A `SessionStart` hook that injects instructions, as this repository's always-on hook does, has to fit under it or the model sees only head and tail.
 - Set explicit per-hook timeouts; do not rely on defaults (Claude's command default is 600 s).
 - Keep synchronous hooks short and deterministic; use async modes only for non-critical side effects.
@@ -197,38 +199,6 @@ Block writes to sensitive paths in `PreToolUse` (exit 2 or a `deny` decision).
 ```
 
 Other common attachments: `PostCompact` (Claude, Codex) to re-inject critical context from a deterministic source; `Stop` / `agentStop` or Claude's `Notification` to notify a human.
-
-## Hooks This Repository Ships
-
-Every hook is a stdlib Python script, quiet when it passes, and switched off for a session by naming it in `LLMCTL_HOOKS_OFF` (comma-separated; `all` for every one) in the harness's environment. The model cannot switch one off from inside a command: a hook reads the harness's environment, not the command's.
-
-| Hook | Package | Event | Does | `onFailure` | Cost per call |
-|---|---|---|---|---|---|
-| `destructive-command-guard` | baseline | `PreToolUse`, shell tools | Denies `rm -rf` of `/`, home or the repository root (or a directory holding one), a force-push to the default branch, `git reset --hard`, and `git clean -f` without `-n`; each denial names the deliberate route | `block` | 30–55 ms |
-| `secret-write-guard` | baseline | `PreToolUse`, edit tools | Denies adding a line to `.env` or `.env.<name>` (templates excepted), and added text holding a private-key block or a published token format; removals and placeholders pass | `block` | ~30 ms |
-| `mermaid-check` | baseline | `PostToolUse`, edit tools | Runs `check-mermaid.mjs --static` on an edited Markdown file holding a diagram and reports errors | — | 35–125 ms; a render with `mmdc` would add about 1 s per block |
-| `ruff-format` | python | `PostToolUse`, edit tools | `ruff format` on an edited `.py`/`.pyi` when its project configures ruff; no-op without a ruff binary | — | ~45 ms |
-| `commit-message-guard` | root `.apm/` only | `PreToolUse`, shell tools | Denies a `git commit -m` subject that the `commits` gate would reject | — | ~30 ms; 120–160 ms on a commit |
-
-What each route delivers, observed on 2026-12-14 with APM 0.40.3 and the packer at this commit. Every packaged hook above has a matcher, so they all behave alike:
-
-| Route | State | Evidence |
-|---|---|---|
-| Claude Code, plugin | Carried, `onFailure` kept | Packed `hooks.json` and scripts present, `claude plugin validate` passes, the packed command denies a Claude payload with exit 2. Not observed in a live session: this environment refused a nested `claude -p` run |
-| Claude Code, `apm install` | Carried, `onFailure` kept | `.claude/settings.json` |
-| Codex, plugin | Dropped | The bundle declares no `extensions.com.openai.hooks` (TODO 3l) |
-| Codex, `apm install` | Carried, `onFailure` kept | `.codex/hooks.json`; needs trust in `/hooks`. Not run in a Codex session, and Codex's shell and `apply_patch` payloads are read as documented, not observed |
-| Copilot CLI, plugin | Degraded | `com.github.copilot/hooks/hooks.json` keeps the matcher; Copilot has no failure-policy field, so there is no `onFailure` to carry: a crash or non-zero exit still denies, a timeout allows. No plugin hook has fired in a Copilot probe yet (TODO 3n) |
-| Copilot CLI, `apm install` | Dropped from `.github/hooks/` | APM 0.40.3 skips a matcher group for Copilot, with a warning. Copilot also reads `.claude/settings.json`, so a Claude-target install may reach it there; not observed. The matchers stay deliberately: without them every tool call on every harness would start an interpreter |
-| Pi | Not yet | Depends on the packer translating command hooks into a Pi extension (pull request #47) |
-
-Patterns they settled on:
-
-- **Deny with exit 2 and the dialect's JSON.** Exit 2 with the reason on stderr is a deny on Claude Code, and any failure of a Copilot command `preToolUse` denies; for Codex the JSON `deny` is the documented form ([Codex trust and decisions](#codex-trust-and-decisions)), so both are sent; the JSON on stdout (`hookSpecificOutput.permissionDecision`, or a top-level `permissionDecision` when the payload carries `toolArgs`) covers a harness that reads only stdout.
-- **Judge the command text, never the repository's state.** `git stash && git reset --hard` stashes before the reset runs, so a dirty-tree check made when the hook fires is wrong about it. Prefer a rule with a safe equivalent to name (`git reset --keep`) over a conditional one.
-- **Filter in the script as well as the matcher**, and match each harness's tool names (`Bash|bash`, `Write|Edit|…|apply_patch|create|edit|write`): the names differ per harness, and a route that drops the matcher would otherwise run the hook on every tool.
-- **`onFailure: block` on a deny guard, never on a formatter.** A guard that crashes should stop the call; a formatter that crashes should not stop work.
-- **Never echo what was matched.** The secret guard names the token format, not the value, so the reason does not put the secret back into the transcript.
 
 ## Quality Checklist
 
