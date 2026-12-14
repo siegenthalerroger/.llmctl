@@ -26,6 +26,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sys
 import urllib.error
 import urllib.request
@@ -703,6 +704,102 @@ def orphan_roles(roles: List[Dict[str, str]], harnesses: Dict[str, Any]) -> List
     ]
 
 
+# --- Prerequisites ----------------------------------------------------------------------
+
+WHICH_RE = re.compile(r"""shutil\.which\(\s*["']([\w.+-]+)["']""")
+SCRIPT_RE = re.compile(r"""([^\s"']+\.(?:py|sh|js|mjs|ps1))""")
+HOOKS_OFF = "LLMCTL_HOOKS_OFF"
+
+
+def _bundle_hooks(bundle: Path) -> List[Tuple[str, str]]:
+    """(event, command) for each command hook the bundle's Claude manifest declares."""
+    manifest = read_json(bundle / ".claude-plugin" / "plugin.json") or {}
+    declared = manifest.get("hooks")
+    if not isinstance(declared, str):
+        return []
+    hooks = read_json(bundle / declared.removeprefix("./")) or {}
+    found = []
+    for event, groups in (hooks.get("hooks") or {}).items():
+        for group in groups or []:
+            for hook in (group or {}).get("hooks") or []:
+                if hook.get("type") == "command" and hook.get("command"):
+                    found.append((str(event), str(hook["command"])))
+    return found
+
+
+def _hook_script(bundle: Path, command: str) -> Optional[Path]:
+    """The first script a hook command names, resolved inside the installed bundle."""
+    for match in SCRIPT_RE.findall(command):
+        rel = re.sub(r"^\$\{[A-Z_]+\}/", "", match).removeprefix(".apm/")
+        path = bundle / rel
+        if path.is_file():
+            return path
+    return None
+
+
+def _installed_bundles(harnesses: Dict[str, Any]) -> Dict[str, Path]:
+    """One installed copy per plugin, the first harness's, to read what it needs."""
+    bundles: Dict[str, Path] = {}
+    for data in harnesses.values():
+        for row in data["installs"]:
+            path = Path(row.get("path") or "")
+            if row["plugin"] not in bundles and path.is_dir():
+                bundles[row["plugin"]] = path
+    return bundles
+
+
+def hook_prerequisites(harnesses: Dict[str, Any], environ: Dict[str, str]) -> List[Dict[str, str]]:
+    """Hooks whose interpreter or tools are not on PATH, and hooks LLMCTL_HOOKS_OFF switches off.
+
+    A hook's tools are read from its script (`shutil.which("...")` calls), so a
+    new hook declares its own; the script stays silent without them.
+    """
+    found = []
+    off = {part.strip() for part in environ.get(HOOKS_OFF, "").split(",") if part.strip()}
+    for plugin, bundle in sorted(_installed_bundles(harnesses).items()):
+        for event, command in _bundle_hooks(bundle):
+            script = _hook_script(bundle, command)
+            name = script.stem if script else command.split()[0]
+            interpreter = command.split()[0] if command.split() else ""
+            if interpreter and not shutil.which(interpreter, path=environ.get("PATH")):
+                found.append(_problem(
+                    f"{plugin}'s {event} hook {name} runs `{interpreter}`, which is not on PATH",
+                    bundle,
+                    f"install {interpreter}, or the hook fails each time it runs",
+                ))
+            text = script.read_text(encoding="utf-8", errors="replace") if script else ""
+            for tool in sorted(set(WHICH_RE.findall(text))):
+                if not shutil.which(tool, path=environ.get("PATH")):
+                    found.append(_problem(
+                        f"{plugin}'s {name} hook uses `{tool}`, which is not on PATH",
+                        script or bundle,
+                        f"install {tool} if you want the check; without it the hook does nothing",
+                    ))
+            if HOOKS_OFF in text and (name in off or "all" in off):
+                found.append(_problem(
+                    f"{plugin}'s {name} hook is switched off by {HOOKS_OFF}={environ.get(HOOKS_OFF)}",
+                    bundle,
+                    f"unset {HOOKS_OFF} or remove {name} from it to run the check again",
+                ))
+    return found
+
+
+def mcp_launchers(harnesses: Dict[str, Any], environ: Dict[str, str]) -> List[Dict[str, str]]:
+    """Plugin stdio MCP servers whose launcher (gh, npx, uvx, ...) is not on PATH."""
+    found = []
+    for plugin, bundle in sorted(_installed_bundles(harnesses).items()):
+        servers = (read_json(bundle / ".mcp.json") or {}).get("mcpServers") or {}
+        for name, config in sorted(servers.items()):
+            command = str((config or {}).get("command") or "")
+            if command and not shutil.which(command, path=environ.get("PATH")):
+                found.append(_problem(
+                    f"{plugin}'s MCP server {name} starts with `{command}`, which is not on PATH",
+                    bundle / ".mcp.json",
+                    f"install {command}, or the server fails to start",
+                ))
+    return found
+
+
 def build_report(args: argparse.Namespace) -> Dict[str, Any]:
     home, cwd = Path(args.home).expanduser(), Path(args.cwd)
     latest, notes = find_latest(args, home)
@@ -743,6 +840,8 @@ def build_report(args: argparse.Namespace) -> Dict[str, Any]:
         "roles": roles,
     }
     report["manual_steps"] = manual_steps(report)
+    environ = dict(os.environ)
+    report["prerequisites"] = hook_prerequisites(harnesses, environ) + mcp_launchers(harnesses, environ)
     report["problems"] = (
         leftover_installs(home, market, harnesses)
         + stray_copies(home, cwd, harnesses)
@@ -773,6 +872,8 @@ def render(report: Dict[str, Any]) -> str:
     if not report["roles"]:
         out.append("  no marked role file in .codex/agents/ here or in CODEX_HOME/agents/")
     out += [f"  {r['file']}: {r['plugin']} {r['version']} (latest {r['latest']}: {r['state']})" for r in report["roles"]]
+    out.append("\nPrerequisites")
+    out += [f"  - {p['what']}: {p['where']} ({p['fix']})" for p in report["prerequisites"]] or ["  none missing"]
     out.append("\nLeftovers and stray copies")
     out += [f"  - {p['what']}: {p['where']} ({p['fix']})" for p in report["problems"]] or ["  none found"]
     out.append("\nManual steps")
