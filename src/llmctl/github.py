@@ -283,8 +283,13 @@ class GitHub:
             },
         )
 
+    def repository(self, owner: str, repo: str) -> dict:
+        """The repository's metadata. A transferred or renamed repository is
+        followed to its new name, which `full_name` then reports."""
+        return self.get(f"/repos/{owner}/{repo}") or {}
+
     def repo_license(self, owner: str, repo: str) -> str:
         """The SPDX id GitHub detects for a repository, or NONE."""
-        payload = self.get(f"/repos/{owner}/{repo}")
+        payload = self.repository(owner, repo)
         info = (payload or {}).get("license") or {}
         return str(info.get("spdx_id") or "NONE")
