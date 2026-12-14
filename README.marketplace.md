@@ -162,14 +162,14 @@ vscode://chat-plugin/install?source=siegenthalerroger%2F.llmctl-marketplace&plug
 
 ### Pi
 
-[Pi](https://github.com/earendil-works/pi) installs the whole marketplace as one package, with the skills, commands and agents of every plugin. Agents need the [pi-subagents](https://github.com/nicobailon/pi-subagents) extension.
+[Pi](https://github.com/earendil-works/pi) installs the whole marketplace as one package, with the skills, commands and agents of every plugin. Each plugin that has always-on instructions, MCP servers or hooks also brings an extension, `pi/extensions/<plugin>.ts`, which adds them to Pi. Agents need the [pi-subagents](https://github.com/nicobailon/pi-subagents) extension.
 
 ```sh
 pi install git:github.com/siegenthalerroger/.llmctl-marketplace
 pi install npm:pi-subagents
 ```
 
-To load only some plugins' skills and commands, replace the package's entry in `~/.pi/agent/settings.json` with the object form, one pattern per plugin. Agents are not filtered this way; turn them off with `pi config`.
+To load only some plugins, replace the package's entry in `~/.pi/agent/settings.json` with the object form, one pattern per plugin. List the plugins' extensions too: without an `extensions` key, every plugin's MCP servers and hooks still load. A plugin with nothing for its extension to add has no file there. Agents are not filtered this way; turn them off with `pi config`.
 
 ```json
 {
@@ -177,13 +177,20 @@ To load only some plugins' skills and commands, replace the package's entry in `
     {
       "source": "git:github.com/siegenthalerroger/.llmctl-marketplace",
       "skills": ["plugins/llmctl-baseline-*/**", "plugins/llmctl-travel-*/**"],
-      "prompts": ["plugins/llmctl-baseline-*/**", "plugins/llmctl-travel-*/**"]
+      "prompts": ["plugins/llmctl-baseline-*/**", "plugins/llmctl-travel-*/**"],
+      "extensions": ["pi/extensions/llmctl-baseline.ts", "pi/extensions/llmctl-travel.ts"]
     }
   ]
 }
 ```
 
-Pi has MCP built in, but the package configures no servers. Add the ones a plugin lists to `.pi/mcp.json` or with `pi mcp add`; APM's `--target pi` writes them for you.
+What a plugin's extension adds:
+
+- **Always-on instructions**, as a section of the system prompt, so they survive compaction.
+- **MCP servers**, registered with Pi's built-in MCP support. A server with the same name in `~/.pi/agent/mcp.json` or `.pi/mcp.json` takes precedence, which is how to configure one or turn it off (`"enabled": false`). Servers that need a credential arrive without one, as everywhere else: add it in `mcp.json` under the same name. Pi does not support SSE, so an SSE server is left out with a warning at startup, and a name Pi does not accept is spelled with `_` instead (`microsoft.docs.mcp` becomes `microsoft_docs_mcp`).
+- **Hooks**, run as Claude Code runs them: the same command, before a tool call (and able to block it), after a successful one, or when a session starts. They need the hook's runtime, such as `python3`, on your `PATH`.
+
+pi-subagents does not load extensions into the agents it runs, so agents get none of this.
 
 ### APM
 
@@ -193,7 +200,7 @@ Pi has MCP built in, but the package configures no servers. Add the ones a plugi
 apm install siegenthalerroger/.llmctl/packages/baseline --target claude
 ```
 
-For Pi, `--target pi` installs one plugin's skills, commands and MCP servers from its source package, which the Pi marketplace route cannot do. Agents are not included; use the [Pi](#pi) route for those.
+For Pi, `--target pi` installs one plugin's skills, commands and MCP servers from its source package. Agents, hooks and always-on instructions are not included; use the [Pi](#pi) route for those.
 
 ## What to expect
 
@@ -235,7 +242,7 @@ They run in Claude Code and need `python3` on your PATH (`mermaid-check` also ne
 
 ## Always-on instructions
 
-`llmctl-baseline` carries always-on instructions: its writing and working style. No plugin host loads instruction files from a plugin, so the plugin adds them to each session with a session-start hook instead, together with a short index of its file-specific conventions (documentation and agent-guidance files). The file-specific conventions of `llmctl-python` and `llmctl-ops` are not added this way; their skills load when the assistant judges them relevant. Claude Code runs that hook. Codex runs it once you have trusted it in `/hooks` ([Codex CLI](#codex-cli)). GitHub Copilot CLI has not been checked yet, and Claude on the web, desktop chat and mobile, ChatGPT and Copilot Chat on github.com run no plugin hooks. Where the hook does not run, copy the plugin's section from [ALWAYS_ON_INSTRUCTIONS.md](ALWAYS_ON_INSTRUCTIONS.md) into your personal settings:
+`llmctl-baseline` carries always-on instructions: its writing and working style. No plugin host loads instruction files from a plugin, so the plugin adds them to each session with a session-start hook instead, together with a short index of its file-specific conventions (documentation and agent-guidance files). The file-specific conventions of `llmctl-python` and `llmctl-ops` are not added this way; their skills load when the assistant judges them relevant. Claude Code runs that hook. In Pi the plugin's [extension](#pi) puts the instructions themselves in the system prompt and runs the hook for the index only. Codex runs it once you have trusted it in `/hooks` ([Codex CLI](#codex-cli)). GitHub Copilot CLI has not been checked yet, and Claude on the web, desktop chat and mobile, ChatGPT and Copilot Chat on github.com run no plugin hooks. Where the hook does not run, copy the plugin's section from [ALWAYS_ON_INSTRUCTIONS.md](ALWAYS_ON_INSTRUCTIONS.md) into your personal settings:
 
 | Where you work | Paste into |
 | --- | --- |
