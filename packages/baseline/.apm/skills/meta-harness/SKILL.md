@@ -30,6 +30,8 @@ metadata:
       - "https://code.claude.com/docs/en/plugin-marketplaces"
       - "https://claude.com/docs/plugins/platform-support"
       - "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md"
+      - "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md"
+      - "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md"
       - "https://microsoft.github.io/apm/producer/pack-a-bundle/"
       - "https://microsoft.github.io/apm/reference/package-types/"
       - "https://microsoft.github.io/apm/reference/targets-matrix/"
@@ -98,7 +100,7 @@ Both MCP servers and plugin bundles spend a budget belonging to the consumer, no
 
 **Scope packaging caveats to the format.** The default APM Claude bundle is reduced-fidelity (no instructions; `apm pack` drops every `env` and `headers` block of an `apm.yml` MCP server by design, so a credential never ships in a bundle, while passthrough keys such as `oauth` are kept since 0.39.4; the packer here gives Claude a sensitive `userConfig` option per `${VAR}` instead), and `--format agent-plugin` carries only skills and MCP; `apm install` remains the full deploy. Consuming an Agent Plugins v1 package through `apm install` registers it only for the `copilot` target — under `targets: [claude, codex]` it is skipped, and since APM 0.31 the install exits 1 if nothing else deploys. Per-format detail is in [plugins.md](./references/plugins.md#consumer-reach-and-fidelity).
 
-**Bundles carry a copy per harness.** On top of APM's Claude bundle, the packer (`llmctl-pack-marketplace`) renders each agent for Copilot CLI and Pi (and a Codex role file no build reads yet), so agent `model`, effort and tool restriction work beyond Claude. What each copy contains: [bundle renderings](../meta-steering/references/frontmatter-deploy.md#bundle-renderings).
+**Bundles carry a copy per harness.** On top of APM's Claude bundle, the packer (`llmctl-pack-marketplace`) renders each agent for Copilot CLI and Pi (and a Codex role file no build reads yet), so agent `model`, effort and tool restriction work beyond Claude. What each copy contains: [bundle renderings](../meta-steering/references/frontmatter-deploy.md#bundle-renderings). Pi has no hooks, MCP declaration or instruction files in a package, so the packer generates one extension per bundle that carries all three; a hook it cannot run faithfully stops the pack ([hooks.md](./references/hooks.md#pi-through-the-marketplace-extension)).
 
 **Copilot authoring baseline.** In this repo the APM canonical hook form in `.apm/hooks/` is the source for every target, Copilot included. The Copilot CLI hook and plugin contracts are the baseline only when hand-authoring Copilot config outside APM; keep VS Code and cloud differences as compatibility notes.
 
