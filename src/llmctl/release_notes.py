@@ -12,7 +12,7 @@ import re
 from typing import TYPE_CHECKING
 
 from . import commits as commitlib
-from .versions import Forced, McpServerChanges
+from .versions import Forced, LayoutChange, McpServerChanges
 from .workspace import Log
 
 if TYPE_CHECKING:
@@ -107,6 +107,12 @@ def reason_paragraph(plan: Plan) -> str:
                 f"No commits in `packages/{plan.directory}` since {since}. Re-packed because "
                 f"the marketplace's MCP servers or their plugin IDs changed ({changes}): "
                 f"{McpServerChanges.EXPLANATION}."
+            )
+        case LayoutChange(previous=previous, current=current):
+            return (
+                f"No commits in `packages/{plan.directory}` since {since}. Re-packed for packer "
+                f"layout {current} (it was {previous}) with no content change: "
+                f"{LayoutChange.EXPLANATION}."
             )
         case Forced():
             return (

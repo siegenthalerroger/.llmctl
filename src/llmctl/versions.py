@@ -1,8 +1,9 @@
 """What each package's next version would be, and why. Writes nothing.
 
 A package is planned when `packages/<dir>/` has commits since its last
-`<name>@<version>` tag, or when its bundle's agent copies would go stale
-(`McpServerChanges.EXPLANATION`). The version is `YYYY.M.N`, counting that
+`<name>@<version>` tag, when its bundle's agent copies would go stale
+(`McpServerChanges.EXPLANATION`), or when its last tag was packed with an
+older packer layout (`LayoutChange.EXPLANATION`). The version is `YYYY.M.N`, counting that
 package's releases within the UTC month. Packages, their agents, their servers
 and the catalogue are read from one snapshot: HEAD for a release, which is what
 it exports, or the worktree for a local pack. release.py imports `plan()`
@@ -25,7 +26,7 @@ from typing import ClassVar, NamedTuple, TextIO, assert_never
 import typer
 
 from . import commits as commitlib
-from . import workspace
+from . import harness_layout, workspace
 from .bundle_inputs import McpServers, agent_copies_depend_on_servers, mcp_servers_at
 from .workspace import Log, Package, WorkspaceError, git
 
@@ -58,12 +59,26 @@ class McpServerChanges:
         ]
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LayoutChange:
+    """Released with no commit of its own, because its last tag was packed with an older layout."""
+
+    EXPLANATION: ClassVar[str] = (
+        "the files the packer writes into every bundle beside the package's own content "
+        "changed shape, and a plugin host only picks up a bundle whose version moved; "
+        "the package's content did not change"
+    )
+
+    previous: int
+    current: int
+
+
 @dataclass(frozen=True, slots=True)
 class Forced:
     """Released with neither, because `--force` or `--version` asked for it."""
 
 
-Reason = Commits | McpServerChanges | Forced
+Reason = Commits | McpServerChanges | LayoutChange | Forced
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -87,14 +102,51 @@ class Plan:
 
 
 def reason_for(
-    history: Sequence[commitlib.Commit], changes: McpServerChanges | None, *, forced: bool
+    history: Sequence[commitlib.Commit],
+    changes: McpServerChanges | None,
+    *,
+    forced: bool,
+    layout: LayoutChange | None = None,
 ) -> Reason | None:
     """Why a package is released, the strongest reason first; None when it is not."""
     if history:
         return Commits(tuple(history))
     if changes is not None:
         return changes
+    if layout is not None:
+        return layout
     return Forced() if forced else None
+
+
+LAYOUT_TRAILER = "Packer-Layout"
+_LAYOUT_RE = re.compile(rf"^{LAYOUT_TRAILER}: (\d+)$", re.MULTILINE)
+
+
+def tag_message(name: str, version: str) -> str:
+    """The annotation of a release tag: the release, and the packer layout it was packed with."""
+    return f"{name} {version}\n\n{LAYOUT_TRAILER}: {harness_layout.LAYOUT}"
+
+
+def layout_of(repo: Path | str, tag: str) -> int:
+    """The packer layout `tag` records; 0 for a tag cut before layouts were recorded.
+
+    A lightweight tag has no annotation of its own (`%(contents)` would be the
+    commit message), so it counts as unrecorded.
+    """
+    out = git(["for-each-ref", f"refs/tags/{tag}", "--format=%(objecttype)%00%(contents)"], repo)
+    kind, _, contents = out.partition("\0")
+    if kind != "tag":
+        return 0
+    found = _LAYOUT_RE.search(contents)
+    return int(found[1]) if found else 0
+
+
+def layout_forcing_rerelease(repo: Path | str, tag: str) -> LayoutChange | None:
+    """The layout change since `tag` that re-releases its package; None when it is current."""
+    previous = layout_of(repo, tag)
+    if previous >= harness_layout.LAYOUT:
+        return None
+    return LayoutChange(previous=previous, current=harness_layout.LAYOUT)
 
 
 class Skip(NamedTuple):
@@ -196,10 +248,11 @@ def plan(
         history = commitlib.log(
             repo, f"{tag}..HEAD" if tag else "", f"packages/{package.directory}"
         )
-        changes = None
+        changes = layout = None
         if tag and not history:
             changes = server_changes_forcing_rerelease(repo, package, tag, servers_at=servers_at)
-        reason = reason_for(history, changes, forced=force or bool(version))
+            layout = layout_forcing_rerelease(repo, tag)
+        reason = reason_for(history, changes, forced=force or bool(version), layout=layout)
         if reason is None:
             skips.append(Skip(package.directory, package.name, tag, version_of(tag)))
             continue
@@ -233,6 +286,8 @@ def _reason_label(reason: Reason) -> str:
             return f"{len(commits)} commit(s)"
         case McpServerChanges():
             return "MCP servers changed"
+        case LayoutChange():
+            return "packer layout changed"
         case Forced():
             return "forced"
         case _:
@@ -262,6 +317,8 @@ def report(plans: Sequence[Plan], skips: Sequence[Skip], out: TextIO | None = No
         if isinstance(p.reason, McpServerChanges):
             labels = ", ".join(p.reason.labels())
             print(f"          ~ MCP servers: {labels}", file=out)
+        if isinstance(p.reason, LayoutChange):
+            print(f"          ~ packer layout {p.reason.previous} -> {p.reason.current}", file=out)
     for s in skips:
         print(f"[skip]    {s.name:<18} no commits since {s.tag or 'the start'}", file=out)
 
@@ -287,6 +344,11 @@ def as_json(plans: Sequence[Plan], skips: Sequence[Skip]) -> dict:
                 "shas": [c.sha for c in p.commits],
                 "forced": isinstance(p.reason, Forced),
                 "mcp_server_changes": _changes_json(p.reason),
+                "layout_change": (
+                    {"previous": p.reason.previous, "current": p.reason.current}
+                    if isinstance(p.reason, LayoutChange)
+                    else None
+                ),
                 "scope_mismatches": [{"subject": s, "scope": c} for s, c in p.mismatches],
             }
             for p in plans

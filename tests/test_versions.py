@@ -9,7 +9,7 @@ import unittest
 from collections.abc import Sequence
 from pathlib import Path
 
-from llmctl import agent_render, pack_marketplace, release, release_notes, workspace
+from llmctl import agent_render, harness_layout, pack_marketplace, release, release_notes, workspace
 from llmctl import versions as versionlib
 from llmctl.bundle_inputs import ServerPlugin
 from llmctl.workspace import WorkspaceError
@@ -52,6 +52,17 @@ def git(root: Path, *args: str) -> None:
     )
 
 
+def release_tag(root: Path, name: str, version: str, *, layout: int | None = None) -> None:
+    """Tag `name@version` as a release does, recording `layout` (default: the current one)."""
+    message = versionlib.tag_message(name, version)
+    if layout is not None:
+        message = message.replace(
+            f"{versionlib.LAYOUT_TRAILER}: {harness_layout.LAYOUT}",
+            f"{versionlib.LAYOUT_TRAILER}: {layout}",
+        )
+    git(root, "tag", "-a", f"{name}@{version}", "-m", message)
+
+
 class _TaggedPackages(unittest.TestCase):
     """Package `a` has a restricted agent, `c` an unrestricted one, `b` declares servers.
 
@@ -68,7 +79,7 @@ class _TaggedPackages(unittest.TestCase):
         write(self.root, "apm.marketplace.yml", "name: stable\nmarketplace: {}\n")
         commit_all(self.root, "2026-01-01T00:00:00Z")
         for name in ("a", "b", "c"):
-            git(self.root, "tag", f"{name}@2026.1.1")
+            release_tag(self.root, name, "2026.1.1")
 
     def change_b(self, text: str) -> dict[str, versionlib.Plan]:
         write(self.root, "packages/b/apm.yml", text)
@@ -181,7 +192,7 @@ class TagPlanTest(_TaggedPackages):
         write(self.root, "packages/b/apm.yml", manifest("b", "docs", "search"))
         git(self.root, "commit", "-qam", "feat(b): add search")
         for name in ("a", "b", "c"):
-            git(self.root, "tag", f"{name}@2026.1.2")
+            release_tag(self.root, name, "2026.1.2")
 
     def tag_plan(self, name: str) -> versionlib.Plan:
         package = next(p for p in workspace.packages(self.root, ref="HEAD") if p.name == name)
@@ -294,3 +305,56 @@ class DirtyCheckoutTest(_TaggedPackages):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LayoutChangePlanTest(_TaggedPackages):
+    """A package whose last tag records an older packer layout is released again."""
+
+    def retag(self, name: str, *, layout: int | None) -> None:
+        git(self.root, "tag", "-d", f"{name}@2026.1.1")
+        if layout is None:
+            git(self.root, "tag", f"{name}@2026.1.1")  # lightweight: no annotation at all
+        else:
+            release_tag(self.root, name, "2026.1.1", layout=layout)
+
+    def test_a_tag_with_the_current_layout_releases_nothing(self) -> None:
+        self.assertEqual(self.plans(), {})
+
+    def test_an_older_layout_releases_the_package_with_no_commits(self) -> None:
+        self.retag("c", layout=harness_layout.LAYOUT - 1)
+        plans = self.plans()
+        self.assertEqual(set(plans), {"c"})
+        self.assertEqual(
+            plans["c"].reason,
+            versionlib.LayoutChange(
+                previous=harness_layout.LAYOUT - 1, current=harness_layout.LAYOUT
+            ),
+        )
+
+    def test_a_tag_without_a_layout_counts_as_layout_zero(self) -> None:
+        self.retag("c", layout=None)
+        self.assertEqual(versionlib.layout_of(self.root, "c@2026.1.1"), 0)
+        self.assertIsInstance(self.plans()["c"].reason, versionlib.LayoutChange)
+
+    def test_commits_outrank_a_layout_change(self) -> None:
+        self.retag("b", layout=0)
+        plans = self.change_b(manifest("b", "docs", "other"))
+        self.assertIsInstance(plans["b"].reason, versionlib.Commits)
+
+    def test_a_release_tag_records_the_current_layout(self) -> None:
+        self.assertEqual(versionlib.layout_of(self.root, "a@2026.1.1"), harness_layout.LAYOUT)
+
+    def test_the_notes_say_nothing_but_the_layout_changed(self) -> None:
+        self.retag("c", layout=0)
+        text = release_notes.reason_paragraph(self.plans()["c"])
+        self.assertIn(f"packer layout {harness_layout.LAYOUT} (it was 0)", text)
+        self.assertIn("did not change", text)
+
+    def test_a_tag_cut_for_a_layout_change_reads_back_as_one(self) -> None:
+        self.retag("c", layout=0)
+        release_tag(self.root, "c", "2026.1.2")
+        package = next(p for p in workspace.packages(self.root, ref="HEAD") if p.name == "c")
+        plan = release.tag_plan(self.root, package, "c@2026.1.2")
+        self.assertEqual(
+            plan.reason, versionlib.LayoutChange(previous=0, current=harness_layout.LAYOUT)
+        )
