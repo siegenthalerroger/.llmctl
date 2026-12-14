@@ -64,7 +64,7 @@ For longer prompts, order sections by priority so truncation or skimming loses t
 
 ## Frontmatter Fields
 
-**Copilot authoring baseline: CLI.** New Copilot workflows use skills. The CLI reads prompts only through the `claude` target's `.claude/commands/` output; VS Code-only fields below are compatibility documentation, not fields to add for new CLI behavior. Keep existing fields valid on another deployed target. Per-target validity and survival: [runtime matrix](./frontmatter-deploy.md#the-matrix).
+**Copilot authoring baseline: CLI.** New Copilot workflows use skills. VS Code loads `*.prompt.md` files only in its Local harness, deprecated since 1.146 and removed in February 2027; the Copilot harness, the default since 1.143, loads none and converts prompts to skills with `disable-model-invocation: true` ([migrate customizations](https://github.com/microsoft/vscode-docs/blob/main/docs/agents/run/migrate-customizations.md)). The VS Code-only keys below therefore have an end date. The CLI reads prompts only through the `claude` target's `.claude/commands/` output; VS Code-only fields below are compatibility documentation, not fields to add for new CLI behavior. Keep existing fields valid on another deployed target. Per-target validity and survival: [runtime matrix](./frontmatter-deploy.md#the-matrix).
 
 Every prompt file carries YAML frontmatter with the following fields:
 
@@ -114,16 +114,17 @@ Whether a key works is decided by harness spec, deployer and author intent; [fro
 
 ### Variable Substitution
 
-VS Code accepts `${input:name}` and `${input:name:placeholder}`. Claude commands receive only what APM rewrites (see [the deployer caveats](./frontmatter-deploy.md#deployer-caveats)):
+VS Code's Local harness accepts `${input:name}` and `${input:name:placeholder}`; that harness, the only VS Code one that loads prompt files, is removed in February 2027. Claude commands receive only what APM rewrites (see [the deployer caveats](./frontmatter-deploy.md#deployer-caveats)), and Pi templates substitute only positional forms (`$1`, `$@`, `$ARGUMENTS`) and **drop the arguments entirely** when the body has none ([Pi prompt templates](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/prompt-templates.md), `substituteArgs` in Pi 1.10.0):
 
-| Body form | VS Code | Claude command after APM |
-|---|---|---|
-| `${input:name}` with `input: [name]` in frontmatter | Prompts for `name` | `$name`, bound to **one** positional token |
-| `${input:name:placeholder}` | Prompts, with placeholder | Literal text, never rewritten |
-| `${input:name}` without `input:` | Prompts for `name` | Literal text |
+| Body form | VS Code Local | Claude command after APM | Pi template after APM |
+|---|---|---|---|
+| `$ARGUMENTS` | Literal text | The whole argument string | The whole argument string |
+| `${input:name}` with `input: [name]` in frontmatter | Prompts for `name` | `$name`, bound to **one** positional token | Literal `$name`; arguments dropped |
+| `${input:name:placeholder}` | Prompts, with placeholder | Literal text, never rewritten; Claude appends the arguments | Literal text; arguments dropped |
+| `${input:name}` without `input:` | Prompts for `name` | Literal text; Claude appends the arguments | Literal text; arguments dropped |
 
 - **Several short values** (an id, a framework name): declare `input: [a, b]`, write `${input:a}`, and set `argument-hint` for the placeholder text.
-- **One free-text value** (a brief, pasted config): do not declare `input`, because `$name` would capture only the first word. Write the body so it still reads correctly when the variable arrives literally, e.g. "Plan a trip from the brief supplied with this command: `${input:brief}`", and put the hint in `argument-hint`.
+- **One free-text value** (a brief, pasted config): write `$ARGUMENTS` and do not declare `input`, because `$name` would capture only the first word. Say what to do when it is empty, and put the hint in `argument-hint`: "Plan a trip from the brief supplied with this command: `$ARGUMENTS`. If it is empty, start the intake by asking…". Whether Copilot CLI substitutes `$ARGUMENTS` in a `.claude/commands/` file is not established.
 
 ### Contextual Variables
 

@@ -72,7 +72,7 @@ description: "Scaffolds example widgets. ALWAYS invoke when asked to create or m
 
 | Field         | Required | Constraints                                                               |
 | ------------- | -------- | ------------------------------------------------------------------------- |
-| `name`        | Yes      | Lowercase letters, numbers, and hyphens only. Max 64 chars. Must not start/end with hyphen or contain `--`. Must match parent directory name. No XML tags. No reserved words: Anthropic reserves `anthropic` and `claude`; this repository adds `copilot` and `openai`. |
+| `name`        | Yes      | Lowercase letters, numbers, and hyphens only. Max 64 chars. Must not start/end with hyphen or contain `--`. Must match parent directory name. No XML tags and no reserved words, which are Anthropic's rules rather than the Agent Skills spec's: Anthropic reserves `anthropic` and `claude`; this repository adds `copilot` and `openai`. |
 | `description` | Yes      | Clear description of capabilities AND use cases, max 1024 characters      |
 | `license` | Conditional | SPDX id of **this** file. Omit to take the repo default for its path (`*.md` is CC-BY-SA-4.0); declare it only where an upstream obligation the default cannot satisfy forces another licence. See [LICENSE](https://github.com/siegenthalerroger/.llmctl/blob/main/LICENSE) |
 | `compatibility` | No | Optional note about environment requirements when truly needed, max 500 characters |
@@ -95,7 +95,7 @@ For new Copilot behavior, use only the Copilot CLI field set listed in the [matr
 | `when_to_use` | Claude Code | Extra trigger text appended after `description` in the discovery listing. The combined `description` + `when_to_use` text truncates at 1536 characters — put overflow trigger phrases here instead of growing `description`. |
 | `paths` | Claude Code | Glob patterns that restrict automatic activation to work on matching files. It narrows when the skill loads; it does not force loading. |
 | `context: fork` | Claude Code, VS Code (experimental) | Runs the skill body as an isolated subagent task instead of loading it inline into the current context. On Claude Code, `agent` names the subagent type and `background` controls waiting. |
-| `disable-model-invocation`, `allowed-tools`, `disallowed-tools`, `model`, `effort`, `arguments`, `hooks`, `shell` | Claude Code (`allowed-tools` and `disable-model-invocation` also Copilot) | Per-skill invocation, tool, model and hook controls; see the [Claude Code frontmatter reference](https://code.claude.com/docs/en/skills). |
+| `disable-model-invocation`, `allowed-tools`, `disallowed-tools`, `model`, `effort`, `arguments`, `hooks`, `shell` | Claude Code (`allowed-tools` and `disable-model-invocation` also Copilot CLI and VS Code; `disable-model-invocation` also Pi) | Per-skill invocation, tool, model and hook controls; see the [Claude Code frontmatter reference](https://code.claude.com/docs/en/skills). |
 | `user-invocable: false` | Claude Code, Copilot CLI, VS Code | Marks the skill as background knowledge — no `/` menu entry, but still model-loadable. |
 | `argument-hint` | Claude Code, Copilot CLI, VS Code | Hints the expected slash-command arguments for a user-invocable skill. |
 
@@ -114,7 +114,7 @@ If `description` is omitted, Claude Code falls back to the first non-empty body 
 
 ### Body Content
 
-The body contains detailed instructions that AI loads AFTER the skill is activated. Keep `SKILL.md` compact, put routing text in `description`, and move deeper material into shallow reference files. Put output expectations, verification, and important prerequisites near the top. See [examples](./skill-body.md) for clarification.
+The body contains detailed instructions that AI loads AFTER the skill is activated. Keep `SKILL.md` compact, put routing text in `description`, and move deeper material into shallow reference files. Put output expectations, verification, and important prerequisites near the top: after compaction Claude Code keeps only the first 5,000 tokens of an invoked skill. See [examples](./skill-body.md) for clarification.
 
 ## Bundling Resources
 

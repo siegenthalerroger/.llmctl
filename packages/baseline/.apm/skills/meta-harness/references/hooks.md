@@ -42,14 +42,15 @@ Hooks vs instructions vs skills vs MCP/plugins: the complete seven-way table is 
 | Codex | `hooks.json`, inline `[hooks]` config, or plugin hooks | `~/.codex/` and `<repo>/.codex/` (`hooks.json`, `config.toml`), installed plugins; non-managed definitions require trust | JSON/TOML |
 | Copilot CLI | `version: 1`; camelCase events with camelCase fields, or PascalCase events with snake_case fields | `.github/hooks/*.json`, `~/.copilot/hooks/*.json`, `.github/copilot/settings.json`, **`.claude/settings.json`** (+ `.local.json` variants), `~/.copilot/settings.json`, policy dirs; loaded at startup | JSON |
 | VS Code Copilot | `hooks/*.json` files | Workspace or user-level (commonly `.github/hooks/*.json`; `chat.hookFilesLocations`); `.claude/settings.json` only with `chat.useClaudeHooks` | JSON |
-| VS Code Copilot (Preview) | `hooks:` in agent frontmatter | Travels with the agent file; Local harness only | YAML/JSON |
+| VS Code Copilot, Copilot CLI | `hooks:` in agent frontmatter | Travels with the agent file; VS Code's Local and Copilot harnesses, plugin agents included; Copilot CLI since 1.0.97 (`command` and `http` hooks) | YAML/JSON |
 | APM | `.apm/hooks/*.json` | Package-level | JSON |
 
 ### Compatibility Notes
 
 - APM does not define a new runtime; it packages/transforms hooks into each target's native locations and naming conventions.
-- Event names, decisions, handler types and trust semantics are target contracts, not universal ones. Codex supports `command` and `mcp_tool` handlers; Claude adds `http`, `prompt` and `agent`.
-- **Copilot CLI accepts Claude-style input.** PascalCase events "apply Claude's matcher semantics"; `command` is a cross-platform fallback to `bash`/`powershell`; `timeout` is accepted, with `timeoutSec` taking precedence ([hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference)). Whether it accepts the nested `matcher` + `hooks` array shape is not documented — verify.
+- Event names, decisions, handler types and trust semantics are target contracts, not universal ones. Claude Code has five handler types: `command`, `http`, `mcp_tool`, `prompt` and `agent`. Copilot CLI has `command`, `http` (an `https://` URL on `preToolUse` and `permissionRequest`) and `prompt`, the last only on `sessionStart`. Codex has `command` and `mcp_tool` (its schema also names `prompt` and `agent`, with no fields); a `command` handler takes `commandWindows`, `timeout`, `async`, `statusMessage`, `onFailure` and `additionalContextLimit` (openai/codex `protocol/src/hooks.rs` at rust-v0.177.4).
+- Claude's common handler fields beyond `type`: `if` (exactly one permission rule, evaluated only on `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `PermissionDenied` and `PreSkillShellCommand`; on any other event a hook with `if` does not run), `once` (honoured only in skill frontmatter), `timeout`, `statusMessage` and `onFailure` (see [Timeout and failure](#timeout-and-failure)).
+- **Copilot CLI accepts Claude-style input.** It runs hooks under Claude event names (`PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `Stop`, `SessionStart`, `PostToolUseFailure`, `SessionEnd`, `ErrorOccurred`, `SubagentStop`, `PreCompact`) on the matching Copilot events, reads repository `.claude/settings.json` and `.claude/settings.local.json` for them (`copilot help config`, `copilot help hooks`, CLI 1.0.125), and PascalCase events "apply Claude's matcher semantics"; `command` is a cross-platform fallback to `bash`/`powershell`; `timeout` is accepted, with `timeoutSec` taking precedence ([hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference)). Whether it accepts the nested `matcher` + `hooks` array shape is not documented — verify.
 - **Double-run risk.** Copilot CLI also loads `.claude/settings.json`. A hook APM deploys to both the `claude` target (settings) and the `copilot` target (`.github/hooks/<pkg>-*.json`) can run twice in Copilot CLI; check before deploying to both.
 
 > [!WARNING]
@@ -57,7 +58,15 @@ Hooks vs instructions vs skills vs MCP/plugins: the complete seven-way table is 
 
 ## Lifecycle Events
 
-Do not memorize every event schema; confirm exact names and fields in the platform docs. The core shared by Claude and VS Code Local is `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PreCompact`, `SubagentStart`, `SubagentStop`, `Stop`. Copilot CLI's camelCase equivalents include `preToolUse`, `postToolUse` and `agentStop`; Codex adds `PermissionRequest`, `PostCompact` and `Interrupt`. Claude exposes the broadest set (for example `PostToolUseFailure`, `Notification`, `FileChanged`, `PostCompact`).
+Do not memorize every event schema; confirm exact names and fields in the platform docs. The core every harness here shares is `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `SubagentStop` and `Stop` (Copilot CLI: camelCase, with `userPromptSubmitted` and `agentStop`).
+
+| Harness | Events, as documented | Checked |
+|---|---|---|
+| Claude Code | 35, the broadest set. Beyond the core: `Setup`, `SessionEnd`, `InstructionsLoaded`, `UserPromptExpansion`, `PreSkillShellCommand`, `PostToolUseFailure`, `PostToolBatch`, `PermissionRequest`, `PermissionDenied`, `Notification`, `MessageDisplay`, `Interrupt`, `StopFailure`, `SubagentStart`, `TaskCreated`, `TaskCompleted`, `TeammateIdle`, `PreCompact`, `PostCompact`, `PreModelSwitch`, `PostModelSwitch`, `ConfigChange`, `CwdChanged`, `DirectoryAdded`, `FileChanged`, `WorktreeCreate`, `WorktreeRemove`, `Elicitation`, `ElicitationResult` | [hooks reference](https://code.claude.com/docs/en/hooks), 2026-12-14 |
+| Copilot CLI | `sessionStart`, `sessionEnd`, `userPromptSubmitted`, `userPromptTransformed`, `preToolUse`, `postToolUse`, `postToolUseFailure`, `permissionRequest`, `notification`, `errorOccurred`, `preCompact`, `subagentStart`, `subagentStop`, `agentStop` | [hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference), CLI 1.0.125 |
+| Codex | `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreModelRequest`, `PostModelRequest`, `PreToolUse`, `PermissionRequest`, `PostToolUse`, `PreCompact`, `PostCompact`, `SubagentStart`, `SubagentStop`, `Stop`, `Interrupt` | openai/codex `hooks/src/lib.rs` at rust-v0.177.4 |
+
+**What exit 2 can block on Claude**: `PreToolUse`, `UserPromptSubmit`, `UserPromptExpansion`, `PreSkillShellCommand`, `Stop`, `SubagentStop`, `TeammateIdle`, `TaskCreated`, `TaskCompleted`, `ConfigChange` (except policy settings), `PostToolBatch` (stops the loop before the next model call), `PreCompact`, `PreModelSwitch`, `Elicitation`, `ElicitationResult`, `WorktreeCreate` and `WorktreeRemove`. `PermissionRequest` ignores exit 2 and denies only through its JSON `decision`.
 
 **File mutation has no portable event.** Use `PostToolUse` filtered to edit/write tools. Claude's `FileChanged` covers watched files; Kiro has `PostFileSave` / `PostFileCreate`. No harness defines a `PostFileWrite` event.
 
@@ -72,7 +81,7 @@ Use matchers to scope hook execution narrowly:
 Prefer specific matchers over wildcard `*`.
 
 > [!WARNING]
-> **VS Code's Local harness ignores matcher values** and runs every command registered for the event. A hook deployed to VS Code must filter inside its own script (read the tool name from the payload and exit early) rather than rely on the matcher. VS Code's Agent Host harnesses follow each provider's own hook rules ([VS Code hooks](https://code.visualstudio.com/docs/agent-customization/hooks)).
+> **VS Code's Local harness ignores matcher values** and runs every command registered for the event. A hook deployed to VS Code must filter inside its own script (read the tool name from the payload and exit early) rather than rely on the matcher. The Local harness is deprecated since VS Code 1.146 and is removed in February 2027; the Copilot harness, the default since 1.143, follows the Copilot hook rules ([VS Code hooks](https://code.visualstudio.com/docs/agent-customization/hooks), [1.146 release notes](https://github.com/microsoft/vscode-docs/blob/main/release-notes/v1_146.md)).
 
 ### Command Specification
 
@@ -82,7 +91,7 @@ Claude-style command fields, also used by APM's canonical source format:
 - Optional: `timeout` (seconds), `async` / `asyncRewake`
 - VS Code adds per-OS overrides (`windows`, `linux`, `osx`); Copilot CLI uses `bash` / `powershell` + `timeoutSec` natively
 
-When hand-authoring Copilot config outside APM, use the [CLI schema](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks). Through APM, author the canonical form: APM 0.39.2 renames events to camelCase and adds `version: 1` for the `copilot` target, and keeps the nested shape and `command`/`timeout` fields — inspect the generated `.github/hooks/<pkg>-*.json`.
+When hand-authoring Copilot config outside APM, use the [CLI schema](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks). Through APM, author the canonical form: for the `copilot` target APM 0.40.3 renames events to camelCase, adds `version: 1`, writes each hook as a flat entry with `timeout` renamed `timeoutSec`, and **skips a group with a specific matcher, with a warning**, because Copilot hook entries take no matcher (0.39.2 kept the nested shape and the matcher). A matcher-scoped hook therefore reaches Copilot only through `.claude/settings.json` or a plugin's own hooks file; inspect the generated `.github/hooks/<pkg>-*.json`.
 
 ### Input and Output Contract
 
@@ -94,7 +103,7 @@ When hand-authoring Copilot config outside APM, use the [CLI schema](https://doc
 
 | Harness | Edited path in the payload | Feedback to the model | Exit 2 |
 |---|---|---|---|
-| Claude Code | `tool_input.file_path` | `{"decision": "block", "reason": "…"}`, or `hookSpecificOutput.additionalContext` for non-blocking notes | Ambiguous (below) |
+| Claude Code | `tool_input.file_path` | `{"decision": "block", "reason": "…"}`, or `hookSpecificOutput.additionalContext` for non-blocking notes | stderr shown to Claude; the tool already ran |
 | Codex | `apply_patch`: none; `tool_input.command` holds the patch, with paths on its `*** Add File:` / `*** Update File:` / `*** Move to:` lines, relative to `cwd` | Same fields as Claude; `block` replaces the tool result with the feedback | stderr becomes blocking feedback |
 | VS Code Local | Tool-specific and undocumented; inspect the agent debug log (`filePath` is a common field name) | Same fields as Claude | stderr becomes a blocking error |
 | Copilot CLI (camelCase `postToolUse`) | `toolArgs`, a JSON **string** (`path` on edit tools) | Top-level `additionalContext` (or `modifiedResult`); `decision`/`reason` apply only to `preToolUse` and `agentStop` | Ignored: non-zero exits are logged and skipped |
@@ -105,9 +114,9 @@ Sources: [Claude hooks](https://code.claude.com/docs/en/hooks), [Codex hooks](ht
 
 - `0`: success; stdout JSON is parsed if present.
 - `2` blocks only where the event supports blocking. On Claude it blocks `PreToolUse` and prevents `Stop`; for `PostToolUse` the tool has already run.
-- **`PostToolUse` + exit 2 is ambiguous in Claude's own docs.** The exit-code table says "Exit code 2 isn't honored for this event", while the command-hook section says to "exit 2 instead so Claude sees the stderr". For `PostToolUse` feedback, emit JSON instead: `{"decision": "block", "reason": "…"}` (reason shown to Claude) or `hookSpecificOutput.additionalContext`, and test that Claude sees it.
+- **`PostToolUse` + exit 2 on Claude** "shows stderr to Claude; the tool already ran" (exit-code table, checked 2026-12-14). It is feedback, not a block.
 - Other non-zero codes are platform-specific: Copilot command `preToolUse` errors deny the call; Codex marks the run failed and continues; VS Code shows a non-blocking warning.
-- **For feedback after an edit, exit 0 and emit JSON.** It is the only form every harness reads; exit 2 is ambiguous on Claude and ignored by the Copilot CLI.
+- **For feedback after an edit, exit 0 and emit JSON.** It is the only form every harness reads; the Copilot CLI ignores exit 2.
 
 ### Codex Trust and Decisions
 
@@ -115,8 +124,10 @@ Sources: [Claude hooks](https://code.claude.com/docs/en/hooks), [Codex hooks](ht
 
 **Do not port Claude's `PreToolUse` approval decisions unchanged.** In Codex, `permissionDecision: "ask"` is parsed but unsupported: Codex "marks the hook run as failed, reports the error, and continues the tool call". Only `allow` and `deny` work; a warning or failed handler is not proof that the tool was blocked.
 
-### Timeout and Async
+### Timeout and Failure
 
+- **A failing hook fails open by default.** On Claude Code, "when a hook fails or times out, Claude Code still carries out the action" on most events, `PreToolUse` included: a policy hook with a wrong path or a crashing script lets everything through. Set `"onFailure": "block"` (values `continue` or `block`; v2.1.295, on `mcp_tool` v2.1.328) on a `command`, `http` or `mcp_tool` hook that enforces a policy. It does nothing on `Stop`, `SubagentStop`, `TaskCompleted`, `TeammateIdle` or async hooks, and on `PermissionRequest` a failure denies the request ([Claude hooks](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails)). Codex has the same switch, `onFailure: continue | block` with `continue` the default; it refuses `block` on `SessionEnd`, `PreModelRequest`, `PostModelRequest` and on an async hook, skipping that handler with a load error (openai/codex `protocol/src/hooks.rs` at rust-v0.177.4).
+- **Codex caps injected context at about 2,500 tokens per hook** (bytes ÷ 4). Above that it writes the full text to a temporary file and gives the model a truncated preview plus the file's path; `additionalContextLimit` raises or (0) removes the cap for a command hook. A `SessionStart` hook that injects instructions, as this repository's always-on hook does, has to fit under it or the model sees only head and tail.
 - Set explicit per-hook timeouts; do not rely on defaults (Claude's command default is 600 s).
 - Keep synchronous hooks short and deterministic; use async modes only for non-critical side effects.
 - Copilot timeouts fail open for every event. Its command `preToolUse` errors deny, while HTTP handler errors fail open; cloud treats an `ask` decision as deny. These are distinct failure paths, not a portable all-errors-block contract ([Copilot hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference)).
@@ -196,6 +207,7 @@ Other common attachments: `PostCompact` (Claude, Codex) to re-inject critical co
 - Matchers are specific, and the script also filters (VS Code Local ignores matchers).
 - The script handles every target's payload shape it is deployed to, or the hook is scoped to one target.
 - Exit code / JSON output behavior is intentional and tested per event; failure path is explicit (block vs warn vs continue).
+- A hook that enforces a policy sets `onFailure: block` where the harness supports it, and its crash path is tested: a missing script must stop the action, not let it through.
 - Hook logging is sufficient for debugging.
 - Native discovery, trust, and rejection behavior are verified on each target; an APM deploy alone does not establish enforcement.
 

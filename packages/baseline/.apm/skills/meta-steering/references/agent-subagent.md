@@ -28,7 +28,8 @@ Choose sub-agent orchestration (agent-as-tool) when the orchestrator must synthe
 | Runtime | Spawn tool | Restricting which agents may be called |
 |---|---|---|
 | Claude Code | `Agent` (on by default) | `Agent(a, b)` in `tools`, **only** for an agent run with `claude --agent`; ignored in subagent definitions |
-| VS Code | `agent` / `runSubagent` | `agents: ['A', 'B']`, `*` or `[]` |
+| VS Code, Copilot harness (default since 1.143) | `task` | Not by `agents:`, which this harness rejects |
+| VS Code, Local harness (deprecated since 1.146, removed February 2027) | `agent` / `runSubagent` | `agents: ['A', 'B']`, `*` or `[]` |
 | Copilot CLI | `task` | Target agent's `infer: false` keeps it out of auto-delegation |
 | Copilot cloud | `agent` alias (`custom-agent`, `Task`) | Target's `disable-model-invocation: true` |
 
@@ -36,7 +37,7 @@ In a dual-deployed file, do not add the spawn tool through `tools:` ([agent-guid
 
 ### Tool Availability Requirement
 
-A sub-agent cannot use a tool its caller's pool lacks. Claude Code: subagents "inherit the built-in tools and MCP tools available in the main conversation", narrowed by filters that always remove `AskUserQuestion`, `EnterPlanMode` and (outside `permissionMode: plan`) `ExitPlanMode`. Nothing a sub-agent lists in `tools` can exceed that pool.
+A sub-agent cannot use a tool its caller's pool lacks. Claude Code: subagents "inherit the built-in tools and MCP tools available in the main conversation", narrowed by filters that always remove `AskUserQuestion`, `EndConversation`, `EnterPlanMode`, `ExitPlanMode` (outside `permissionMode: plan`), `propose_skills`, `ScheduleWakeup`, `WaitForMcpServers`, `Workflow`, and `Agent` at the depth limit ([sub-agents](https://code.claude.com/docs/en/sub-agents), 2026-12-14). Nothing a sub-agent lists in `tools` can exceed that pool.
 
 ## How It Works
 

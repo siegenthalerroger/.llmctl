@@ -165,7 +165,9 @@ disallowedTools: Edit, Write, NotebookEdit  # read-only agent
 ### Other Claude Code fields
 
 - `maxTurns` (number): maximum agentic turns before stopping
-- `background` (boolean): keep the subagent in the background; background subagents get a reduced built-in tool set
+- `background` (boolean): keep the subagent in the background; background subagents get a reduced built-in tool set. Background is the default: with nothing configured, a subagent other than `web-fetch` that Claude spawns from the main conversation starts in the background
+- `autoCompactWindow` (number, at least 100000): lower the auto-compact window for this subagent (v2.1.296)
+- Plugin agents in a subfolder register with the folder in their name: `agents/review/security.md` in plugin `my-plugin` is `my-plugin:review:security`. Project and user subfolders do not change the name
 - `omitClaudeMd` (boolean): launch without user, project and local CLAUDE.md files
 - `isolation` (`worktree`): run in a temporary git worktree
 - `color`, `initialPrompt`, `experimental` — see the [sub-agents docs](https://code.claude.com/docs/en/sub-agents)

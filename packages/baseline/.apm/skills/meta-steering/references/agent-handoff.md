@@ -4,7 +4,7 @@
 
 ## Overview
 
-A handoff chains one agent to the next at a point the user controls. It is a VS Code-specific mechanism (Copilot cloud ignores `handoffs`; Claude Code and Copilot CLI have no equivalent), and the control point is the whole idea: the agent offers a button, the user reviews the pre-filled prompt, edits it if they want, and only then sends it. Nothing transfers silently. That makes handoffs the right tool for a pipeline whose stages deserve a human check between them, and the wrong tool for delegation the user should not have to think about.
+A handoff chains one agent to the next at a point the user controls. **It works only in VS Code's Local harness, which is deprecated since VS Code 1.146 and removed in February 2027**; the Copilot harness, the default since 1.143, rejects `handoffs` ([custom agent file reference](https://github.com/microsoft/vscode-docs/blob/main/docs/agents/reference/custom-agent-file-reference.md)). Do not add new handoffs. It is a VS Code-specific mechanism (Copilot cloud ignores `handoffs`; Claude Code and Copilot CLI have no equivalent), and the control point is the whole idea: the agent offers a button, the user reviews the pre-filled prompt, edits it if they want, and only then sends it. Nothing transfers silently. That makes handoffs the right tool for a pipeline whose stages deserve a human check between them, and the wrong tool for delegation the user should not have to think about.
 
 **Handoff vs. agent-as-tool:** use a handoff when a specialist should take over the conversation and own the final response. When an orchestrator must synthesize results from specialists instead, use sub-agent orchestration (agent-as-tool) — see [agent-subagent.md](./agent-subagent.md).
 
