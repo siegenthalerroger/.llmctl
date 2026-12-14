@@ -22,6 +22,7 @@ from . import (
     check_frontmatter,
     check_hook_files,
     check_licenses,
+    check_links,
     check_references,
     gen_notices,
     pack_marketplace,
@@ -162,6 +163,18 @@ def gate_hook_files(ctx: Context) -> Outcome:
             errors=[{"file": f, "message": m} for f, m in errors],
         )
     return ok("hook and baseline instructions agree")
+
+
+def gate_links(ctx: Context) -> Outcome:
+    """Does every relative Markdown link, and the heading it names, exist?"""
+    report = check_links.check(ctx.repo)
+    if report.errors:
+        shown = "; ".join("{}: {}".format(*pair) for pair in report.errors[:2])
+        return fail(
+            f"{len(report.errors)} broken link(s): {shown[:250]}",
+            errors=[{"file": f, "message": m} for f, m in report.errors],
+        )
+    return ok(f"checked {report.checked} file(s)")
 
 
 def gate_commits(ctx: Context) -> Outcome:
@@ -341,6 +354,7 @@ GATES = [
         "every skill or agent a package names is its own or a declared dependency's",
         gate_references,
     ),
+    Gate("links", "relative Markdown links and their #headings resolve", gate_links),
     Gate(
         "hook-files",
         "the always-on hook names the instruction files the packer discovers",
