@@ -7,16 +7,16 @@ user-invocable: false
 include-custom-instructions: true
 reasoning-effort: medium
 # Claude Code fields
-model: haiku
+model: sonnet
 effort: medium
 # Metadata fields — the packer renders `models` for Copilot CLI and Codex
 metadata:
   models:
-    copilot: [gpt-5.3-codex, gpt-6-luna]
-    codex: gpt-6-luna
+    copilot: [claude-sonnet-5.5, gpt-6.2-sol, gpt-5.3-codex]
+    codex: gpt-6.2-sol
   modelProfile:
     specialisation: CODE
-    cost: LOW
+    cost: MEDIUM
     latency: MEDIUM
     minDate: "2025-01-01"
 ---
