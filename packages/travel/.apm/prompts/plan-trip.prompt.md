@@ -1,5 +1,4 @@
 ---
-name: "plan-trip"
 description: "Starts a trip plan from a brief: intake, the destination timing check before dates are fixed, positioned options, logistics, itinerary and a dated reservation tracker. Use when asked to plan or research a trip from a standing start. Not for a single narrow travel question — use the matching travel skill directly."
 argument-hint: "where, when, who with, and anything already decided"
 # Claude Code fields

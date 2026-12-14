@@ -73,14 +73,13 @@ Every prompt file carries YAML frontmatter with the following fields:
 | Field           | Required    | Valid on | Description |
 | --------------- | ----------- | -------- | ----------- |
 | `description`   | Recommended | Claude, Copilot CLI, Pi | Populates the slash-command menu entry: naming-first, action-oriented, single sentence starting with a verb. Same discovery craft as skill descriptions (see [the router, section 3](../SKILL.md#3-description-craft--all-four-types)), even though prompts compete with fewer siblings |
-| `name`          | Required here | none | The frontmatter gate requires it on every steering file, but no target reads it on a prompt: Claude, the Copilot CLI and Pi name the command after the file. Keep it equal to the file stem |
 | `model`         | Optional    | Claude | The language model to use. Defaults to the currently selected model |
 | `argument-hint` | Optional    | Claude, Copilot CLI, Pi | Hint text shown in chat input to guide user interaction |
 | `input`         | Optional    | APM only (deployer input) | Names for Claude `arguments`. APM rewrites `${input:name}` to `$name` only for names listed here; see [Input and Context Handling](#input-and-context-handling) |
 | `license` | Conditional | repo convention | SPDX id of **this** file. Omit to take the repo default for its path (`*.md` is CC-BY-SA-4.0); declare it only where an upstream obligation the default cannot satisfy forces another licence. Claude Code's schema allows it, but APM's Claude-command allowlist does not, so `apm install` drops it with a dropped-keys warning (case 2, stripped); `apm pack` keeps it |
 | `metadata.provenance` | Optional | repo convention | Provenance; convention owned by [provenance.md](./provenance.md). Handled like `license`: dropped from the installed Claude command, kept in the packed bundle, which is what the generated notices are read from |
 
-`agent` and `tools` were prompt keys of VS Code's removed Local harness; no remaining target reads them (Claude's `agent` names the subagent for `context: fork`, a different meaning). Claude Code commands accept the skill frontmatter schema except `name` and `paths`; which keys survive APM is in the matrix.
+No `name`: Claude, the Copilot CLI and Pi name the command after the file, so the file stem is the name. `name`, `agent` and `tools` were prompt keys of VS Code's removed Local harness; no remaining target reads them (Claude's `agent` names the subagent for `context: fork`, a different meaning). Claude Code commands accept the skill frontmatter schema except `name` and `paths`; which keys survive APM is in the matrix.
 
 **No harness has a `skills:` key on a prompt.** Bind a skill by linking it by relative path in the body and telling the reader to load it first.
 
@@ -187,7 +186,7 @@ Literal scoping, the consistency pass, explicit hard requirements, and positive-
 - [ ] Every key stripped on some target (see [frontmatter-deploy.md](./frontmatter-deploy.md)) is kept, and its intent is restated in the body
 - [ ] No `skills:` key; any skill the prompt depends on is linked by relative path in the body
 - [ ] argument-hint provides clear guidance for user input
-- [ ] If `name` is omitted, the filename is descriptive and kebab-case; if `name` is present, it is descriptive in the slash-command UI
+- [ ] No `name`; the filename is descriptive and kebab-case, since it names the command
 
 **Content**:
 - [ ] Instructions distinguish hard requirements from defaults and give decision criteria for permitted adaptations

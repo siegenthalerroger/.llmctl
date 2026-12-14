@@ -37,7 +37,7 @@ So split the run and give each split its own subagent. One per package (`--inclu
 
 ## What to review, once a file is worth reviewing
 
-The `frontmatter` gate already covers the mechanical half on every run, and it is not worth repeating by eye: missing `name`/`description`, skill name against its directory, kebab-case, reserved words, the 1024-character limit, block scalars, the line ceiling. Run it rather than reading for it:
+The `frontmatter` gate already covers the mechanical half on every run, and it is not worth repeating by eye: missing `name` (except on a prompt) or `description`, skill name against its directory, kebab-case, reserved words, the 1024-character limit, block scalars, the line ceiling. Run it rather than reading for it:
 
 ```bash
 uv run llmctl-check --repo . --only frontmatter
