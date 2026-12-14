@@ -205,7 +205,7 @@ Every hook is a stdlib Python script, quiet when it passes, and switched off for
 | Hook | Package | Event | Does | `onFailure` | Cost per call |
 |---|---|---|---|---|---|
 | `destructive-command-guard` | baseline | `PreToolUse`, shell tools | Denies `rm -rf` of `/`, home or the repository root (or a directory holding one), a force-push to the default branch, `git reset --hard`, and `git clean -f` without `-n`; each denial names the deliberate route | `block` | 30–55 ms |
-| `secret-write-guard` | baseline | `PreToolUse`, edit tools | Denies writing `.env` or `.env.<name>` (templates excepted), and added text holding a private-key block or a published token format; placeholders pass | `block` | ~30 ms |
+| `secret-write-guard` | baseline | `PreToolUse`, edit tools | Denies adding a line to `.env` or `.env.<name>` (templates excepted), and added text holding a private-key block or a published token format; removals and placeholders pass | `block` | ~30 ms |
 | `mermaid-check` | baseline | `PostToolUse`, edit tools | Runs `check-mermaid.mjs --static` on an edited Markdown file holding a diagram and reports errors | — | 35–125 ms; a render with `mmdc` would add about 1 s per block |
 | `ruff-format` | python | `PostToolUse`, edit tools | `ruff format` on an edited `.py`/`.pyi` when its project configures ruff; no-op without a ruff binary | — | ~45 ms |
 | `commit-message-guard` | root `.apm/` only | `PreToolUse`, shell tools | Denies a `git commit -m` subject that the `commits` gate would reject | — | ~30 ms; 120–160 ms on a commit |

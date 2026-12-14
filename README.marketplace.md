@@ -215,7 +215,7 @@ Two plugins run small checks on the assistant's tool calls. They stay silent unl
 | Plugin | Check | What it does |
 | --- | --- | --- |
 | `llmctl-baseline` | `destructive-command-guard` | Refuses a shell command that deletes your home directory, the filesystem root or the project folder, force-pushes the default branch, runs `git reset --hard` (use `git reset --keep`), or runs `git clean -f` without listing first. It says what to do instead |
-| `llmctl-baseline` | `secret-write-guard` | Refuses writing a `.env` file, or a file containing a private key or a recognisable API token. Templates such as `.env.example` and placeholder values are fine |
+| `llmctl-baseline` | `secret-write-guard` | Refuses adding to a `.env` file, or writing a private key or a recognisable API token into any file. Removing lines, templates such as `.env.example` and placeholder values are fine |
 | `llmctl-baseline` | `mermaid-check` | After a Markdown edit, reports errors in its Mermaid diagrams |
 | `llmctl-python` | `ruff-format` | After a Python edit, formats the file with ruff if your project uses ruff and has it installed |
 
