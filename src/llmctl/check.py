@@ -17,6 +17,7 @@ from pathlib import Path
 import typer
 
 from . import (
+    bundle_budget,
     changelog,
     check_frontmatter,
     check_hook_files,
@@ -231,6 +232,18 @@ def gate_lockfiles(ctx: Context) -> Outcome:
     return ok(f"{len(packages)} package lockfile(s) match their pins")
 
 
+def report_bundle_sizes(ctx: Context, plugins: Path) -> list[str]:
+    """Print each bundle's discovery and always-on size; return the over-target warnings.
+
+    Reported, never failed (TODO 4w): whether it becomes a gate waits for real numbers.
+    """
+    sizes, over = bundle_budget.report(plugins)
+    ctx.console.print(sizes, markup=False, highlight=False)
+    for warning in over:
+        ctx.console.print(f"  [yellow]warning:[/] {warning}", highlight=False)
+    return over
+
+
 def gate_pack(ctx: Context) -> Outcome:
     """Does every package still pack into a marketplace a host would accept?"""
     packages = workspace.packages(ctx.repo)
@@ -299,6 +312,9 @@ def gate_pack(ctx: Context) -> Outcome:
         else:
             notes.append("no Node 22.6 or later; Pi delivery not checked")
 
+        over = report_bundle_sizes(ctx, marketplace / "plugins")
+        notes.append(f"{len(over)} row(s) over the skill-discovery target")
+
         text = (marketplace / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
         missing = gen_notices.unrecorded(text)
         if missing:
@@ -308,7 +324,7 @@ def gate_pack(ctx: Context) -> Outcome:
                 )
             )
     detail = "; ".join(notes)
-    return ok(f"{len(packages)} package(s) packed from their lockfiles; {detail}")
+    return ok(f"{len(packages)} package(s) packed from their lockfiles; {detail}", warnings=over)
 
 
 GATES = [
