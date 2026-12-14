@@ -1,8 +1,6 @@
 ---
 description: "Converts MCP server definitions — pasted config or an mcp.json path — into an apm.yml dependencies.mcp block with every secret moved to a ${VAR} placeholder. Use when asked to add or wire an MCP server into a repository managed with APM. Not for the per-harness files (.vscode/mcp.json, .mcp.json, .codex/config.toml), which APM generates on deploy."
 argument-hint: "paste MCP server definitions or a path to an mcp.json"
-# Claude Code fields
-skills: ['meta-harness']
 ---
 
 Convert the MCP server definitions supplied with this command — `$ARGUMENTS`, pasted config or a path to an `mcp.json`; ask for them if it is empty — into an APM `dependencies.mcp` block for the target repository's `apm.yml`.

@@ -26,6 +26,15 @@ class PromptRulesTest(unittest.TestCase):
                 self.assertEqual(len(errors), 1, errors)
                 self.assertIn("carries no `name`", errors[0])
 
+    def test_a_prompt_with_skills_is_refused(self) -> None:
+        for value in ("['do-thing']", "[]"):
+            with self.subTest(value=value):
+                errors, _ = check(
+                    f'description: "Does the thing. Use when asked."\nskills: {value}\n'
+                )
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("`skills:` is not a prompt key", errors[0])
+
     def test_a_prompt_still_needs_a_description(self) -> None:
         errors, _ = check('argument-hint: "what"\n')
         self.assertEqual(errors, ["frontmatter is missing a non-empty `description`"])
