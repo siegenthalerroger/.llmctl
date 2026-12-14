@@ -16,8 +16,8 @@ across a `..` boundary:
                   package's apm.yml, copy the other `*.marketplace.*`
                   sources, delete everything that is not expected output,
                   collect the bundles' always-on instructions into
-                  ALWAYS_ON_INSTRUCTIONS.md, write the Pi package (package.json
-                  and pi/agents/), `apm pack`, regenerate the notices
+                  ALWAYS_ON_INSTRUCTIONS.md, write the Pi package (package.json,
+                  pi/agents/ and pi/extensions/), `apm pack`, regenerate the notices
 
 Nothing there is authored: `sync()` deletes whatever the two phases did not
 produce, which is what lets a release commit the whole tree with `git add -A`.
@@ -768,6 +768,16 @@ def fenced(text: str) -> str:
     return f"{fence}markdown\n{text}\n{fence}"
 
 
+def always_on_text(bundle_dir: Path) -> str:
+    """A bundle's always-on instructions, joined in file order; "" when it has none.
+
+    The one discovery both ALWAYS_ON_INSTRUCTIONS.md and the Pi extension read.
+    """
+    files = sorted((bundle_dir / "instructions").glob("*.instructions.md"))
+    bodies = [b for f in files if (b := always_on_body(f.read_text(encoding="utf-8")))]
+    return "\n\n".join(bodies)
+
+
 def write_always_on_instructions(marketplace: Path, bundles: Sequence[str]) -> None:
     """Collect each bundle's always-on instructions for surfaces that load no plugin.
 
@@ -778,13 +788,12 @@ def write_always_on_instructions(marketplace: Path, bundles: Sequence[str]) -> N
     sections = []
     for bundle in bundles:
         bundle_dir = marketplace / "plugins" / bundle
-        files = sorted((bundle_dir / "instructions").glob("*.instructions.md"))
-        bodies = [b for f in files if (b := always_on_body(f.read_text(encoding="utf-8")))]
-        if not bodies:
+        text = always_on_text(bundle_dir)
+        if not text:
             continue
         manifest = bundle_dir / ".claude-plugin" / "plugin.json"
         name = json.loads(manifest.read_text(encoding="utf-8"))["name"]
-        sections.append(f"## {name}\n\n" + fenced("\n\n".join(bodies)))
+        sections.append(f"## {name}\n\n" + fenced(text))
     header = (
         "# Always-on instructions\n\n"
         "The always-on instructions each plugin carries, for pasting into the personal "
@@ -896,10 +905,20 @@ def pack_all(
     write_always_on_instructions(marketplace, bundles)
     try:
         pi_package.write_pi_agents(marketplace, bundles, log=log)
+        extensions = pi_package.write_pi_extensions(
+            marketplace,
+            bundles,
+            instructions={b: always_on_text(marketplace / "plugins" / b) for b in bundles},
+            log=log,
+        )
     except harness_layout.LayoutError as error:
         raise PackError(str(error)) from error
     pi_package.write_pi_package(
-        marketplace, inputs.catalogue, name=inputs.marketplace_name, versions=versions
+        marketplace,
+        inputs.catalogue,
+        name=inputs.marketplace_name,
+        versions=versions,
+        extensions=extensions,
     )
     run(["apm", "pack"], marketplace)
     gen_notices.write(root, marketplace)
