@@ -159,12 +159,21 @@ function run(hook: Hook, payload: Json, ctx: ExtensionContext): Promise<Outcome>
 				LLMCTL_HARNESS: "pi",
 			},
 		};
+		// Its own process group, so a timeout reaches whatever the hook started
+		// too: a grandchild holding the pipes open would otherwise keep it running.
+		const detached = process.platform !== "win32";
 		const child = hook.args
-			? spawn(expand(hook.command), hook.args.map(expand), { ...options, shell: false })
-			: spawn(expand(hook.command), { ...options, shell: true });
+			? spawn(expand(hook.command), hook.args.map(expand), { ...options, shell: false, detached })
+			: spawn(expand(hook.command), { ...options, shell: true, detached });
+		// On a timeout or an abort the hook has failed: stop its whole tree and
+		// answer now, without waiting for pipes a survivor may still hold.
 		const kill = () => {
+			if (settled) return;
 			failed = true;
-			child.kill("SIGTERM");
+			stopTree(child.pid, detached);
+			child.stdout.destroy();
+			child.stderr.destroy();
+			finish(-1);
 		};
 		const timer = setTimeout(kill, hook.timeout * 1000);
 		ctx.signal?.addEventListener("abort", kill, { once: true });
@@ -182,6 +191,23 @@ function run(hook: Hook, payload: Json, ctx: ExtensionContext): Promise<Outcome>
 		child.stdin.on("error", () => {});
 		child.stdin.end(JSON.stringify(payload));
 	});
+}
+
+function stopTree(pid: number | undefined, grouped: boolean): void {
+	if (pid === undefined) return;
+	if (!grouped) {
+		spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" }).on("error", () => {});
+		return;
+	}
+	const signal = (name: NodeJS.Signals) => {
+		try {
+			process.kill(-pid, name);
+		} catch {
+			// The group has already exited.
+		}
+	};
+	signal("SIGTERM");
+	setTimeout(() => signal("SIGKILL"), 1000).unref();
 }
 
 /** The JSON a hook printed, read only on exit 0 as Claude Code does. */
@@ -235,8 +261,12 @@ export default function (pi: ExtensionAPI) {
 	// see it twice; a compact-source hook's context is added beside it.
 	const contexts = new Map<string, string>();
 	let starting: Promise<void> = Promise.resolve();
+	// Bumped at each session start, so a hook still running for an earlier
+	// session cannot write its context into this one.
+	let session = 0;
 
 	async function sessionStart(source: string, ctx: ExtensionContext): Promise<void> {
+		const current = session;
 		const hooks = PLUGIN.hooks.SessionStart.filter((hook) => matches(hook.matcher, source));
 		const payload = { ...common(ctx, "SessionStart"), source };
 		const outcomes = await Promise.all(hooks.map((hook) => run(hook, payload, ctx)));
@@ -252,10 +282,12 @@ export default function (pi: ExtensionAPI) {
 			// Plain stdout is context too, for SessionStart only.
 			else if (!outcome.stdout.trim().startsWith("{") && text(outcome.stdout)) parts.push(text(outcome.stdout));
 		});
-		contexts.set(source === "compact" ? "compact" : "start", parts.join("\n\n"));
+		if (current === session) contexts.set(source === "compact" ? "compact" : "start", parts.join("\n\n"));
 	}
 
 	pi.on("session_start", (event, ctx) => {
+		session += 1;
+		contexts.clear();
 		if (event.reason === "startup" || event.reason === "reload") {
 			for (const note of [...PLUGIN.notes, ...failures]) warn(ctx, note);
 		}
