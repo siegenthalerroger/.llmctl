@@ -150,6 +150,7 @@ class PackedDeliveryTest(unittest.TestCase):
             pi_extension={
                 "instructions": "Style rules.",
                 "mcpServers": {"docs": {}},
+                "mcpSourceNames": {"docs": "docs"},
                 "hooks": {"SessionStart": [], "PreToolUse": [], "PostToolUse": []},
                 "skippedHooks": [
                     {"event": "SessionStart", "command": hook, "reason": "added by the extension"}
@@ -190,6 +191,7 @@ class PackedDeliveryTest(unittest.TestCase):
         delivery = catalog.PackedDelivery(
             pi_extension={
                 "mcpServers": {"my_docs": {}},
+                "mcpSourceNames": {"my_docs": "my.docs"},
                 "hooks": {"SessionStart": [{"command": hook}]},
             }
         )

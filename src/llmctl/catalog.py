@@ -73,7 +73,8 @@ class PackedDelivery:
     `pi_extension` is the data of the bundle's generated Pi extension, in the
     shape `pi_package.extension_data` returns: the hooks it runs by Claude event
     and command, the hooks it skipped and why, the MCP servers it registers
-    under their Pi names, and the always-on instructions it adds.
+    (`mcpSourceNames` maps each Pi name to the source name), and the always-on
+    instructions it adds.
     """
 
     prompt_skills: Mapping[str, str] = field(default_factory=dict)
@@ -331,7 +332,7 @@ def _mcp_servers(b: _Bundle) -> list[Component]:
     agent_plugins = _json(b.dir / "mcp.json")
     codex = _json(b.dir / _dir_of(b.codex, "mcpServers", "")) if b.codex.get("mcpServers") else {}
     pi = b.delivery.pi_extension
-    pi_servers = set((pi or {}).get("mcpServers") or {})
+    pi_sources = (pi or {}).get("mcpSourceNames") or {}
     found = []
     servers = claude.get("mcpServers") or {}
     for name in sorted(servers):
@@ -352,24 +353,23 @@ def _mcp_servers(b: _Bundle) -> list[Component]:
                     Claude=True,
                     Copilot=name in (agent_plugins.get("mcpServers") or {}),
                     Codex=name in (codex.get("mcpServers") or {}),
-                    Pi=_pi_server_mark(name, pi_servers),
+                    Pi=_pi_server_mark(name, pi_sources),
                 ),
             )
         )
     return found
 
 
-def _pi_server_mark(name: str, registered: set[str]) -> str | bool:
-    """✓ when the Pi extension registers `name`, `as <name>` when it renamed it.
+def _pi_server_mark(name: str, sources: Mapping[str, str]) -> str | bool:
+    """✓ when the Pi extension registers `name`, `as <pi name>` when it renamed it.
 
-    The extension data names servers as Pi does; a name Pi refuses is written with
-    `_` for each other character (`pi_package.pi_mcp_servers`), so that is how a
-    source name is matched to its Pi name.
+    `sources` is the extension data's `mcpSourceNames`: each registered Pi name
+    mapped to the name its package declares.
     """
-    if name in registered:
-        return True
-    pi_name = re.sub(r"[^A-Za-z0-9_-]", "_", name)
-    return pi_name in registered and f"as `{pi_name}`"
+    pi_names = [pi for pi, source in sources.items() if source == name]
+    if not pi_names:
+        return False
+    return True if pi_names[0] == name else f"as `{pi_names[0]}`"
 
 
 READERS: tuple[Callable[[_Bundle], list[Component]], ...] = (
