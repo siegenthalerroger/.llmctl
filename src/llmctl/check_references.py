@@ -52,7 +52,7 @@ CROSS_MARKETPLACE = (
     "names a plugin in another marketplace, which is not supported: Claude Code "
     "needs `allowCrossMarketplaceDependenciesOn` in this marketplace's "
     "marketplace.json for it, APM refuses that key, and without it the plugin "
-    "installs but fails to load (TODO 3r)"
+    "installs but fails to load (TODO 3s)"
 )
 # The frontmatter key, under `metadata`, naming references that may be missing.
 SOFT_KEY = "softReferences"
