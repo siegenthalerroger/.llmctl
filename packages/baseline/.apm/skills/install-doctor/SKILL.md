@@ -1,6 +1,6 @@
 ---
 name: "install-doctor"
-description: "Checks the llmctl marketplace plugins installed on this machine against the latest published versions on every assistant that installed them, finds outdated pasted always-on instructions and copied Codex role files, and lists the manual setup steps still open. Use when asked whether the llmctl plugins are current or need updating, after updating them, or when a skill, agent or always-on rule from them seems missing. Not for authoring or packing plugins — use meta-harness."
+description: "Checks the llmctl marketplace plugins installed on this machine against the latest published versions on every assistant that installed them, finds outdated pasted always-on instructions, copied Codex role files and llmctl content left in the wrong places, and lists the manual setup steps still open. Use when asked whether the llmctl plugins are current or need updating, after updating them, when a skill, agent or always-on rule from them seems missing or shows up twice, or after removing them. Not for authoring or packing plugins — use meta-harness."
 argument-hint: "[--offline] [--update-codex-roles]"
 metadata:
   provenance:
@@ -14,7 +14,7 @@ metadata:
 
 # Install Doctor
 
-Reports, for the marketplace this skill was installed from: which plugin versions each harness on this machine has against the latest published ones, whether pasted always-on instructions and copied Codex role files are outdated or edited, and which manual steps remain. It reads local files only and changes nothing unless asked.
+Reports, for the marketplace this skill was installed from: which plugin versions each harness on this machine has against the latest published ones, whether pasted always-on instructions and copied Codex role files are outdated or edited, what the harnesses left behind or the user copied outside the plugins, and which manual steps remain. It reads local files only and changes nothing unless asked.
 
 ## Run it
 
@@ -28,7 +28,19 @@ python3 <this skill's directory>/scripts/doctor.py
 - `--json` prints the same report as data.
 - `--update-codex-roles` overwrites outdated role files that carry the `llmctl-role` marker and were not edited. Ask the user before passing it.
 
-Relay the report grouped as the script prints it, then the manual steps as a short list. Do not run the update commands it names unless the user asks.
+Relay the report grouped as the script prints it, then the manual steps as a short list. Do not run the update commands it names, or delete anything it lists, unless the user asks.
+
+## Beyond the script
+
+The script checks what can be told from files alone; it is not a complete inventory. Its **Leftovers and stray copies** section covers:
+- cached plugin versions, plugin data and settings entries the harnesses kept for plugins no longer installed;
+- skills, agents and commands in user or project folders (`~/.claude/skills`, `.agents/skills`, `.github/agents` and the like) that share a name with one an installed plugin carries.
+
+A name match there is a lead, not proof: open the file and check whether it is a copy of llmctl's before calling it one. Look further when the symptoms point elsewhere, and report what you find in the same terms (what, where, a suggested fix):
+- an older `apm install` of these packages (`~/.apm/`, or rules and agents it deployed into a harness's folders);
+- a marketplace added twice under different names;
+- a hook or MCP server from these plugins configured by hand as well;
+- anything else that looks like llmctl content outside the plugin directories.
 
 ## Where no script can run
 

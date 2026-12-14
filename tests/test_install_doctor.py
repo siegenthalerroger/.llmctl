@@ -98,7 +98,9 @@ class MarkerAgreementTest(unittest.TestCase):
         self.assertEqual(text[match.end() :], ROLE_TOML)
 
 
-class DoctorTest(unittest.TestCase):
+class _Home(unittest.TestCase):
+    """A scratch HOME and repository, a published marketplace, and installs on demand."""
+
     def setUp(self) -> None:
         tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.home, self.cwd = tmp / "home", tmp / "repo"
@@ -142,6 +144,8 @@ class DoctorTest(unittest.TestCase):
     def report(self, **extra: object) -> dict:
         return doctor.build_report(args(self.home, self.source, self.cwd, **extra))
 
+
+class DoctorTest(_Home):
     def test_versions_are_read_from_every_harness_and_compared(self) -> None:
         self.install_everywhere()
         report = self.report()
@@ -279,6 +283,65 @@ class DoctorTest(unittest.TestCase):
         self.assertIn(
             "Claude Code: llmctl-baseline 2026.12.2 (latest 2026.12.3: update available)", text
         )
+
+
+class ProblemsTest(_Home):
+    """Leftovers the harnesses keep and llmctl content found outside the plugins."""
+
+    def problems(self) -> str:
+        return "\n".join(f"{p['what']} @ {p['where']}" for p in self.report()["problems"])
+
+    def test_a_clean_install_has_no_problems(self) -> None:
+        self.install_everywhere()
+        self.assertEqual(self.report()["problems"], [])
+
+    def test_leftover_versions_data_and_settings_are_found(self) -> None:
+        self.install_everywhere()
+        home, key = self.home, f"{MARKET}"
+        write(home, f".claude/plugins/cache/{key}/llmctl-baseline/2026.11.1/x", "")
+        write(home, f".claude/plugins/data/llmctl-travel-{key}/state", "")
+        write(home, f".claude/plugins/data/llmctl-baseline-{key}/state", "")
+        settings = {"enabledPlugins": {f"llmctl-baseline@{key}": True, f"llmctl-ops@{key}": True}}
+        write(home, ".claude/settings.json", json.dumps(settings))
+        write(home, f".codex/plugins/cache/{key}/llmctl-baseline/2026.11.1/x", "")
+        config = (home / ".codex/config.toml").read_text(encoding="utf-8")
+        write(
+            home, ".codex/config.toml", config + f'[plugins."llmctl-ops@{key}"]\nenabled = true\n'
+        )
+        write(home, f".copilot/installed-plugins/{key}/llmctl-ops/x", "")
+        found = self.problems()
+        self.assertIn("Claude Code: cached llmctl-baseline 2026.11.1, which no install uses", found)
+        self.assertIn("Claude Code: plugin data for llmctl-travel, which is not installed", found)
+        self.assertNotIn("plugin data for llmctl-baseline", found)
+        self.assertIn(f"Claude Code: settings enable llmctl-ops@{key}", found)
+        self.assertIn(
+            "Codex: cached llmctl-baseline 2026.11.1, older than the installed 2026.12.2", found
+        )
+        self.assertIn(f"Codex: config.toml configures llmctl-ops@{key}", found)
+        self.assertIn("Copilot CLI: files of llmctl-ops", found)
+
+    def test_a_copy_of_a_plugin_skill_outside_the_plugins_is_found(self) -> None:
+        self.install_everywhere()
+        write(
+            self.home,
+            f".claude/plugins/cache/{MARKET}/llmctl-baseline/2026.12.2/skills/grill/SKILL.md",
+            "x",
+        )
+        write(self.home, ".claude/skills/grill/SKILL.md", "x")
+        write(self.cwd, ".agents/skills/grill/SKILL.md", "x")
+        write(self.home, ".claude/skills/mine/SKILL.md", "x")
+        found = self.problems()
+        self.assertIn(
+            "a skill named grill outside the plugins, beside llmctl-baseline's own", found
+        )
+        self.assertIn(str(self.cwd / ".agents/skills/grill"), found)
+        self.assertNotIn("mine", found)
+
+    def test_a_role_from_a_plugin_codex_lacks_is_an_orphan(self) -> None:
+        self.install_everywhere()
+        role = install_markers.role_file("llmctl-product", "1", "pm", ROLE_TOML, "cp")
+        write(self.cwd, ".codex/agents/pm.toml", role)
+        self.assertIn("Codex role pm from llmctl-product", self.problems())
 
 
 class CodexRolesTest(unittest.TestCase):
