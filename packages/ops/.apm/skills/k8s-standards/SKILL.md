@@ -1,6 +1,6 @@
 ---
 name: "k8s-standards"
-description: "Configuration standards for Kubernetes manifests: resource naming, labeling, annotations, security contexts, resource requests/limits, probes, and rollout strategies. ALWAYS invoke when creating, reviewing, or modifying Kubernetes YAML (manifests, Helm chart templates, Kustomize overlays) under k8s/, manifests/, deploy/, or charts/ — any file with apiVersion/kind. Do not write or review a Kubernetes manifest without this skill. Keywords: kubernetes, k8s, manifest, apiVersion, kind, security context, probes, resource limits, labels, rollout."
+description: "Configuration standards for Kubernetes manifests: naming, labels, annotations, security contexts, resource requests and limits, probes and rollout strategies. Use when creating, reviewing or changing Kubernetes YAML — plain manifests, Helm templates or Kustomize overlays, any file with apiVersion and kind. Not for Helm chart mechanics — use helm-charts, helm-templates or helm-values; not for OpenTofu or Terraform — use tf-standards."
 metadata:
   provenance:
     adaptedFrom:

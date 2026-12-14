@@ -1,6 +1,6 @@
 ---
 name: "Code Reviewer"
-description: "Read-only code review agent for completed implementation work. ALWAYS invoke after a feature slice or milestone to compare the diff against the plan and report bugs, regressions, and actionable findings with severity and file references. Do not use to write or fix code — it has no edit tools; for implementation use the executor agents. Keywords: review, code review, regression, diff, findings."
+description: "Reviews completed implementation work read-only, comparing the diff against the plan and reporting bugs, regressions and actionable findings with severity and file references. Use after a feature slice or milestone is finished, before it is merged or handed on. Not for writing or fixing code — it has no edit tools; use the executor agents."
 # Invocation (decision table: meta-steering agent-frontmatter.md#invocation)
 user-invocable: false
 # Rendered per harness by the packer

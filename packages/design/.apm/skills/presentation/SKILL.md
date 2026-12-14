@@ -1,6 +1,6 @@
 ---
 name: "presentation"
-description: "Builds presentations argument-first — one assertion per slide, titles that state the finding, sequenced into a narrative — then sets each slide for a room rather than for a reader. ALWAYS invoke when creating, restructuring or reviewing a slide deck, talk, pitch or any projected material, including when asked only to 'turn this into slides'. Owns projection constraints: reading distance, ambient light and collapsed contrast. It does not generate files in any particular format. Do not write slide titles, decide a slide count or size text for a deck without this skill. Keywords: presentation, slides, slide deck, talk, pitch, keynote, projector, speaker notes, slide title, storyline, narrative, agenda."
+description: "Builds presentations argument-first — one assertion per slide, titles that state the finding, a narrative sequence — and sets each slide for a room: reading distance, ambient light, projected contrast. Use when creating, restructuring or reviewing a slide deck, talk, pitch, keynote or any projected material, including when asked only to turn something into slides. Not for file formats or tooling — it generates no files; not for the overall look — use design-direction."
 metadata:
   provenance:
     adaptedFrom:

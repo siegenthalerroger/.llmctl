@@ -1,6 +1,6 @@
 ---
 name: Explore
-description: "Fast read-only codebase exploration and Q&A subagent. ALWAYS invoke instead of manually chaining multiple search and file-reading operations — it keeps the main conversation uncluttered and is safe to call in parallel. Do not use to edit files; it is read-only. Specify thoroughness: quick, medium, or thorough."
+description: "Explores a codebase read-only and answers questions about it, keeping the search out of the main conversation. Use instead of chaining several searches and file reads yourself, and to run independent lookups in parallel; say how thorough to be: quick, medium or thorough. Not for editing files — it cannot; use an executor agent."
 # Invocation (decision table: meta-steering agent-frontmatter.md#invocation)
 user-invocable: false
 # Rendered per harness by the packer

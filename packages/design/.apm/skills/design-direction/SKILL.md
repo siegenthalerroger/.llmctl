@@ -1,6 +1,6 @@
 ---
 name: "design-direction"
-description: "Sets the visual direction for design work by deriving palette, type and layout register from the subject, audience and medium instead of a house default, then screening the result against known AI design tells. ALWAYS invoke before producing a page, deck, document, chart, layout or identity, and whenever output is called generic, templated or AI-looking. Routes to the layout, typography, colour, identity, dataviz and presentation skills and settles precedence between them; it does not itself teach any single domain. Do not choose a colour, typeface or layout before establishing the brief this skill defines. Keywords: design direction, art direction, brief, aesthetic, style, register, visual identity, AI slop, generic design, design critique."
+description: "Sets the visual direction for design work, deriving palette, type and layout register from the subject, audience and medium instead of a house default, and screens the result for generic AI-looking tells. Use before producing a page, deck, document, chart, layout or identity, and whenever output is called generic, templated or AI-looking; it settles which of the layout, typography, colour, identity, dataviz and presentation skills applies. Not for the craft of any one of those — use that skill."
 metadata:
   provenance:
     adaptedFrom:

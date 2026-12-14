@@ -1,6 +1,6 @@
 ---
 name: "meta-update-models"
-description: "Resolves a metadata.modelProfile into an agent's model:, effort: and reasoning-effort: fields, and the per-harness model selections under metadata.models, fetching authoritative model-provider docs at run-time. ALWAYS use when asked to update model lists, refresh model arrays, or regenerate model selections from a modelProfile. Do not hand-write or recall model selections from memory — apply the deterministic maps and fetch live provider docs. Keywords: model refresh, modelProfile, effort, reasoning effort, model alias, model ID, provider catalogue."
+description: "Resolves an agent's metadata.modelProfile into its model, effort and reasoning-effort fields and the per-harness selections under metadata.models, from deterministic maps and the providers' current model documentation. Use when asked to update or refresh model lists or selections, or after a provider releases or retires a model; model IDs change too often to write from memory. Not for dependencies or the APM version — use meta-update-repo."
 metadata:
   provenance:
     authoritativeSpec:

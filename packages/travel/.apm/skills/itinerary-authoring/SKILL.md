@@ -1,6 +1,6 @@
 ---
 name: "itinerary-authoring"
-description: "Writes day-by-day travel itineraries that survive contact with a real day: a named anchor and a backup per day, honest travel-time budgeting, closed-day and opening-hour checks, deliberate rest, and a reservation tracker whose deadlines are computed dates rather than 'book early'. ALWAYS invoke when writing, restructuring or reviewing a day-by-day plan, a packing list or a booking checklist for a trip. Do not draft an itinerary without this skill — plans written without pacing and closed-day checks read well and fail on the ground, and a reservation window missed by a week cannot be reopened. Keywords: itinerary, day by day, day plan, schedule, what to do, packing list, reservation, booking deadline, opening hours, closed Monday, timed entry, restaurant booking, pacing, rest day, travel time."
+description: "Writes day-by-day travel itineraries that hold up on the day: a named anchor and a backup per day, honest travel times, opening-hour and closed-day checks, deliberate rest, and a reservation tracker whose deadlines are computed dates. Use when writing, restructuring or reviewing a day plan, a schedule of what to do, a packing list or a booking checklist for a trip. Not for choosing where or when to go — use trip-planning; not for event and holiday dates — use destination-calendar."
 metadata:
   provenance:
     adaptedFrom:

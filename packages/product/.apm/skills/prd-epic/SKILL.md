@@ -1,6 +1,6 @@
 ---
 name: prd-epic
-description: "Creates and reviews type-aware Epic PRDs (platform, engine, domain). ALWAYS invoke when authoring or auditing an epic-level PRD's structure, compactness, consistency, journey completeness, or metric quality. Do not draft or review an Epic PRD without this skill — for feature-level PRDs derived from an epic use prd-feature. Keywords: PRD, epic, platform, engine, domain, success metrics, user journey, requirements."
+description: "Writes and reviews epic-level PRDs typed as platform, engine or domain, checking structure, compactness, consistency, journey completeness and metric quality. Use when drafting or auditing an epic PRD, or when a large initiative needs its scope and success metrics written down. Not for a feature PRD derived from an epic — use prd-feature; not for discovery through dialogue — use the Product Manager agent."
 metadata:
   provenance:
     adaptedFrom:

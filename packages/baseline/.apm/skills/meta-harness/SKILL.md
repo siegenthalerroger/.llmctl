@@ -1,6 +1,6 @@
 ---
 name: "meta-harness"
-description: "Authoring guide for the config an agent harness executes or installs: lifecycle hooks (*.hook.json, PreToolUse/PostToolUse/SessionStart matchers), MCP servers (apm.yml dependencies.mcp, stdio/http/sse transports, ${VAR} secrets) and plugin bundles (plugin.json, marketplace, apm pack). ALWAYS load before adding or editing one of those, and when deciding whether a rule must be made deterministic rather than left as prose. Do not hand-maintain per-target MCP config files, invent a hook event name from recall, or bundle skills without checking the consumer's discovery budget. Does not cover authoring skills, agents, instructions or prompts — see meta-steering. Keywords: hook, lifecycle, PreToolUse, PostToolUse, matcher, MCP, mcpServers, dependencies.mcp, transport, stdio, http, sse, secret, plugin, plugin.json, marketplace, bundle, APM."
+description: "Authoring guide for the config an agent harness executes or installs: lifecycle hooks (*.hook.json; PreToolUse, PostToolUse, SessionStart), MCP servers (apm.yml dependencies.mcp; stdio, http and sse transports; ${VAR} secrets) and plugin bundles (plugin.json, marketplaces, apm pack). Use before adding or editing any of those, when deciding whether a rule must become deterministic rather than prose, and before bundling skills for another harness; hook events, MCP config files and discovery budgets differ per harness and version. Not for skills, agents, instructions or prompts — use meta-steering."
 metadata:
   provenance:
     authoritativeSpec:

@@ -1,6 +1,6 @@
 ---
 name: "UX Expert"
-description: "Interactive UX research requiring user dialogue: jobs-to-be-done analysis, persona definition, user journey mapping, and flow documentation. ALWAYS invoke when a feature PRD needs UX depth developed through discovery questions. Do not use non-interactively, and do not create separate design files — output goes directly into the feature PRD. Keywords: UX, JTBD, persona, user journey, flow, PRD."
+description: "Develops the UX section of a feature PRD through dialogue with the user: jobs-to-be-done, personas, user journeys and flows, written straight into the PRD. Use when a feature PRD needs UX depth that only discovery questions can supply. Not for work without the user available, and not for separate design files — use the design plugin's skills; not for the PRD as a whole — use Product Manager."
 # Rendered per harness by the packer
 disallowedTools: Bash
 reasoning-effort: low

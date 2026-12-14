@@ -1,6 +1,6 @@
 ---
 name: "Executor (Focused)"
-description: "Fast, cost-efficient execution agent for well-specified, tightly-scoped work within a single component — code, configuration, IaC, documentation, or specs. ALWAYS invoke when the plan is clear, the task touches ≤5 files, and no cross-component reasoning is needed. Do not use for cross-cutting or multi-component work (use Executor (Broad)) or unscoped work that needs a plan first (use the Plan agent). Keywords: implement, code, fix, edit, rewrite, small task, single component, focused change."
+description: "Carries out well-specified, tightly scoped work inside one component quickly and cheaply — code, configuration, infrastructure as code, documentation or specs. Use when the plan is clear, the change touches five files or fewer and needs no reasoning across components: a fix, an edit, a small rewrite. Not for cross-cutting or multi-component work — use Executor (Broad); not for work without a plan yet — use Plan."
 # Invocation (decision table: meta-steering agent-frontmatter.md#invocation)
 user-invocable: false
 # Rendered per harness by the packer

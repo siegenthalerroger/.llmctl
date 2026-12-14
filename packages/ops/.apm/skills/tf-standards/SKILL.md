@@ -1,6 +1,6 @@
 ---
 name: "tf-standards"
-description: "Authoring conventions for TF (OpenTofu/Terraform) source files: provider version pinning and auth patterns, variable/tfvars defaults and validation, OpenTofu-native syntax, and file/module organization. ALWAYS invoke when creating, reviewing, or modifying .tf/.tofu/.tfvars content — provider blocks, variables, modules, or resource definitions. Covers how the code is written, not how it is run: state operations, drift, CI/CD pipelines, module testing, and provider-upgrade risk belong to the `terraform-skill` skill. Do not write or review OpenTofu/Terraform source without this skill. Keywords: terraform, opentofu, tofu, provider, variables, tfvars, module, lifecycle, hcl."
+description: "Authoring conventions for OpenTofu and Terraform source: provider version pinning and authentication, variables and tfvars defaults and validation, OpenTofu-native syntax, and file and module layout. Use when creating, reviewing or changing .tf, .tofu or .tfvars content — providers, variables, modules or resources. Not for running the code — state operations, drift, CI/CD, module testing and provider upgrades — use terraform-skill; not for Kubernetes manifests — use k8s-standards."
 ---
 
 # TF Standards and Patterns

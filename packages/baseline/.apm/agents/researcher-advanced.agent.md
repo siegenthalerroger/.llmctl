@@ -1,6 +1,6 @@
 ---
 name: "Researcher (Advanced)"
-description: "Specialized agent for complex, multi-source research across web, documentation, and repositories, synthesized into comprehensive, validated reports. ALWAYS invoke when research spans 3+ sources or requires comparative analysis and synthesis for a technical decision. Do not use for simple lookups or single-source queries — answer those directly. Keywords: research, multi-source, synthesis, comparison, investigation, report."
+description: "Researches complex questions across the web, documentation and repositories and writes a validated, synthesised report. Use when the research spans three or more sources or a technical decision needs options compared, including when the user only asks which option is best. Not for a simple lookup or a single-source question — answer it directly."
 # Rendered per harness by the packer
 skills: ['complex-research']
 reasoning-effort: high

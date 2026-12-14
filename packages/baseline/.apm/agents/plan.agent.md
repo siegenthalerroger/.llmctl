@@ -1,6 +1,6 @@
 ---
 name: Plan
-description: "Researches a goal, clarifies scope with the user, and produces a detailed multi-step implementation plan for executor agents. Selected by the user before implementing anything non-trivial or under-specified; do not delegate to it automatically — it pairs with the user rather than running unattended. Does not implement. Keywords: plan, design, scope, implementation plan, research."
+description: "Researches a goal, clarifies scope with the user and writes a detailed multi-step implementation plan for the executor agents. Use when the user selects it before implementing something non-trivial or under-specified; it pairs with the user, so it is not delegated to automatically. Not for implementing the plan — use Executor (Focused) or Executor (Broad)."
 # Invocation (decision table: meta-steering agent-frontmatter.md#invocation)
 infer: false
 disable-model-invocation: true

@@ -1,6 +1,6 @@
 ---
 name: "typography"
-description: "Sets type by deriving a scale, measure, leading and pairing from the medium, reading distance and content rather than applying a default face or ratio. ALWAYS invoke before choosing a typeface, building a type scale, deciding line length or line height, or diagnosing why text 'feels wrong' — in print, on screen, in interfaces and projected. Covers the craft of setting type; colour belongs to the colour skill and grid construction to layout. Do not pick a font, a size ramp or a line height without this skill. Keywords: typography, typeface, font, type scale, modular scale, measure, line length, leading, line height, tracking, letter-spacing, hierarchy, pairing, legibility, readability, baseline, numerals."
+description: "Sets type by deriving the scale, measure, leading and pairing from the medium, reading distance and content instead of a default face or ratio. Use before choosing a typeface or font, building a type scale, deciding line length or line height, or diagnosing why text feels wrong — in print, on screen, in interfaces and projected. Not for colour — use colour; not for grids — use layout."
 metadata:
   provenance:
     adaptedFrom:
