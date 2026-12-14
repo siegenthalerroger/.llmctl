@@ -309,6 +309,12 @@ def apply_plugin_dependencies(bundle_dir: Path, dependencies: Sequence[str]) -> 
     """
     if not dependencies:
         return
+    for dependency in dependencies:
+        if "@" in dependency:
+            raise PackError(
+                f"{bundle_dir.name}: pluginDependencies {dependency!r} "
+                f"{check_references.CROSS_MARKETPLACE}"
+            )
     manifest = harness_layout.read_claude_manifest(bundle_dir)
     manifest["dependencies"] = list(dependencies)
     harness_layout.write_json(bundle_dir / ".claude-plugin" / "plugin.json", manifest)

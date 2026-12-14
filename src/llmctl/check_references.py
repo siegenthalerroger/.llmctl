@@ -32,6 +32,7 @@ from ruamel.yaml.error import YAMLError
 from . import workspace
 
 __all__ = [
+    "CROSS_MARKETPLACE",
     "DEPENDENCIES_KEY",
     "SOFT_KEY",
     "Owned",
@@ -46,6 +47,13 @@ __all__ = [
 # it (and warns, as for `displayName`); the packer copies it into the Claude
 # manifest's `dependencies`.
 DEPENDENCIES_KEY = "pluginDependencies"
+# Why a `name@marketplace` entry is refused, in the gate and the packer alike.
+CROSS_MARKETPLACE = (
+    "names a plugin in another marketplace, which is not supported: Claude Code "
+    "needs `allowCrossMarketplaceDependenciesOn` in this marketplace's "
+    "marketplace.json for it, APM refuses that key, and without it the plugin "
+    "installs but fails to load (TODO 3r)"
+)
 # The frontmatter key, under `metadata`, naming references that may be missing.
 SOFT_KEY = "softReferences"
 
@@ -185,7 +193,9 @@ def check(repo: Path) -> Report:
     for package in packages:
         manifest = f"packages/{package.directory}/apm.yml"
         for dep in deps[package.name]:
-            if dep == package.name:
+            if "@" in dep:
+                errors.append((manifest, f"{DEPENDENCIES_KEY}: {dep!r} {CROSS_MARKETPLACE}"))
+            elif dep == package.name:
                 errors.append((manifest, f"{DEPENDENCIES_KEY} names the package itself"))
             elif dep not in owned:
                 errors.append(

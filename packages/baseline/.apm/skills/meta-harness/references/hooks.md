@@ -130,7 +130,7 @@ Sources: [Claude hooks](https://code.claude.com/docs/en/hooks), [Codex hooks](ht
 - **Codex caps injected context at about 2,500 tokens per hook** (bytes ÷ 4). Above that it writes the full text to a temporary file and gives the model a truncated preview plus the file's path; `additionalContextLimit` raises or (0) removes the cap for a command hook. A `SessionStart` hook that injects instructions, as this repository's always-on hook does, has to fit under it or the model sees only head and tail.
 - Set explicit per-hook timeouts; do not rely on defaults (Claude's command default is 600 s).
 - Keep synchronous hooks short and deterministic; use async modes only for non-critical side effects.
-- Copilot timeouts fail open for every event. Its command `preToolUse` errors deny, while HTTP handler errors fail open; cloud treats an `ask` decision as deny. These are distinct failure paths, not a portable all-errors-block contract ([Copilot hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference)).
+- Copilot timeouts fail open for every event, and Copilot has no `onFailure` or other failure-policy field to change that; this repository's packer drops `onFailure` from the Copilot copy of a hook. Its command `preToolUse` errors deny, while HTTP handler errors fail open; cloud treats an `ask` decision as deny. These are distinct failure paths, not a portable all-errors-block contract ([Copilot hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference)).
 
 > [!IMPORTANT]
 > Hook handlers must be non-interactive. Any command waiting on user input can deadlock agent progress.

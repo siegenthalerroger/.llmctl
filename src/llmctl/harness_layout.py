@@ -708,6 +708,7 @@ def copilot_hooks(claude_hooks: Mapping[str, Any]) -> dict[str, Any]:
     hook.command                      -> entry.bash, with ${CLAUDE_PLUGIN_ROOT} replaced
                                          by ${PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}
     hook.timeout                      -> entry.timeoutSec
+    hook.onFailure                    -> dropped: Copilot has no failure policy
     hook.type other than "command"    -> LayoutError
     hook without a command            -> LayoutError
     ```
@@ -718,6 +719,10 @@ def copilot_hooks(claude_hooks: Mapping[str, Any]) -> dict[str, Any]:
     scripts tell Copilot apart from Claude and Codex. Copilot applies Claude's
     matcher semantics to a PascalCase name, so an event with a matcher keeps
     it. `PLUGIN_ROOT` is the variable the Agent Plugins spec defines.
+
+    `onFailure` has no Copilot field (hooks reference, github/docs main of
+    2026-12-14): a `preToolUse` command hook that crashes or exits non-zero
+    already denies, and a timeout is fail-open on every event, unconditionally.
     """
     events: dict[str, list[dict[str, Any]]] = {}
     for event, groups in (claude_hooks.get("hooks") or {}).items():

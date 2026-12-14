@@ -88,6 +88,16 @@ class ReferencesTest(unittest.TestCase):
         ((_, message),) = self.errors()
         self.assertIn("'tdd', which only core carries", message)
 
+    def test_a_cross_marketplace_dependency_is_refused(self) -> None:
+        write(
+            self.root,
+            "packages/domain/apm.yml",
+            "name: domain\npluginDependencies: [llmctl-baseline@llmctl-marketplace]\n",
+        )
+        ((path, message),) = self.errors()
+        self.assertEqual(path, "packages/domain/apm.yml")
+        self.assertIn("another marketplace, which is not supported", message)
+
     def test_a_dependency_outside_the_workspace_fails(self) -> None:
         write(self.root, "packages/domain/apm.yml", "name: domain\npluginDependencies: [nowhere]\n")
         ((path, message),) = self.errors()
@@ -106,6 +116,11 @@ class PluginDependenciesTest(unittest.TestCase):
     def test_declared_plugins_become_claude_dependencies(self) -> None:
         pm.apply_plugin_dependencies(self.root, ["llmctl-baseline"])
         self.assertEqual(self.manifest()["dependencies"], ["llmctl-baseline"])
+
+    def test_a_cross_marketplace_dependency_stops_the_pack(self) -> None:
+        with self.assertRaisesRegex(pm.PackError, "allowCrossMarketplaceDependenciesOn"):
+            pm.apply_plugin_dependencies(self.root, ["llmctl-baseline@llmctl-marketplace"])
+        self.assertNotIn("dependencies", self.manifest())
 
     def test_no_dependencies_leaves_the_manifest_alone(self) -> None:
         pm.apply_plugin_dependencies(self.root, [])

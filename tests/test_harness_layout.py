@@ -500,6 +500,20 @@ class CopilotHooksTest(unittest.TestCase):
         manifest = {**CLAUDE_MANIFEST, "hooks": "./hooks.json"}
         write(out, ".claude-plugin/plugin.json", json.dumps(manifest))
 
+    def test_on_failure_has_no_copilot_field(self) -> None:
+        guard = {
+            "hooks": {
+                "PreToolUse": [
+                    {
+                        "matcher": "Bash",
+                        "hooks": [{"type": "command", "command": "g", "onFailure": "block"}],
+                    }
+                ]
+            }
+        }
+        (entry,) = hl.copilot_hooks(guard)["hooks"]["PreToolUse"]
+        self.assertEqual(entry, {"type": "command", "bash": "g", "matcher": "Bash"})
+
     def test_no_hooks_key_writes_no_copilot_hooks(self) -> None:
         out = bundle(self.root)
         hl.write_copilot_hooks(out, hl.read_claude_manifest(out))
