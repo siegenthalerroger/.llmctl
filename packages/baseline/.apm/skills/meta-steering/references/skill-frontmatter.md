@@ -4,12 +4,12 @@
 
 ## Description
 
-Shape beats keyword density — directive phrasing with an explicit negative constraint is the dominant activation lever. See [the router, section 3](../SKILL.md#3-description-craft--all-four-types) for the empirical basis and full rule set.
+What it does, when to use it, and what it leaves to a named sibling, in plain words. See [the router, section 3](../SKILL.md#3-description-craft--all-four-types) for the sources and the full rule set.
 
-**Good description (directive + negative constraint):**
+**Good description:**
 
 ```yaml
-description: Toolkit for testing local web applications using Playwright (Chrome, Firefox, WebKit). ALWAYS invoke when asked to verify frontend functionality, debug UI behavior, capture browser screenshots, check for visual regressions, or read browser console logs. Do not hand-write Playwright scripts or guess at UI state from source alone — use this skill first.
+description: Tests local web applications in a real browser with Playwright (Chrome, Firefox, WebKit) and reports what it saw. Use when asked to verify frontend behaviour, debug a UI that misbehaves, capture screenshots, check for visual regressions or read browser console logs, including when the user only says a page "looks wrong". Not for unit tests of components without a browser — use component-testing.
 ```
 
 **Poor description (vague):**
@@ -18,7 +18,7 @@ description: Toolkit for testing local web applications using Playwright (Chrome
 description: Web testing helpers
 ```
 
-Fails because it has no specific triggers, no keywords a user would actually say, and no stated capability.
+Fails because it has no specific triggers, none of the words a user would actually say, and no stated capability.
 
 **Poor description (keyword-stuffed but passive):**
 
@@ -26,14 +26,30 @@ Fails because it has no specific triggers, no keywords a user would actually say
 description: Playwright, testing, browser, UI, frontend, e2e, screenshots, visual regression, Chrome, Firefox, WebKit, console logs, automation, QA. Use when working with web testing.
 ```
 
-Fails despite dense keyword coverage — it is passive capability-list phrasing with no directive verb and no negative constraint, the shape [section 3](../SKILL.md#3-description-craft--all-four-types) shows activating least reliably. Keywords belong inside the trigger clause of a directive sentence, not as a standalone list.
+Fails despite dense keyword coverage: it says nothing about what the skill produces or when it applies, and a keyword list has no measured effect on activation. Trigger words belong inside the "Use when" clause, as the phrasings a user would write.
+
+**Poor description (summarises the procedure):**
+
+```yaml
+description: Tests web apps by starting the dev server, opening each route in Playwright, taking a screenshot and diffing it against the baseline.
+```
+
+Fails because the agent can follow the description instead of reading the body, and skip every step it does not mention.
+
+**Poor description (shouted):**
+
+```yaml
+description: ALWAYS invoke for ANY web testing. You MUST use this skill — do NOT test without it.
+```
+
+Fails because current models overtrigger on capitals and absolute wording, and it names no trigger a model can match.
 
 ## Third-Person Voice
 
 **Good (third person):**
 
 ```yaml
-description: Processes Excel spreadsheets and generates summary reports. ALWAYS invoke when working with .xlsx files, pivot tables, or data aggregation tasks.
+description: Processes Excel spreadsheets and generates summary reports. Use when working with .xlsx files, pivot tables or data aggregation, even if the user calls it a "sheet" or "workbook".
 ```
 
 **Poor (first/second person):**

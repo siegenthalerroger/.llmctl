@@ -1,6 +1,6 @@
 ---
 name: "meta-steering"
-description: "Authoring guide for every steering file an agent harness reads: skills (SKILL.md), subagents (*.agent.md), instructions (*.instructions.md, applyTo/paths) and prompts (*.prompt.md) — frontmatter, description shape, discovery budgets, provenance. ALWAYS load before creating or editing one of those files, and when deciding which customization type a new rule belongs in. Do not hand-write customization frontmatter, a skill or agent description, or path scoping from recall — the discovery budgets and cross-harness field names are version-specific and this skill pins them. Does not cover hooks, MCP servers or plugin bundles — see meta-harness. Keywords: skill, SKILL.md, agent, subagent, persona, handoff, instructions, rules, conventions, applyTo, prompt, template, frontmatter, description, progressive disclosure, provenance."
+description: "Authoring guide for the steering files an agent harness reads: skills (SKILL.md), agents (*.agent.md), instructions (*.instructions.md, applyTo and paths) and prompts (*.prompt.md) — frontmatter per harness, description shape, discovery budgets and provenance. Use before creating or editing any of those, before writing a description or path scoping, and when deciding which customization type a new rule belongs in; field names and budgets are version-specific per harness. Not for hooks, MCP servers or plugin bundles — use meta-harness."
 metadata:
   provenance:
     authoritativeSpec:
@@ -85,20 +85,24 @@ Read the row for the file being authored. Load the depth files only when the fir
 
 ## 3) Description craft — all four types
 
-`name` and `description` are the primary discovery mechanism: the agent reads **only** these to decide whether to load a file. The lever is **shape and naming, not keyword density** — a 650-trial Claude Code activation study found keyword density had "zero measurable effect", while directive phrasing with an explicit negative constraint was ~20x more likely to trigger (OR=20.6, p<0.0001). Passive "Use when…" phrasing caps at ~77-87% activation and collapses to ~37% under competing siblings.
+`name` and `description` are the discovery mechanism. On Claude Code and Copilot the model reads only these two to decide whether to load a file; on Codex it reads only the name and path by default ([budget table](#context-budget--four-distinct-surfaces)). The levers are a name that routes on its own and a description that says plainly when to act.
 
-1. **Invest in the name first.** A discriminating, purpose-revealing name (`processing-invoices`, not `helper`) is the cheapest routing lever; treat `description` as the secondary disambiguator.
-2. **Shape it as a directive with a negative constraint:**
+1. **Invest in the name first.** A discriminating, purpose-revealing name (`processing-invoices`, not `helper`) is the cheapest routing lever, and on Codex the only one the model sees before opening the file.
+2. **Use this shape:**
 
    ```
-   <What it does/domain>. ALWAYS invoke when <concrete triggers>. Do not <the default action the model would otherwise take> — use this first.
+   <What it does: the domain and what it produces>. Use when <concrete triggers, including ones where the user does not name the domain>. Not for <a sibling's scope> — use <sibling>.
    ```
 
-3. **Front-load** the differentiating verb and scope — the entry may be truncated and must still match on its first part.
-4. **Keywords are coverage, not density.** List the concrete words a user would say inside the trigger clause; do not pad with synonyms.
-5. **State sibling negative space.** Where two files overlap, say what each does NOT cover — overlapping descriptions make the model invoke every match or hesitate to invoke any.
-6. Third person, active voice, present tense. Spell out acronyms. No XML tags in `name` or `description`. No reserved words in `name`: Anthropic reserves `anthropic` and `claude`; this repository adds `copilot` and `openai`.
-7. **Single-line YAML.** A multi-line or block-scalar `description` is spec-valid but silently registers as invisible to some loaders.
+3. **Plain directive voice, no capitals for emphasis.** Write "Use when…", not "ALWAYS invoke…" or "CRITICAL: you MUST…". Current Claude models follow their prompts closely and overtrigger on aggressive wording ([Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)); Anthropic's skill-creator calls all-caps ALWAYS or NEVER a yellow flag and asks for the reason instead ([skill-creator](https://github.com/anthropics/skills/blob/main/skills/skill-creator/SKILL.md)); OpenAI keeps ALWAYS and NEVER for true invariants and gives judgment calls a decision rule ([OpenAI](https://developers.openai.com/api/docs/guides/prompt-guidance-gpt-5p6)). Whether a file is relevant is a judgment call.
+4. **Be specific, and a little pushy, about when.** Skills under-trigger more often than they over-trigger, so name the situations the file applies to, including the ones where the user never names its domain ("even if they do not mention CSV"). Describe the user's intent, not the file's mechanics ([skill-creator](https://github.com/anthropics/skills/blob/main/skills/skill-creator/SKILL.md), [Agent Skills](https://github.com/agentskills/agentskills/blob/main/docs/skill-creation/optimizing-descriptions.mdx)).
+5. **Never describe the procedure.** The first sentence names what the file covers and produces, not its steps. A description that summarises the workflow gets followed instead of the body: one that said "code review between tasks" produced one review where the body required two ([superpowers](https://github.com/obra/superpowers/blob/main/skills/writing-skills/references/discovery.md)).
+6. **Front-load** the differentiating verb and scope: the entry may be truncated and must still match on its first part.
+7. **State sibling negative space, naming the sibling.** Where two files overlap, say what each does not cover and which one does — overlapping descriptions make the model invoke every match or hesitate to invoke any. A "Do not <default action>" clause is no longer required; keep one only where the model's default is the specific hazard the file exists to prevent, and write it plainly.
+8. **No `Keywords:` list.** Put the words a user would actually write — phrasings, symptoms, file types, error text — inside the "Use when" clause. A tail list adds nothing the clause cannot carry: keyword density showed no effect on activation ([650-trial study](https://scottspence.com/posts/how-to-make-claude-code-skills-activate-reliably)), adding the words of failed queries overfits ([Agent Skills](https://github.com/agentskills/agentskills/blob/main/docs/skill-creation/optimizing-descriptions.mdx)), and the list spends a listing budget that Claude Code enforces by dropping whole descriptions.
+9. **Stronger wording is a per-file exception.** Capitals, "always" or a "Do not" clause go back in only for a file whose under-triggering has been measured with trigger evaluations (should-trigger and near-miss queries, several runs each, as the Agent Skills guide describes), with the measurement noted in a YAML comment above the description.
+10. Third person, active voice, present tense. Spell out acronyms. No XML tags in `name` or `description`. No reserved words in `name`: Anthropic reserves `anthropic` and `claude`; this repository adds `copilot` and `openai`.
+11. **Single-line YAML.** A multi-line or block-scalar `description` is spec-valid but silently registers as invisible to some loaders.
 
 Per-type shading: agent descriptions are keyed against sibling *agents* and have their own length target ([agent-guide.md](./references/agent-guide.md#description-length)); VS Code instruction descriptions also support semantic discovery, while the Copilot CLI contract uses `applyTo` file matches; prompt descriptions populate the slash-command menu, so lead with a verb.
 
@@ -145,7 +149,7 @@ Keys under `metadata.*` are this repository's conventions, except `metadata.shor
 - **Polishing marginal content** — delete it. Coherent-but-irrelevant text measurably hurts more than incoherent filler.
 - **Accumulating speculative rules** — recurring observed mistakes justify durable gotchas; first correct or consolidate existing guidance. Document established requirements and evidenced serious hazards without waiting for repeat failures, but do not append a rule after every wrong result.
 
-**Model-generation effects** (current reasoning models): scope literally and in absolute terms ("EXACTLY and ONLY the files listed above") — models do not silently generalize a rule from one example to a whole class, nor infer unrequested work. Prefer positive output-style examples over "don't do X" lists in body prose; reserve negative constraints for the `description` field and hard guardrails.
+**Model-generation effects** (current reasoning models): scope literally and in absolute terms ("exactly and only the files listed above") — models do not silently generalize a rule from one example to a whole class, nor infer unrequested work. Prefer positive output-style examples over "don't do X" lists in body prose; reserve negative constraints for sibling boundaries in a `description` and for hard guardrails.
 
 ## References
 
@@ -157,4 +161,4 @@ Keys under `metadata.*` are this repository's conventions, except `metadata.shor
 - **Instructions** — [AGENTS.md convention](https://agents.md/) · [Claude Code memory](https://code.claude.com/docs/en/memory) · [VS Code custom instructions](https://code.visualstudio.com/docs/agent-customization/custom-instructions)
 - **Prompts** — [Claude Code slash commands](https://code.claude.com/docs/en/slash-commands) · [VS Code prompt files](https://code.visualstudio.com/docs/agent-customization/prompt-files) · [APM](https://microsoft.github.io/apm/producer/author-primitives/prompts/)
 - [Context Rot research](https://www.trychroma.com/research/context-rot) — why coherent-but-irrelevant content still hurts
-- [Activation hardening](https://scottspence.com/posts/how-to-make-claude-code-skills-activate-reliably) — the 650-trial study behind the description shape
+- **Description shape** — [Claude prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) · [skill-creator](https://github.com/anthropics/skills/blob/main/skills/skill-creator/SKILL.md) · [Agent Skills: optimizing descriptions](https://github.com/agentskills/agentskills/blob/main/docs/skill-creation/optimizing-descriptions.mdx) · [OpenAI prompt guidance](https://developers.openai.com/api/docs/guides/prompt-guidance-gpt-5p6) · [superpowers discovery note](https://github.com/obra/superpowers/blob/main/skills/writing-skills/references/discovery.md) · [650-trial activation study](https://scottspence.com/posts/how-to-make-claude-code-skills-activate-reliably)

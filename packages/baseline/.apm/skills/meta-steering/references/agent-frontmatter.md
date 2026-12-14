@@ -183,7 +183,7 @@ The packer writes a complete role into the marketplace bundle instead ([bundle r
 ```yaml
 ---
 name: "Security Auditor"
-description: "Scans code for OWASP vulnerabilities before merges. ALWAYS invoke before approving a PR touching auth or input validation. Does not fix issues — hand off to security-fixer."
+description: "Scans code for OWASP vulnerabilities before merges. Use before approving a PR that touches auth or input validation. Not for fixing what it finds — use security-fixer."
 ---
 ```
 
@@ -194,7 +194,7 @@ A dual-deployed read-only agent. This is the template: blocks grouped by who rea
 ```yaml
 ---
 name: "Security Audit Agent"
-description: "Scans code for OWASP vulnerabilities (injection, XSS, auth flaws) before merges and deployments. ALWAYS invoke before approving a PR touching auth, input validation, or dependencies. Does not fix issues — hand off to security-fixer for remediation."
+description: "Scans code for OWASP vulnerabilities (injection, XSS, auth flaws) before merges and deployments. Use before approving a PR that touches auth, input validation or dependencies. Not for fixing what it finds — use security-fixer."
 # Invocation (decision table: meta-steering agent-frontmatter.md#invocation)
 user-invocable: false
 # Rendered per harness by the packer
