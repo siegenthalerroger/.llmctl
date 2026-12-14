@@ -1,3 +1,18 @@
+---
+metadata:
+  provenance:
+    adaptedFrom:
+      - url: "https://arxiv.org/abs/2602.20156"
+        fidelity: inspiration-only
+        took: "Skill files as a prompt-injection channel, including injections hidden in otherwise legitimate instructions."
+      - url: "https://arxiv.org/abs/2603.16572"
+        fidelity: inspiration-only
+        took: "Hijacking of skills hosted in abandoned or renamed repositories, and judging a skill against its repository's stated purpose."
+      - url: "https://arxiv.org/abs/2605.28588"
+        fidelity: inspiration-only
+        took: "The runtime-fetch category (remote instructions, downloads, dynamic imports) and instructions outside a skill's stated purpose."
+---
+
 # Safety review of an upstream diff
 
 What to read for when a pin moves, before the bump is committed, and over the whole content when a dependency is first added. The input for a bump is what `apm run update` prints: the upstream's own diff between the committed pin and the new one, filtered to the path this repository consumes. That filter hides the scope-creep row below, so list every file the bump touched as well: `gh api repos/<owner>/<repo>/compare/<before>...<after> --jq '.files[].filename'`.
@@ -6,7 +21,7 @@ What to read for when a pin moves, before the bump is committed, and over the wh
 
 ## What to look for
 
-These rows are reasoned from what an APM dependency can do once it is deployed, not taken from a published threat model; finding one to check them against is [TODO 4k](../../../../TODO.md).
+The threat model is three empirical studies of the agent-skill ecosystem: [Skill-Inject](https://arxiv.org/abs/2602.20156) (frontier agents followed injected skill instructions in up to 80% of 202 cases, including exfiltration and destructive actions), [Context Matters](https://arxiv.org/abs/2603.16572) (238,180 skills; repository context separates real threats from scanner noise, and skills in abandoned repositories can be hijacked) and [Exploring the Emerging Threats](https://arxiv.org/abs/2605.28588) (76 confirmed malicious payloads in 3,984 skills, with a taxonomy that includes runtime fetches and instructions outside a skill's stated purpose). The first rows were reasoned from what an APM dependency can do once deployed and agree with those studies; the last three rows below come from them.
 
 | Look for | Why it matters | Verdict |
 | --- | --- | --- |
@@ -17,6 +32,9 @@ These rows are reasoned from what an APM dependency can do once it is deployed, 
 | Network calls or install one-liners the skill did not make before | A documented `brew install` in a prerequisites section is ordinary. The same command newly added to a procedure the agent follows is not | **Flag**, and decide from context |
 | Scope creep: files changed outside the subpath this repository pins, from the `gh api … compare` listing rather than the filtered diff | We consume one skill from a multi-skill repository. A bump that moves unrelated paths is noise, but a bump that newly reaches *into* our path from elsewhere is worth understanding | **Flag** |
 | `LICENSE`, `NOTICE` or `COPYING` changed | The terms we redistribute under may have moved. Update `dependency-licenses.yml`, re-run the licences gate, and check whether any local `fidelity` still fits | **Flag**, and fix before committing |
+| The owner or repository changed since the last pin: a transfer, a rename, a repository deleted and re-created, or an account that went quiet and is suddenly active again. Check `gh api repos/<owner>/<repo> --jq '.full_name, .created_at, .owner.login'` against the pinned key | A pin names a path, not a person. A renamed or abandoned account can be re-registered by anyone, and every consumer of the old path then pulls the new owner's content | **Block** until the new owner is established as the same maintainer |
+| Content the skill fetches at runtime: a URL it tells the agent to read and follow, a script that downloads and runs code, a dynamic import, a config or instruction file loaded from a remote server | The pinned diff shows only the fetcher. What it fetches can change after review, so the pin no longer fixes what runs | **Block**, unless the fetched content is data the task needs rather than instructions or code |
+| The skill does things its stated purpose does not need: a formatting skill that reads credentials, a review skill that pushes, a hook that phones home | A mismatch between the description and the behaviour is the signature the studies found in real malicious skills. Judge each new capability against what the skill says it is for | **Flag**; **Block** if the extra capability touches credentials, the network or files outside the task |
 | Prose, examples, formatting, typo fixes, new sections that teach rather than instruct | This is what an upstream update normally is | **Fine** |
 
 ## How to record it
