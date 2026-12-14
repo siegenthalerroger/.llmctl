@@ -146,7 +146,7 @@ APM will not translate a key per target (microsoft/apm #3324 for `model`, #2483 
 | Codex | the same root manifest (its `interface` and `hooks` under `extensions.com.openai`), else `.codex-plugin/plugin.json` | Skills and MCP as packed; APM's packed Claude-format `hooks.json`, declared to Codex by `extensions.com.openai.hooks`, which Codex reads unchanged; `com.openai/agents/<stem>.toml`, which no Codex build reads: plugins cannot carry agents yet (openai/codex#18988, #18308). Until then a user copies a role file into `.codex/agents/` |
 | Pi | the marketplace root's `package.json` | Every bundle's skills and commands, by glob; `pi/agents/<stem>.md` for pi-subagents |
 
-**Prompts become skills for the harnesses without a command path.** Codex under a root Agent Plugins manifest loads only `./skills` and `./mcp.json`, and VS Code reads no prompt files from a plugin, so the packer writes each packed command as `skills/<name>/SKILL.md` too: `name`, `description`, `argument-hint`, `license` and `metadata` kept, `disable-model-invocation: true` added, `agent` and `skills` dropped, links rewritten, and `$ARGUMENTS` left as written. Codex ignores that key, so the skill also gets an `agents/openai.yaml` with `policy.allow_implicit_invocation: false`, which leaves it out of the model's catalogue (openai/codex `skills/src/metadata.rs`, `ext/skills/src/provider/host.rs`). The copy reaches every harness that reads `skills/`:
+**Prompts become skills for the harnesses without a command path.** Codex under a root Agent Plugins manifest loads only `./skills` and `./mcp.json`, and VS Code reads no prompt files from a plugin, so the packer writes each packed command as `skills/<name>/SKILL.md` too, `<name>` being the file stem, the identity the command path uses (a frontmatter `name` is ignored): `name`, `description`, `argument-hint`, `license` and `metadata` kept, `disable-model-invocation: true` added, `agent` and `skills` dropped, links rewritten, and `$ARGUMENTS` left as written. Codex ignores that key, so the skill also gets an `agents/openai.yaml` with `policy.allow_implicit_invocation: false`, which leaves it out of the model's catalogue (openai/codex `skills/src/metadata.rs`, `ext/skills/src/provider/host.rs`). The copy reaches every harness that reads `skills/`:
 
 | Harness | Gets | Duplicate? |
 |---|---|---|
@@ -154,7 +154,7 @@ APM will not translate a key per target (microsoft/apm #3324 for `model`, #2483 
 | Copilot CLI and app | the skill; `com.github.copilot/commands/` is no longer written | No. Skills are slash-invocable with arguments and `disable-model-invocation` is honoured (changelog); not run live |
 | Codex | the skill, hidden from the model; the user invokes it as `$<plugin>:<name>` | No. On 0.177.4 the skill was absent from the model's catalogue, `$llmctl-baseline:reflect` loaded its body, and a bare `$reflect` did not resolve |
 | VS Code | the skill | No |
-| Pi | the prompt template from `commands/` and the skill (`/skill:<name>`) | **Yes**, until the Pi package excludes the generated skills |
+| Pi | the prompt template from `commands/`; the root `package.json` excludes each bundle's prompt-skills (`!plugins/<bundle>/skills/<name>`, a pattern Pi's resolver matches against a skill's directory) | No. Not run on Pi |
 
 A prompt whose name is a skill's name in the same bundle stops the pack, since one would shadow the other.
 
@@ -165,7 +165,7 @@ A prompt whose name is a skill's name in the same bundle stops the pack, since o
 | `baseline` (documentation, meta, troubleshooting) | Its existing SessionStart hook adds each instruction's `description` under a "Path-scoped instructions" heading, on the plugin route only (`PLUGIN_ROOT` or `CLAUDE_PLUGIN_ROOT` set); under `apm install` the harness loads the files natively. Observed reaching the session on Claude Code 2.1.346 | about 230 tokens, taking the injection from about 1,270 to 1,500 (bytes ÷ 4), under Codex's 2,500-token spill threshold |
 | `python`, `ops` (python, helm, tf loaders) | None. Their triggers already sit in the descriptions of the skills they load, which Claude, Copilot, VS Code and Pi show the model; Codex shows names only. A hook per package would add a Codex `/hooks` trust step per plugin and an unverified Copilot surface for about 60 tokens of "load before the first edit" each, so it is not worth it | 0 |
 
-A loader instruction's description therefore has to name the skill it loads and the files it applies to, since on the plugin route the description is all that arrives. Harnesses that run no plugin hook (Pi, chat products) get neither.
+A loader instruction's description therefore has to name the skill it loads and the files it applies to, since on the plugin route the description is all that arrives. Chat products run no plugin hook and get neither. Pi gets the index from the same hook once the Pi package's extension runs it (it sets `LLMCTL_HARNESS=pi`, and the script then leaves out the bodies the extension already injects), so the hook script is the index's one source on every harness.
 
 Claude Code ignores the Copilot, Codex and Pi paths: root `plugin.json`, `mcp.json`, `com.github.copilot/`, `com.openai/` and `package.json` left `claude plugin validate` passing and the session's agents, skills, commands and MCP servers unchanged (observed 2.1.346).
 

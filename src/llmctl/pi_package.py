@@ -20,7 +20,14 @@ from pathlib import Path
 from typing import Final
 
 from . import agent_render
-from .harness_layout import AgentTarget, LayoutError, read_agents, write_agent_copies, write_json
+from .harness_layout import (
+    AgentTarget,
+    LayoutError,
+    prompt_skill_names,
+    read_agents,
+    write_agent_copies,
+    write_json,
+)
 from .versions import version_key
 from .workspace import Catalogue, Log
 
@@ -69,7 +76,16 @@ def write_pi_package(
     """Write the package.json that makes the marketplace root installable in Pi.
 
     Its version is the newest bundle's, so it changes whenever a release does.
+    Each prompt is in a bundle twice, as a command and as the skill packed for
+    harnesses without a command path; Pi takes the command as a prompt template
+    and leaves that skill out, so it lists the prompt once.
     """
+    plugins = marketplace / "plugins"
+    prompt_skills = [
+        f"!plugins/{bundle.name}/skills/{name}"
+        for bundle in sorted(plugins.iterdir() if plugins.is_dir() else [])
+        for name in prompt_skill_names(bundle)
+    ]
     package = {
         "name": name,
         "version": max(versions.values(), key=version_key, default="0.0.0"),
@@ -78,7 +94,7 @@ def write_pi_package(
         "license": str(catalogue.get("license", "")),
         "keywords": ["pi-package"],
         "pi": {
-            "skills": ["./plugins/*/skills"],
+            "skills": ["./plugins/*/skills", *prompt_skills],
             "prompts": ["./plugins/*/commands/*.md"],
             "subagents": {"agents": [f"./{AGENTS_DIR.as_posix()}"]},
         },
