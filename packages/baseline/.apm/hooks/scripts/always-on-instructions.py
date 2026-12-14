@@ -2,11 +2,14 @@
 
 Usage: always-on-instructions.py <instruction file>...
 
-Each argument is an instruction file without `applyTo`; its body is added as
-session context. The files are named in the hook command rather than
-discovered, because that is what makes `apm install` copy them next to this
-script and rewrite their paths. A new always-on instruction therefore needs
-adding to the command in `always-on-instructions.hook.json`.
+An instruction file without `applyTo` has its body added as session context.
+One with `applyTo` is path-scoped, which no plugin host can carry, so under a
+plugin its `description` is added instead, as one line of an index; under
+`apm install` the harness loads it natively and the index is left out. The
+files are named in the hook command rather than discovered, because that is
+what makes `apm install` copy them next to this script and rewrite their paths.
+A new instruction therefore needs adding to the command in
+`always-on-instructions.hook.json`.
 
 Where it runs:
 
@@ -42,14 +45,42 @@ from itertools import pairwise
 from pathlib import Path
 
 
+INDEX_HEADING = "Path-scoped instructions, each in force only for the work it names:"
+
+
+def split(text: str) -> tuple[list[str], str] | None:
+    """The frontmatter lines and body of an instruction file, or None if unreadable."""
+    if not text.startswith("---\n"):
+        return [], text
+    front, sep, body = text[4:].partition("\n---\n")
+    return (front.splitlines(), body) if sep else None
+
+
 def body_if_always_on(text: str) -> str | None:
     """The body of an instruction file without `applyTo`, else None."""
-    if not text.startswith("---\n"):
-        return text.strip() or None
-    front, sep, body = text[4:].partition("\n---\n")
-    if not sep or any(line.startswith("applyTo:") for line in front.splitlines()):
+    parts = split(text)
+    if parts is None or any(line.startswith("applyTo:") for line in parts[0]):
         return None
-    return body.strip() or None
+    return parts[1].strip() or None
+
+
+def index_line(text: str) -> str | None:
+    """The `description` of an instruction file with `applyTo`, as an index line, else None."""
+    parts = split(text)
+    if parts is None or not any(line.startswith("applyTo:") for line in parts[0]):
+        return None
+    for line in parts[0]:
+        if line.startswith("description:"):
+            value = line.removeprefix("description:").strip()
+            if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            return f"- {value}" if value else None
+    return None
+
+
+def under_plugin() -> bool:
+    """True when a plugin host runs the hook; each exports its plugin root."""
+    return bool(os.environ.get("PLUGIN_ROOT") or os.environ.get("CLAUDE_PLUGIN_ROOT"))
 
 
 def resolve(path: str) -> Path | None:
@@ -80,11 +111,13 @@ def read_payload() -> dict[str, object]:
 def main(paths: list[str]) -> int:
     if deployed_as_claude_settings_hook():
         return 0
-    files = [f for p in paths if (f := resolve(p))]
-    bodies = [b for f in files if (b := body_if_always_on(f.read_text(encoding="utf-8")))]
-    if not bodies:
+    texts = [f.read_text(encoding="utf-8") for p in paths if (f := resolve(p))]
+    parts = [b for t in texts if (b := body_if_always_on(t))]
+    if under_plugin() and (index := [line for t in texts if (line := index_line(t))]):
+        parts.append("\n".join([INDEX_HEADING, *index]))
+    if not parts:
         return 0
-    context = "\n\n".join(bodies)
+    context = "\n\n".join(parts)
     if "hook_event_name" in read_payload():
         output: dict[str, object] = {
             "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}
