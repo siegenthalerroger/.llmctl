@@ -16,10 +16,13 @@ Where it runs:
   writes no AGENTS.md there without `apm compile`.
 - Copilot CLI via `apm install`: injects, since Copilot does not auto-apply an
   instruction without `applyTo`.
-- Claude Code, Claude Desktop and Codex via a plugin: injects (Codex after the
-  one-time hook trust), but packed bundles leave the hook inert until
-  microsoft/apm#3074 ships. A bundle keeps the files under `instructions/`, so
-  a path that does not resolve is looked up there under the plugin root.
+- Claude Code via a plugin: injects (checked on 2.1.346 with the 2026.12.1
+  bundle). A bundle keeps the files under `instructions/`, so a path that does
+  not resolve is looked up there under the plugin root.
+- Copilot CLI via a plugin: the bundle declares the hook in its own format
+  under `com.github.copilot/hooks/`; not yet checked in a live session.
+- Codex via a plugin: not loaded yet. Codex reads plugin hooks from the root
+  manifest's `extensions.com.openai.hooks`, which the bundle does not declare.
 - claude.ai, ChatGPT and cloud agents run no hooks; the marketplace's
   ALWAYS_ON_INSTRUCTIONS.md covers them.
 
