@@ -66,6 +66,8 @@ apm install -g \
   --target claude,copilot,codex,agent-skills
 ```
 
+For Pi, APM 0.40 and later have a `pi` target: it deploys skills, prompts and MCP servers, not agents or hooks, and instructions only through `apm compile --target pi`.
+
 `packages/baseline` is deliberately domain-neutral: its executor agents run any well-specified task — code, configuration, IaC, docs, specs — tiered by how much context the work spans. Everything code-specific lives in `packages/workflow`, which is mostly upstream skills pulled in as pinned APM dependencies. Drop `workflow` from the command above (or install it per project) if a context does no code work, or if you do not want third-party steering in the global baseline.
 
 Add domain packages **per project**, only where they apply:

@@ -148,6 +148,8 @@ pi install npm:pi-subagents
 apm install siegenthalerroger/.llmctl/packages/baseline --target claude
 ```
 
+For Pi, `--target pi` installs one plugin's skills, commands and MCP servers from its source package, which the Pi marketplace route cannot do. Agents are not included; use the [Pi](#pi) route for those.
+
 ## What to expect
 
 Skills and commands are the main content to expect from these bundles everywhere. What else loads depends on the assistant:
