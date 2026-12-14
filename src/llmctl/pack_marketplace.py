@@ -445,12 +445,12 @@ def install_reproducibly(export: Path, name: str) -> None:
         )
 
 
-# APM 0.39.2 audits a `skills: ["*"]` selection on a package whose SKILL.md sits
+# APM 0.39.2 through 0.40.3 audit a `skills: ["*"]` selection on a package whose SKILL.md sits
 # at its repository root (blader/humanizer) as if the package held no skill, so
 # `skill-subset-consistency` fails although install deployed that one skill:
 # install treats such a package as a single skill and ignores the selection,
 # while audit reads the same "nothing to select" answer as "nothing present".
-# TODO 3i tracks it; delete this tolerance once APM fixes it.
+# TODO 3i tracks it (re-checked on 0.40.3); delete this tolerance once APM fixes it.
 SUBSET_CHECK = "skill-subset-consistency"
 FALSE_SUBSET = re.compile(
     r"(?P<repo>\S+): recorded skill subset path\(s\) not found in package tree: \*"
