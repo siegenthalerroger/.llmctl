@@ -2,6 +2,10 @@
 // Static checks for Mermaid blocks, plus a real parse via `mmdc` when it is on PATH.
 //
 //   node check-mermaid.mjs README.md docs/*.md diagram.mmd
+//   node check-mermaid.mjs --static README.md   # never call mmdc
+//
+// `--static` skips the render: mmdc starts a browser per block (about a
+// second each), which is too slow for the edit hook that runs this.
 //
 // Exits 1 if any block has an error. Warnings never fail the run — they flag
 // things that parse on current Mermaid but may not on the reader's renderer.
@@ -146,13 +150,15 @@ function makeParser() {
   };
 }
 
-const files = process.argv.slice(2);
+const args = process.argv.slice(2);
+const staticOnly = args.includes('--static');
+const files = args.filter((a) => a !== '--static');
 if (files.length === 0) {
-  console.error('usage: node check-mermaid.mjs <file.md|file.mmd> ...');
+  console.error('usage: node check-mermaid.mjs [--static] <file.md|file.mmd> ...');
   process.exit(2);
 }
 
-const parser = makeParser();
+const parser = staticOnly ? null : makeParser();
 let errors = 0;
 let warnings = 0;
 let blocks = 0;
@@ -188,6 +194,8 @@ for (const path of files) {
 
 parser?.cleanup();
 
-const parseNote = parser ? 'rendered with mmdc' : 'static checks only — mmdc not on PATH, no diagram was rendered';
+const parseNote = parser
+  ? 'rendered with mmdc'
+  : `static checks only — ${staticOnly ? '--static given' : 'mmdc not on PATH'}, no diagram was rendered`;
 console.log(`\n${blocks} block(s), ${errors} error(s), ${warnings} warning(s) — ${parseNote}`);
 process.exit(errors > 0 ? 1 : 0);

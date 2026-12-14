@@ -90,7 +90,7 @@ node scripts/check-mermaid.mjs README.md docs/*.md
 
 Checks every fenced `mermaid` block for an unrecognised opening keyword, a beta or external type that the target renderer may reject, the deprecated `%%{init}%%` directive, a missing accessibility header, and unbalanced quotes. Exits non-zero on any error and prints a per-block result table.
 
-For a true parse, render it: `npx -y @mermaid-js/mermaid-cli@11 -i diagram.mmd -o /tmp/out.svg` (downloads Chromium on first run). The script invokes `mmdc` automatically when it is already on `PATH`. Static checks catch the common failures; only a render proves the diagram parses — say which of the two was run.
+For a true parse, render it: `npx -y @mermaid-js/mermaid-cli@11 -i diagram.mmd -o /tmp/out.svg` (downloads Chromium on first run). The script invokes `mmdc` automatically when it is already on `PATH`, unless given `--static`. The `llmctl-baseline` edit hook runs it with `--static` on every Markdown file it sees change, so a quiet hook means the static checks passed, not that anything was rendered. Static checks catch the common failures; only a render proves the diagram parses — say which of the two was run.
 
 ## References
 
