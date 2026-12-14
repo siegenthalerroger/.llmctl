@@ -55,6 +55,16 @@ def published(root: Path, *, baseline: str = "2026.12.2", style: str = "Be brief
     return root
 
 
+def bundle(root: Path, codex_hooks: bool = False) -> Path:
+    """An installed bundle with an always-on instruction and an MCP server; with
+    `codex_hooks`, a root manifest that declares its hooks for Codex."""
+    write(root, "instructions/style.instructions.md", "---\ndescription: Style.\n---\nBe brief.\n")
+    write(root, ".mcp.json", json.dumps({"mcpServers": {"docs": {"url": "https://d.example"}}}))
+    extensions = {"com.openai": {"hooks": "./hooks.json"}} if codex_hooks else {}
+    write(root, "plugin.json", json.dumps({"name": "llmctl-baseline", "extensions": extensions}))
+    return root
+
+
 def args(home: Path, source: Path, cwd: Path, **extra: object) -> object:
     parser_defaults = {
         "source": str(source),
@@ -99,23 +109,33 @@ class DoctorTest(unittest.TestCase):
         self.cwd.mkdir()
         self.source = published(tmp / "market", baseline="2026.12.3", style="Be briefer.")
 
-    def install_everywhere(self, version: str = "2026.12.2") -> None:
+    def install_everywhere(self, version: str = "2026.12.2", *, codex_hooks: bool = False) -> None:
         home, key = self.home, f"llmctl-baseline@{MARKET}"
-        record = {"scope": "user", "version": version}
+        claude = bundle(home / f".claude/plugins/cache/{MARKET}/llmctl-baseline/{version}")
+        record = {"scope": "user", "version": version, "installPath": str(claude)}
         write(
             home, ".claude/plugins/installed_plugins.json", json.dumps({"plugins": {key: [record]}})
         )
         write(home, ".claude/plugins/known_marketplaces.json", json.dumps({MARKET: {}}))
         write(home, ".claude/settings.json", json.dumps({"enabledPlugins": {key: True}}))
-        write(home, f".codex/plugins/cache/{MARKET}/llmctl-baseline/{version}/x", "")
+        bundle(home / f".codex/plugins/cache/{MARKET}/llmctl-baseline/{version}", codex_hooks)
         write(home, ".codex/config.toml", f'[plugins."{key}"]\nenabled = false\n')
+        copilot_dir = bundle(home / f".copilot/installed-plugins/{MARKET}/llmctl-baseline")
         copilot = {
             "installedPlugins": [
-                {"name": "llmctl-baseline", "marketplace": MARKET, "version": version}
+                {
+                    "name": "llmctl-baseline",
+                    "marketplace": MARKET,
+                    "version": version,
+                    "cache_path": str(copilot_dir),
+                }
             ]
         }
         write(home, ".copilot/config.json", "// managed\n" + json.dumps(copilot))
         write(home, ".pi/agent/settings.json", json.dumps({"packages": ["git:github.com/o/r"]}))
+
+    def steps(self) -> str:
+        return "\n".join(self.report()["manual_steps"])
 
     def report(self, **extra: object) -> dict:
         return doctor.build_report(args(self.home, self.source, self.cwd, **extra))
@@ -156,10 +176,44 @@ class DoctorTest(unittest.TestCase):
     def test_manual_steps_follow_what_is_installed(self) -> None:
         self.assertEqual(self.report()["manual_steps"], [])
         self.install_everywhere()
-        steps = "\n".join(self.report()["manual_steps"])
+        steps = self.steps()
         self.assertIn("auto-update is off", steps)
-        self.assertIn("~/.codex/AGENTS.md", steps)
-        self.assertIn("copilot-instructions.md", steps)
+        self.assertIn("into ~/.codex/AGENTS.md", steps)
+        self.assertIn("into ~/.copilot/copilot-instructions.md", steps)
+        self.assertNotIn("into ~/.claude/CLAUDE.md", steps)  # Claude runs the plugin's hook
+        self.assertNotIn("/hooks", steps)
+
+    def test_a_codex_bundle_declaring_its_hooks_asks_for_trust_not_a_paste(self) -> None:
+        self.install_everywhere(codex_hooks=True)
+        steps = self.steps()
+        self.assertIn("open /hooks in a Codex session and trust it", steps)
+        self.assertNotIn("into ~/.codex/AGENTS.md", steps)
+
+    def test_a_paste_beside_a_delivering_plugin_is_reported_as_doubled(self) -> None:
+        self.install_everywhere(codex_hooks=True)
+        block = install_markers.always_on_block("llmctl-baseline", "2026.12.3", "Be briefer.")
+        write(self.home, ".codex/AGENTS.md", block)
+        write(self.home, ".claude/CLAUDE.md", block)
+        write(self.home, ".copilot/copilot-instructions.md", block)
+        steps = self.steps()
+        self.assertIn("pasted in ~/.codex/AGENTS.md and added by the plugin", steps)
+        self.assertIn("pasted in ~/.claude/CLAUDE.md and added by the plugin", steps)
+        self.assertNotIn("copilot-instructions.md", steps)  # pasting is how Copilot gets it
+
+    def test_pi_delivery_follows_the_package_extensions(self) -> None:
+        pi_bundle = bundle(self.home / "clone/plugins/llmctl-baseline-1")
+        row = {"plugin": "llmctl-baseline", "path": str(pi_bundle)}
+        with_extension = {"extensions": ["./pi/extensions/llmctl-baseline.ts"]}
+        self.assertEqual(
+            doctor.delivery("Pi", row, with_extension),
+            {"always_on": "extension", "mcp": "extension"},
+        )
+        self.assertEqual(doctor.delivery("Pi", row, {}), {"always_on": "paste", "mcp": "manual"})
+
+    def test_a_scoped_instruction_is_not_always_on(self) -> None:
+        scoped = self.home / "scoped"
+        write(scoped, "instructions/tf.instructions.md", '---\napplyTo: "**/*.tf"\n---\nTF.\n')
+        self.assertFalse(doctor.carries_always_on(scoped))
 
     def test_the_text_report_renders(self) -> None:
         self.install_everywhere()
