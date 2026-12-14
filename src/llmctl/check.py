@@ -19,6 +19,7 @@ import typer
 from . import (
     changelog,
     check_frontmatter,
+    check_hook_files,
     check_licenses,
     check_references,
     gen_notices,
@@ -148,6 +149,18 @@ def gate_references(ctx: Context) -> Outcome:
             errors=[{"file": f, "message": m} for f, m in report.errors],
         )
     return ok(f"checked {report.checked} file(s)")
+
+
+def gate_hook_files(ctx: Context) -> Outcome:
+    """Does the always-on hook name every instruction file the packer discovers?"""
+    errors = check_hook_files.check(ctx.repo)
+    if errors:
+        shown = "; ".join("{}: {}".format(*pair) for pair in errors[:2])
+        return fail(
+            f"{len(errors)} disagreement(s): {shown[:250]}",
+            errors=[{"file": f, "message": m} for f, m in errors],
+        )
+    return ok("hook and baseline instructions agree")
 
 
 def gate_commits(ctx: Context) -> Outcome:
@@ -309,6 +322,11 @@ GATES = [
         "references",
         "every skill or agent a package names is its own or a declared dependency's",
         gate_references,
+    ),
+    Gate(
+        "hook-files",
+        "the always-on hook names the instruction files the packer discovers",
+        gate_hook_files,
     ),
     Gate(
         "commits",
