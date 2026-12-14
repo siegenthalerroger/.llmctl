@@ -45,7 +45,7 @@ On claude.ai, the Claude desktop chat, ChatGPT or Copilot Chat on github.com, pe
 
 ## Gotchas
 
-- **Pi installs the whole marketplace**, so every plugin shows as installed there even when a `settings.json` filter loads only some.
+- **Pi loads what its settings select.** Pi installs the whole marketplace, and the object form of the package's entry in `~/.pi/agent/settings.json` narrows which skills, prompts and extensions load. The script applies that filter, but not resources switched off with `pi config`.
 - **A plugin removed from the marketplace** shows as "no longer published"; uninstall it with the harness's own command.
 - **A Codex role or pasted block without the marker** (copied before markers existed) is invisible to the script. Replace it with the current copy, markers included.
 - **Installed with `apm install`** rather than from the marketplace, the skill has no marketplace manifest beside it, so name the marketplace clone with `--source`.

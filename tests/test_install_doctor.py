@@ -109,7 +109,9 @@ class DoctorTest(unittest.TestCase):
         self.cwd.mkdir()
         self.source = published(tmp / "market", baseline="2026.12.3", style="Be briefer.")
 
-    def install_everywhere(self, version: str = "2026.12.2", *, codex_hooks: bool = False) -> None:
+    def install_everywhere(
+        self, version: str = "2026.12.2", *, codex_hooks: bool = False, codex_enabled: bool = True
+    ) -> None:
         home, key = self.home, f"llmctl-baseline@{MARKET}"
         claude = bundle(home / f".claude/plugins/cache/{MARKET}/llmctl-baseline/{version}")
         record = {"scope": "user", "version": version, "installPath": str(claude)}
@@ -119,7 +121,11 @@ class DoctorTest(unittest.TestCase):
         write(home, ".claude/plugins/known_marketplaces.json", json.dumps({MARKET: {}}))
         write(home, ".claude/settings.json", json.dumps({"enabledPlugins": {key: True}}))
         bundle(home / f".codex/plugins/cache/{MARKET}/llmctl-baseline/{version}", codex_hooks)
-        write(home, ".codex/config.toml", f'[plugins."{key}"]\nenabled = false\n')
+        write(
+            home,
+            ".codex/config.toml",
+            f'[plugins."{key}"]\nenabled = {str(codex_enabled).lower()}\n',
+        )
         copilot_dir = bundle(home / f".copilot/installed-plugins/{MARKET}/llmctl-baseline")
         copilot = {
             "installedPlugins": [
@@ -148,7 +154,7 @@ class DoctorTest(unittest.TestCase):
             (row,) = rows[harness]
             self.assertEqual((row["version"], row["latest"]), ("2026.12.2", "2026.12.3"))
             self.assertEqual(row["state"], "update available")
-        self.assertFalse(rows["Codex"][0]["enabled"])
+        self.assertTrue(rows["Codex"][0]["enabled"])
         self.assertEqual(rows["Pi"], [])
 
     def test_an_outdated_paste_and_role_are_found_and_the_role_updated(self) -> None:
@@ -189,6 +195,13 @@ class DoctorTest(unittest.TestCase):
         self.assertIn("open /hooks in a Codex session and trust it", steps)
         self.assertNotIn("into ~/.codex/AGENTS.md", steps)
 
+    def test_a_disabled_plugin_gets_no_delivery_guidance(self) -> None:
+        self.install_everywhere(codex_hooks=True, codex_enabled=False)
+        steps = self.steps()
+        self.assertNotIn("/hooks", steps)
+        self.assertNotIn("into ~/.codex/AGENTS.md", steps)
+        self.assertIn("Codex: llmctl-baseline is installed but disabled", steps)
+
     def test_a_paste_beside_a_delivering_plugin_is_reported_as_doubled(self) -> None:
         self.install_everywhere(codex_hooks=True)
         block = install_markers.always_on_block("llmctl-baseline", "2026.12.3", "Be briefer.")
@@ -200,10 +213,59 @@ class DoctorTest(unittest.TestCase):
         self.assertIn("pasted in ~/.claude/CLAUDE.md and added by the plugin", steps)
         self.assertNotIn("copilot-instructions.md", steps)  # pasting is how Copilot gets it
 
+    def pi_clone(self, entry: object) -> None:
+        clone = self.home / ".pi/agent/git/github.com/o/r"
+        for name in ("llmctl-baseline", "llmctl-travel"):
+            bundle(clone / f"plugins/{name}-1")
+            write(clone, f"plugins/{name}-1/.claude-plugin/plugin.json", json.dumps({"name": name}))
+            write(clone, f"plugins/{name}-1/skills/s/SKILL.md", "x")
+        extensions = ["./pi/extensions/llmctl-baseline.ts", "./pi/extensions/llmctl-travel.ts"]
+        write(clone, "package.json", json.dumps({"pi": {"extensions": extensions}}))
+        write(self.home, ".pi/agent/settings.json", json.dumps({"packages": [entry]}))
+
+    def pi_rows(self) -> dict[str, dict]:
+        rows, meta = doctor.pi_installs(self.home, ("o", "r"))
+        return {r["plugin"]: doctor.delivery("Pi", r, meta) for r in rows}
+
+    def test_pi_without_a_filter_loads_every_plugin_and_extension(self) -> None:
+        self.pi_clone("git:github.com/o/r")
+        expected = {"always_on": "extension", "mcp": "extension"}
+        self.assertEqual(self.pi_rows(), {"llmctl-baseline": expected, "llmctl-travel": expected})
+
+    def test_a_pi_filter_selecting_only_travel_leaves_baseline_out(self) -> None:
+        travel = "plugins/llmctl-travel-*/**"
+        self.pi_clone(
+            {
+                "source": "git:github.com/o/r",
+                "skills": [travel],
+                "prompts": [travel],
+                "extensions": ["pi/extensions/llmctl-travel.ts"],
+            }
+        )
+        self.assertEqual(list(self.pi_rows()), ["llmctl-travel"])
+
+    def test_a_pi_filter_without_extensions_listed_keeps_them_all(self) -> None:
+        travel = "plugins/llmctl-travel-*/**"
+        self.pi_clone({"source": "git:github.com/o/r", "skills": [travel], "prompts": []})
+        rows = self.pi_rows()
+        self.assertEqual(rows["llmctl-baseline"]["always_on"], "extension")  # its extension loads
+
+    def test_a_pi_skill_selection_without_the_extension_falls_back_to_paste(self) -> None:
+        self.pi_clone({"source": "git:github.com/o/r", "extensions": []})
+        self.assertEqual(self.pi_rows()["llmctl-baseline"], {"always_on": "paste", "mcp": "manual"})
+
+    def test_pi_filter_rules(self) -> None:
+        paths = ["a/x", "a/y", "b/x"]
+        self.assertEqual(doctor.pi_filter(None, paths), paths)
+        self.assertEqual(doctor.pi_filter([], paths), [])
+        self.assertEqual(doctor.pi_filter(["a/*", "!a/y"], paths), ["a/x"])
+        self.assertEqual(doctor.pi_filter(["-a/y"], paths), ["a/x", "b/x"])
+        self.assertEqual(doctor.pi_filter(["b/*", "+a/y"], paths), ["b/x", "a/y"])
+
     def test_pi_delivery_follows_the_package_extensions(self) -> None:
         pi_bundle = bundle(self.home / "clone/plugins/llmctl-baseline-1")
         row = {"plugin": "llmctl-baseline", "path": str(pi_bundle)}
-        with_extension = {"extensions": ["./pi/extensions/llmctl-baseline.ts"]}
+        with_extension = {"extensions": ["pi/extensions/llmctl-baseline.ts"]}
         self.assertEqual(
             doctor.delivery("Pi", row, with_extension),
             {"always_on": "extension", "mcp": "extension"},

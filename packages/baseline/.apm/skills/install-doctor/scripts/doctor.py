@@ -21,6 +21,7 @@ Standard library only, Python 3.9+.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import os
@@ -252,28 +253,79 @@ def copilot_installs(home: Path, market: str) -> Tuple[List[Install], Dict[str, 
     return found, {"known": bool(entry), "autoUpdate": entry.get("autoUpdate")}
 
 
+def pi_filter(patterns: Optional[List[str]], paths: List[str]) -> List[str]:
+    """The `paths` a settings filter for one resource type selects.
+
+    Pi's documented rules (docs/packages.md, "Select package resources"): no
+    filter loads everything, `[]` loads none, `!pattern` excludes glob matches,
+    `+path` includes and `-path` excludes one exact path. With no plain pattern
+    the exclusions narrow everything; with one, only its matches are a start.
+    """
+    if patterns is None:
+        return list(paths)
+    plain = [p for p in patterns if not p.startswith(("!", "+", "-"))]
+    if plain:
+        chosen = [x for x in paths if any(fnmatch.fnmatch(x, p) for p in plain)]
+    else:
+        chosen = list(paths) if patterns else []
+    for pattern in patterns:
+        if pattern.startswith("!"):
+            chosen = [x for x in chosen if not fnmatch.fnmatch(x, pattern[1:])]
+        elif pattern.startswith("-"):
+            chosen = [x for x in chosen if x != pattern[1:]]
+        elif pattern.startswith("+") and pattern[1:] in paths and pattern[1:] not in chosen:
+            chosen.append(pattern[1:])
+    return chosen
+
+
 def pi_installs(home: Path, slug: Optional[Tuple[str, str]]) -> Tuple[List[Install], Dict[str, Any]]:
+    """The plugins Pi actually loads from the marketplace package, after the user's filters.
+
+    The package entry in settings may be the object form, which narrows the
+    skills, prompts and extensions loaded. A plugin none of whose resources
+    survive it is not reported as installed; an extension it filters out does
+    not count as delivering anything.
+    """
     settings = read_json(home / ".pi" / "agent" / "settings.json") or {}
-    packages = [p if isinstance(p, str) else str(p.get("source", "")) for p in settings.get("packages") or []]
-    subagents = any("pi-subagents" in p for p in packages)
-    if not slug or not any(f"{slug[0]}/{slug[1]}" in p for p in packages):
+    entries = [p if isinstance(p, dict) else {"source": str(p)} for p in settings.get("packages") or []]
+    subagents = any("pi-subagents" in str(e.get("source", "")) for e in entries)
+    if not slug:
         return [], {"known": False, "subagents": subagents}
-    clone = home / ".pi" / "agent" / "git" / "github.com" / slug[0] / slug[1]
+    owner, repo = slug
+    ours = [e for e in entries if f"{owner}/{repo}" in str(e.get("source", ""))]
+    if not ours:
+        return [], {"known": False, "subagents": subagents}
+    entry = ours[0]
+    clone = home / ".pi" / "agent" / "git" / "github.com" / owner / repo
+    pi_block = (read_json(clone / "package.json") or {}).get("pi") or {}
+    declared = [str(e).removeprefix("./") for e in pi_block.get("extensions") or []]
+    extensions = pi_filter(entry.get("extensions"), declared)
     found = []
     for bundle in sorted((clone / "plugins").iterdir()) if (clone / "plugins").is_dir() else []:
         manifest = read_json(bundle / ".claude-plugin" / "plugin.json") or {}
-        if manifest.get("name"):
-            found.append(
-                {
-                    "plugin": manifest["name"],
-                    "version": str(manifest.get("version", "")),
-                    "enabled": None,
-                    "where": str(clone),
-                    "path": str(bundle),
-                }
-            )
-    pi_block = (read_json(clone / "package.json") or {}).get("pi") or {}
-    return found, {"known": True, "subagents": subagents, "extensions": pi_block.get("extensions") or []}
+        if not manifest.get("name"):
+            continue
+        rel = f"plugins/{bundle.name}"
+        skills = [f"{rel}/skills/{d.name}" for d in sorted((bundle / "skills").glob("*/")) if d.is_dir()]
+        prompts = [f"{rel}/commands/{c.name}" for c in sorted((bundle / "commands").glob("*.md"))]
+        extension = f"pi/extensions/{manifest['name']}.ts"
+        selected = (
+            pi_filter(entry.get("skills"), skills)
+            or pi_filter(entry.get("prompts"), prompts)
+            or extension in extensions
+        )
+        if not selected:
+            continue
+        found.append(
+            {
+                "plugin": manifest["name"],
+                "version": str(manifest.get("version", "")),
+                "enabled": None,
+                "where": str(clone),
+                "path": str(bundle),
+            }
+        )
+    return found, {"known": True, "subagents": subagents, "extensions": extensions}
 
 
 # --- Hand-copied files -----------------------------------------------------------
@@ -389,6 +441,8 @@ def delivery(harness: str, row: Install, meta: Dict[str, Any]) -> Dict[str, Any]
     first), "extension" (a Pi extension adds it), "paste" (only a pasted copy
     works) or None (the plugin has none). mcp: "plugin", "extension", "manual" or None.
     """
+    if row.get("enabled") is False:
+        return {"always_on": None, "mcp": None}
     bundle = Path(row.get("path") or "")
     always_on = carries_always_on(bundle)
     mcp = has_mcp_servers(bundle)
@@ -402,7 +456,7 @@ def delivery(harness: str, row: Install, meta: Dict[str, Any]) -> Dict[str, Any]
     if harness == "Copilot CLI":
         return {"always_on": "paste" if always_on else None, "mcp": "plugin" if mcp else None}
     extension = f"pi/extensions/{row['plugin']}.ts"
-    has_extension = any(str(e).removeprefix("./") == extension for e in meta.get("extensions") or [])
+    has_extension = extension in (meta.get("extensions") or [])
     return {
         "always_on": ("extension" if has_extension else "paste") if always_on else None,
         "mcp": ("extension" if has_extension else "manual") if mcp else None,
@@ -485,6 +539,12 @@ def manual_steps(report: Dict[str, Any]) -> List[str]:
                 "add the ones you want to .pi/mcp.json or with `pi mcp add`."
             )
     for name, data in harness.items():
+        for row in data["installs"]:
+            if row.get("enabled") is False:
+                steps.append(
+                    f"{name}: {row['plugin']} is installed but disabled, so it delivers nothing "
+                    "there; enable it or uninstall it."
+                )
         steps += _always_on_steps(name, data["installs"], report)
     return steps
 
