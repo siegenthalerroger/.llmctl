@@ -29,6 +29,8 @@ Start with [Before you start](#before-you-start), then choose your setup:
 
 `baseline` is the general starting point. Add `workflow` for code work, and the domain plugins where they fit.
 
+`llmctl-travel` requires `llmctl-baseline`, whose research skill and agent it hands work to. Claude Code installs it with `llmctl-travel` and keeps it enabled while `llmctl-travel` is installed; Pi installs every plugin. Everywhere else, including Claude Desktop and claude.ai, install `llmctl-baseline` yourself. Other plugins mention skills or agents from plugins they do not require only where they say what to do without them.
+
 Each plugin carries a calendar version, `YYYY.M.N` — the year, the month, and which release of that package it was within the month. The catalogue in [apm.yml](apm.yml) lists what is published.
 
 ## Before you start

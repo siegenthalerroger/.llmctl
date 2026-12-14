@@ -1,0 +1,116 @@
+"""The references gate: what a package's steering may name from another package."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from llmctl import check_references as refs
+from llmctl import pack_marketplace as pm
+
+from .support import write
+
+CORE_SKILL = "---\nname: research\ndescription: R.\n---\n\nBody.\n"
+CORE_AGENT = "---\nname: Code Reviewer\ndescription: Reviews.\n---\n\nReview.\n"
+
+
+def skill(body: str, soft: list[str] | None = None) -> str:
+    meta = f"metadata:\n  softReferences: {json.dumps(soft)}\n" if soft else ""
+    return f"---\nname: trip\ndescription: T.\n{meta}---\n\n{body}\n"
+
+
+class ReferencesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        write(self.root, "packages/core/apm.yml", "name: core\n")
+        write(self.root, "packages/core/.apm/skills/research/SKILL.md", CORE_SKILL)
+        write(self.root, "packages/core/.apm/agents/code-reviewer.agent.md", CORE_AGENT)
+
+    def domain(self, body: str, *, depends: bool = False, soft: list[str] | None = None) -> None:
+        manifest = "name: domain\n" + ("pluginDependencies: [core]\n" if depends else "")
+        write(self.root, "packages/domain/apm.yml", manifest)
+        write(self.root, "packages/domain/.apm/skills/trip/SKILL.md", skill(body, soft))
+
+    def errors(self) -> list[tuple[str, str]]:
+        return refs.check(self.root).errors
+
+    def test_every_form_of_reference_is_found(self) -> None:
+        owned = refs.owned_by(self.root / "packages/core", None)
+        for text, name in (
+            ("Load the `research` skill.", "research"),
+            ("See [r](../../../core/skills/research/SKILL.md).", "research"),
+            ("Dispatch the *Code Reviewer* agent.", "code-reviewer"),
+            ("Hand it to the Code Reviewer subagent.", "code-reviewer"),
+            ("The `code-reviewer` agent checks it.", "code-reviewer"),
+        ):
+            with self.subTest(text):
+                self.assertEqual(refs.references_in(text, owned), {name})
+
+    def test_a_mention_that_names_no_skill_or_agent_is_not_a_reference(self) -> None:
+        owned = refs.owned_by(self.root / "packages/core", None)
+        for text in ("Do some research first.", "A code reviewer would object.", "`research`"):
+            with self.subTest(text):
+                self.assertEqual(refs.references_in(text, owned), set())
+
+    def test_an_undeclared_reference_fails(self) -> None:
+        self.domain("Load the `research` skill.")
+        ((path, message),) = self.errors()
+        self.assertEqual(path, "packages/domain/.apm/skills/trip/SKILL.md")
+        self.assertIn("'research', which only core carries", message)
+
+    def test_a_declared_dependency_resolves_it(self) -> None:
+        self.domain("Load the `research` skill, then the *Code Reviewer* agent.", depends=True)
+        self.assertEqual(self.errors(), [])
+
+    def test_a_soft_reference_is_allowed(self) -> None:
+        self.domain("If available, dispatch the *Code Reviewer* agent.", soft=["code-reviewer"])
+        self.assertEqual(self.errors(), [])
+
+    def test_a_reference_page_inherits_its_skills_soft_references(self) -> None:
+        self.domain("Body.", soft=["research"])
+        write(
+            self.root,
+            "packages/domain/.apm/skills/trip/references/more.md",
+            "Where available, use the `research` skill.\n",
+        )
+        self.assertEqual(self.errors(), [])
+
+    def test_an_upstream_skill_counts_as_the_package_that_deploys_it(self) -> None:
+        lock = {
+            "dependencies": [
+                {"deployed_files": [".claude/skills/tdd", ".claude/skills/tdd/SKILL.md"]}
+            ]
+        }
+        write(self.root, "packages/core/apm.lock.yaml", json.dumps(lock))
+        self.domain("Use the `tdd` skill.")
+        ((_, message),) = self.errors()
+        self.assertIn("'tdd', which only core carries", message)
+
+    def test_a_dependency_outside_the_workspace_fails(self) -> None:
+        write(self.root, "packages/domain/apm.yml", "name: domain\npluginDependencies: [nowhere]\n")
+        ((path, message),) = self.errors()
+        self.assertEqual(path, "packages/domain/apm.yml")
+        self.assertIn("'nowhere' is not a package in this workspace", message)
+
+
+class PluginDependenciesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        write(self.root, ".claude-plugin/plugin.json", json.dumps({"name": "domain"}))
+
+    def manifest(self) -> dict:
+        return json.loads((self.root / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+
+    def test_declared_plugins_become_claude_dependencies(self) -> None:
+        pm.apply_plugin_dependencies(self.root, ["llmctl-baseline"])
+        self.assertEqual(self.manifest()["dependencies"], ["llmctl-baseline"])
+
+    def test_no_dependencies_leaves_the_manifest_alone(self) -> None:
+        pm.apply_plugin_dependencies(self.root, [])
+        self.assertNotIn("dependencies", self.manifest())
+
+
+if __name__ == "__main__":
+    unittest.main()

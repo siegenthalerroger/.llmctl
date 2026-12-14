@@ -30,6 +30,17 @@
 - **Each bundle carries a copy per harness; Pi reads the marketplace root.** Beside APM's Claude layout, the packer ([`harness_layout`](src/llmctl/harness_layout.py)) writes into every bundle an Agent Plugins manifest, each agent rendered for Copilot CLI by [`agent_render`](src/llmctl/agent_render.py), and each agent as a Codex role file, and writes a Pi package at the marketplace root. That is how an agent's model, effort and tool restriction work beyond Claude without a marketplace per harness. Which harness reads which file, and the authoring rules that follow from it, are in [meta-steering's bundle renderings](packages/baseline/.apm/skills/meta-steering/references/frontmatter-deploy.md#bundle-renderings).
 - **The plugin path is reduced-fidelity; `apm install` remains the full deploy.** What a marketplace consumer actually receives, per primitive, is in [meta-harness](packages/baseline/.apm/skills/meta-harness/SKILL.md#6-this-repositorys-conventions). `apm install` copies a source file verbatim, so it carries no per-harness rendering.
 
+### Package dependencies
+
+A plugin is installed on its own, so steering that names a skill or agent from another package works only where that package is installed too. The `references` gate ([check_references.py](src/llmctl/check_references.py)) holds every package to what it carries itself, the upstream skills and agents its lockfile deploys, and what the plugins in its `pluginDependencies:` carry. A reference is a backticked name followed by "skill" or "agent", an agent's display name followed by "agent", or a link into `skills/<name>/` or `agents/<name>.agent.md`; a name no workspace package owns is not checked.
+
+For each edge, decide:
+
+- **Declare it** when the package is built on the other one: add the plugin name to `pluginDependencies:` in the package's `apm.yml`. APM ignores the key; the packer writes it into the Claude manifest's `dependencies`, so Claude Code installs the dependency with the plugin and refuses to disable it while the plugin needs it. No other harness has a dependency field, so README.marketplace.md states the requirement for them. Bare names only: a version range resolves against `<name>--v<version>` tags, and releases here are tagged `<name>@<version>`.
+- **Make it soft** when the text works without the other package: say what to do when it is missing ("if it is available; otherwise …") and list the name under `metadata.softReferences` in the file's frontmatter. A skill's own list covers its `references/` pages.
+
+`baseline` loads in every context and depends on nothing; its references to domain packages are soft. `travel` depends on `baseline`.
+
 ## Content Strategy: APM-First
 
 APM is the primary mechanism for consuming upstream content. Prefer declaring upstream packages in `apm.yml` and installing them into the git-ignored `apm_modules/` directory. Only create local copies when upstream content cannot be managed by APM.
@@ -207,7 +218,7 @@ GitHub Actions runs the same entry points a contributor runs. The tooling is a l
 | [checks.yml](.github/workflows/checks.yml) | pull request, manual | every gate | `apm run check` |
 | [release.yml](.github/workflows/release.yml) | push to `main`, manual | every gate, then the release | `apm run release` (previews) |
 
-**There is one gate set, and it lives in [check.py](src/llmctl/check.py).** The marketplace-shaped gates pack into a scratch directory and validate that, so one checkout runs everything — the tooling's own lint, frontmatter conventions, the commit convention, licence obligations, lockfiles against their pins, and a full pack that every bundle must survive.
+**There is one gate set, and it lives in [check.py](src/llmctl/check.py).** The marketplace-shaped gates pack into a scratch directory and validate that, so one checkout runs everything — the tooling's own lint, frontmatter conventions, cross-package references, the commit convention, licence obligations, lockfiles against their pins, and a full pack that every bundle must survive.
 
 The `tooling` gate is `uv lock --check`, `ruff format --check`, `ruff check`, `ty check` and the unit tests under `tests/`, in that order. Ruff covers `src/` and `tests/`; `ty` covers `src/`. Both linters read their configuration out of `pyproject.toml`, and `uv.lock` only exists beside it, so the gate skips with its reason stated in a workspace running the tooling from git — there is nothing there to lint, and linting an installed copy against default rules it was never written for would report noise rather than findings.
 

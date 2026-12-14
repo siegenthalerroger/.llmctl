@@ -14,6 +14,14 @@ category: Productivity
 # Include all items in this package's `.apm/` directory.
 includes: auto
 
+# Sibling plugins this one expects beside it. Not an APM key (APM warns and
+# ignores it): the packer writes it into the Claude manifest's `dependencies`,
+# and the references gate lets this package's steering name their skills and
+# agents. destination-calendar hands its event research to baseline's
+# complex-research skill and researcher-advanced agent, and its multi-destination
+# fan-out to batch-task-execution.
+pluginDependencies: [llmctl-baseline]
+
 dependencies:
   apm: []
   # Travel search servers, scoped here rather than the global baseline so this
