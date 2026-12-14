@@ -133,7 +133,7 @@ The body is the agent's durable operating contract. Well-structured bodies inclu
 
 So pass every task fact the subagent needs in the delegation prompt, and repeat critical constraints, tool rules and output expectations in the agent file itself.
 
-**Degrade gracefully.** A body that names a runtime-specific tool (`#tool:vscode/askQuestions`, `#tool:agent/runSubagent`, `#tool:todo`) must say what to do where it is absent; no remaining harness resolves a `#tool:` reference, which only VS Code's removed Local harness did. Claude Code removes `AskUserQuestion`, `EndConversation`, `EnterPlanMode` and `ExitPlanMode`, among others, from every subagent, so a subagent that "asks the user" has to return its questions in the final report instead.
+**Degrade gracefully.** A body that names a runtime-specific tool (`AskUserQuestion`, `TodoWrite`, `task`) must say what to do where it is absent. Never write a `#tool:` or `#file:` reference: only VS Code's removed Local harness resolved them. Claude Code removes `AskUserQuestion`, `EndConversation`, `EnterPlanMode` and `ExitPlanMode`, among others, from every subagent, so a subagent that "asks the user" has to return its questions in the final report instead.
 
 ## Good vs Bad Examples
 

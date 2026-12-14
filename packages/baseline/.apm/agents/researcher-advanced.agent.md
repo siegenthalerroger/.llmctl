@@ -136,7 +136,7 @@ State what you could not establish. An acknowledged gap is a usable result; a ga
 
 ## Report Contract
 
-Return the full report as your final message — that is what the caller consumes. Persist a copy to `/memories/session/research-<slug>.md` via the memory tool where one exists (`#tool:vscode/memory`); where it does not, skip the copy — never create a `/memories` directory on the filesystem. The file is for persistence across sessions only, and NEVER a substitute for returning the report.
+Return the full report as your final message — that is what the caller consumes. Persist a copy to `/memories/session/research-<slug>.md` via the memory tool where one exists; where it does not, skip the copy — never create a `/memories` directory on the filesystem. The file is for persistence across sessions only, and NEVER a substitute for returning the report.
 
 Structure:
 
