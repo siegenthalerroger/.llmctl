@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-__all__ = ["relink"]
+__all__ = ["relative_targets", "relink"]
 
 # `[text](target)` or `[text](target "title")`: the opening, the target, the rest.
 # A target holding a space is not a link this rewrites.
@@ -101,3 +101,20 @@ def relink(text: str, *, source_dir: Path, target_dir: Path) -> str:
         else _REFERENCE_DEFINITION.sub(reference, _INLINE_LINK.sub(inline, segment))
         for segment, is_code in _prose_segments(text)
     )
+
+
+def relative_targets(text: str) -> Iterator[str]:
+    """The relative link targets in `text`, as written.
+
+    The same links `relink` would rewrite: inline links and reference
+    definitions outside code, minus URLs, anchors, queries and absolute paths.
+    """
+    for segment, is_code in _prose_segments(text):
+        if is_code:
+            continue
+        for match in _INLINE_LINK.finditer(segment):
+            if not _NON_RELATIVE_TARGET.match(match.group(2)):
+                yield match.group(2)
+        for match in _REFERENCE_DEFINITION.finditer(segment):
+            if not _NON_RELATIVE_TARGET.match(match.group(2)):
+                yield match.group(2)
