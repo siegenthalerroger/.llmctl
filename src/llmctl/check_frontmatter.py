@@ -25,10 +25,11 @@ import sys
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Final, Literal, NamedTuple
+from urllib.parse import unquote
 
 import typer
 
-from . import agent_render, workspace
+from . import agent_render, markdown_links, workspace
 from . import provenance as prov
 
 Kind = Literal["skill", "agent", "prompt", "instruction"]
@@ -249,6 +250,47 @@ def removed_agent_key_rules(meta: Mapping[str, object]) -> list[str]:
     return errors
 
 
+def body_link_rules(path: str | Path, text: str) -> list[str]:
+    """Relative body links in a prompt or agent that break once deployed.
+
+    APM rewrites a relative link that resolves into a package and copies every
+    other one unchanged, so a link to a repository file outside the packages
+    resolves only in this checkout. A link may point inside the file's own
+    `.apm/` or any `packages/*/.apm/`; a file outside a package layout is not
+    checked, since there is nothing to deploy it from.
+    """
+    source = Path(path).resolve()
+    apm = next((parent for parent in source.parents if parent.name == ".apm"), None)
+    if apm is None:
+        return []
+    package = apm.parent
+    root = package.parent.parent if package.parent.name == "packages" else package
+    packages = root / "packages"
+
+    def deployable(target: Path) -> bool:
+        container = next((parent for parent in target.parents if parent.name == ".apm"), None)
+        return container is not None and (container == apm or container.parent.parent == packages)
+
+    fence = re.match(r"---[^\n]*\n.*?^---[^\n]*$", text, re.DOTALL | re.MULTILINE)
+    body = text[fence.end() :] if fence else text
+    errors = []
+    for written in markdown_links.relative_targets(body):
+        relative = unquote(re.split(r"[?#]", written, maxsplit=1)[0])
+        if not relative:
+            continue
+        target = Path(os.path.normpath(source.parent / relative))
+        if not target.exists():
+            problem = "does not exist"
+        elif not deployable(target):
+            problem = "resolves outside `packages/*/.apm/`, so it breaks once deployed"
+        else:
+            continue
+        errors.append(
+            f"body link `{written}` {problem}; link a repository file by URL or name it instead"
+        )
+    return errors
+
+
 def name_rules(frontmatter: str, name: str | None, kind: Kind) -> list[str]:
     """`name` is required, except on a prompt, which must not carry one.
 
@@ -290,6 +332,7 @@ def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[s
     errors.extend(name_rules(frontmatter, name, kind))
     if kind == "prompt":
         errors.extend(prompt_key_rules(frontmatter))
+        errors.extend(body_link_rules(path, text))
     if not description:
         errors.append("frontmatter is missing a non-empty `description`")
     if kind == "skill" and name:
@@ -307,6 +350,7 @@ def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[s
     warnings.extend(noted)
 
     if kind == "agent":
+        errors.extend(body_link_rules(path, text))
         findings = agent_rules(text, stem=agent_render.agent_stem(Path(path)))
         errors.extend(findings.errors)
         warnings.extend(findings.warnings)
