@@ -962,13 +962,44 @@ def pack_all(
         extensions=extensions,
     )
     run(["apm", "pack"], marketplace)
-    catalog.write(marketplace, bundles)
+    catalog.write(marketplace, bundles, packed_delivery(marketplace, bundles))
     gen_notices.write(root, marketplace)
     log(
         f"[done] {len(packed)} bundle(s) packed, {len(kept)} kept, both "
         f"marketplace manifests in {marketplace}"
     )
     return PackReport(packed, kept, removed, versions)
+
+
+def prompt_skills(bundle_dir: Path) -> dict[str, str]:
+    """Each packed command the packer also wrote as a skill, mapped to that skill's directory.
+
+    `harness_layout.write_prompt_skills` writes a prompt as the user-invoked skill
+    named by its `name`, else its file stem, with `disable-model-invocation: true`;
+    a command is mapped only where that skill is in the bundle, so a bundle packed
+    without prompt skills maps nothing.
+    """
+    mapping: dict[str, str] = {}
+    for command in sorted((bundle_dir / "commands").glob("*.md")):
+        meta = catalog.read_frontmatter(command)
+        name = str(meta.get("name") or command.name.removesuffix(".md").removesuffix(".prompt"))
+        skill = bundle_dir / "skills" / name / "SKILL.md"
+        if (
+            skill.is_file()
+            and catalog.read_frontmatter(skill).get("disable-model-invocation") is True
+        ):
+            mapping[command.name] = name
+    return mapping
+
+
+def packed_delivery(marketplace: Path, bundles: Sequence[str]) -> dict[str, catalog.PackedDelivery]:
+    """What the catalogue needs from this pack beyond the bundle files, per bundle."""
+    return {
+        bundle: catalog.PackedDelivery(
+            prompt_skills=prompt_skills(marketplace / "plugins" / bundle)
+        )
+        for bundle in bundles
+    }
 
 
 def version_map(ws: Path, root: Path, plans: Sequence[versionlib.Plan]) -> dict[str, str]:
