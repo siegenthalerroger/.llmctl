@@ -4,8 +4,8 @@ Per package: `apm update` where the upstream publishes an annotated semver tag,
 a HEAD bump where it publishes none (the case `apm update` cannot move at all),
 then an install, a check that the lockfile followed, and -- for every pin that
 moved -- the upstream's own diff filtered to the path this repo consumes,
-whether the upstream was transferred, archived or re-registered since the old
-pin, plus `apm audit` over what was materialised.
+whether the upstream was transferred, archived or created after the old pin,
+plus `apm audit` over what was materialised.
 
 Reading that diff is the job this command exists to set up, and it is the half
 that is not automatable: see the meta-update-repo skill and its safety-review
@@ -245,46 +245,78 @@ def identity_findings(requested: str, repository: dict, pinned_at: str) -> list[
 
     `requested` is the `owner/repo` the pin names; `repository` is GitHub's
     metadata for it, fetched with redirects followed; `pinned_at` is the date of
-    the old pinned commit. Three changes are answerable from those alone:
+    the old pinned commit, or "" when it could not be read. Three signs are
+    answerable from those alone:
 
     - transfer or rename: GitHub redirects the old name, so `full_name` differs;
     - archive: `archived` is set, so nobody is maintaining what arrives;
-    - re-registration: the repository was created after the pinned commit, so
-      the name now belongs to a different repository than the one reviewed.
+    - older history in a newer repository: the repository was created after the
+      pinned commit. A re-created repository, a re-pushed fork and a name taken
+      over by someone else all look like this; the timestamps cannot tell them
+      apart, so it is evidence to establish, not a verdict.
 
     An archive that was lifted again is not visible in the API, so a revival
     stays a row of the safety review.
     """
     findings = []
     full_name = str(repository.get("full_name") or "")
+    shown = full_name or requested
     if full_name and full_name.lower() != requested.lower():
         findings.append(
             f"{requested} now resolves to {full_name}: transferred or renamed. "
             "Check who owns it now before trusting what arrived, and repoint the pin."
         )
     if repository.get("archived"):
-        findings.append(f"{full_name or requested} is archived.")
+        findings.append(f"{shown} is archived.")
     created = str(repository.get("created_at") or "")
-    if created and pinned_at and githublib.parse_date(created) > githublib.parse_date(pinned_at):
+    if not pinned_at:
         findings.append(
-            f"{full_name or requested} was created {created[:10]}, after the pinned commit "
-            f"({pinned_at[:10]}): the name was deleted and registered again. Treat it as a "
-            "new upstream and read all of it."
+            "creation-date check unavailable: the old pin's commit date could not be read."
+        )
+    elif created and githublib.parse_date(created) > githublib.parse_date(pinned_at):
+        findings.append(
+            f"{shown} was created {created[:10]}, after the pinned commit ({pinned_at[:10]}): "
+            "its history is older than the repository. Establish whether it was re-created, "
+            "re-pushed or taken over before reading the diff."
         )
     return findings
 
 
+def pinned_commit_date(
+    client: githublib.GitHub, owner: str, repo: str, sha: str, compared: dict | None
+) -> str:
+    """The old pin's commit date: from the compare payload, else from the commit itself."""
+    base = (compared or {}).get("base_commit") or {}
+    date = str(((base.get("commit") or {}).get("committer") or {}).get("date") or "")
+    if date:
+        return date
+    try:
+        commit = client.get(f"/repos/{owner}/{repo}/commits/{sha}", ok_404=True, missing=(404, 422))
+    except githublib.ApiError:
+        return ""
+    return str((((commit or {}).get("commit") or {}).get("committer") or {}).get("date") or "")
+
+
 def show_identity(
-    client: githublib.GitHub, owner: str, repo: str, compared: dict, log: Log = print
+    client: githublib.GitHub,
+    owner: str,
+    repo: str,
+    before: str,
+    compared: dict | None,
+    log: Log = print,
 ) -> None:
-    """Log what `identity_findings` reports for one moved pin."""
-    base = compared.get("base_commit") or {}
-    pinned_at = str(((base.get("commit") or {}).get("committer") or {}).get("date") or "")
+    """Log what `identity_findings` reports for one moved pin.
+
+    Runs whether or not the compare request succeeded: a replacement upstream
+    that no longer holds the old commit fails the compare, and that is when the
+    identity matters most.
+    """
     try:
         repository = client.repository(owner, repo)
     except githublib.ApiError as exc:
         log(f"    could not read the repository's identity: {exc}")
         return
+    pinned_at = pinned_commit_date(client, owner, repo, before, compared)
     for finding in identity_findings(f"{owner}/{repo}", repository, pinned_at):
         log(f"    !! identity: {finding}")
 
@@ -305,10 +337,11 @@ def show_diff(
     try:
         payload = client.compare(owner, repo, move.before, move.after)
     except githublib.ApiError as exc:
+        show_identity(client, owner, repo, move.before, None, log)
         log(f"    could not compare: {exc}")
         return
 
-    show_identity(client, owner, repo, payload, log)
+    show_identity(client, owner, repo, move.before, payload, log)
     commits = payload.get("commits") or []
     log(f"    {len(commits)} commit(s) upstream:")
     for commit in commits:

@@ -52,7 +52,7 @@ It deliberately does not do two things. It never bumps a tagged upstream to HEAD
 
 `apm update` resolves a full-SHA pin only to the newest *annotated* semver tag. An upstream that publishes none (`blader/humanizer` and `rshade/agent-skills` today) gets the HEAD bump that `update.py` applies for exactly that case. Where a tag does exist, APM rewrites the pin and appends the tag as a comment (`#<sha> # v1.2.3`).
 
-An `!! identity:` line is a finding of the owner row of the safety review and blocks the bump until it is resolved. Its absence does not clear that row: an archive that was lifted again, or a dormant account that changed hands without a rename, does not show in the API.
+An `!! identity:` line is a finding of the owner row of the safety review and blocks the bump until it is resolved; "creation-date check unavailable" means that part has to be checked by hand. Its absence does not clear that row: an archive that was lifted again, or a dormant account that changed hands without a rename, does not show in the API.
 
 **Then read every diff**, against [references/safety-review.md](references/safety-review.md), which says what to look for and what each finding means. This is the step the command exists to set up. A pinned dependency is content an agent loads as instructions, and some of it ships hooks and scripts that run locally. `apm approve` gates execution, not content.
 
