@@ -1,0 +1,479 @@
+#!/usr/bin/env python3
+"""Compare this marketplace's plugins as installed here with the latest published ones.
+
+Reads, and changes nothing unless --update-codex-roles is given:
+  - the version of every plugin from this marketplace that Claude Code, Codex,
+    Copilot CLI and Pi have installed, from each harness's own records
+  - pasted always-on instructions and copied Codex role files, by the
+    `llmctl-always-on` / `llmctl-role` markers each copy carries
+  - the manual steps each installed harness still needs
+
+The latest versions come from the marketplace on GitHub (one read-only GET per
+file), or from a local clone with --source PATH, or, offline, from the clones
+the harnesses keep. Nothing about this machine is sent anywhere.
+
+Standard library only, Python 3.9+.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+ALWAYS_ON_TAG = "llmctl-always-on"
+ROLE_TAG = "llmctl-role"
+ROLES_DIR = "codex/agents"
+HASH_CHARS = 12
+TIMEOUT = 15
+
+ALWAYS_ON_RE = re.compile(
+    r"<!-- " + ALWAYS_ON_TAG + r" (?P<name>\S+) (?P<version>\S+) (?P<hash>sha256:[0-9a-f]+) -->"
+    r"(?P<body>.*?)<!-- /" + ALWAYS_ON_TAG + r" (?P=name) -->",
+    re.S,
+)
+ALWAYS_ON_START_RE = re.compile(r"<!-- " + ALWAYS_ON_TAG + r" (\S+) (\S+) (sha256:[0-9a-f]+) -->")
+ROLE_RE = re.compile(
+    r"\A# " + ROLE_TAG + r" (?P<plugin>\S+) (?P<version>\S+) (?P<stem>\S+) "
+    r"(?P<hash>sha256:[0-9a-f]+)\n(?:#[^\n]*\n)?"
+)
+
+
+def content_hash(text: str) -> str:
+    """Must agree with llmctl.install_markers.content_hash (a test holds them together)."""
+    lines = [line.rstrip() for line in text.replace("\r\n", "\n").split("\n")]
+    normalised = "\n".join(lines).strip("\n")
+    return "sha256:" + hashlib.sha256(normalised.encode("utf-8")).hexdigest()[:HASH_CHARS]
+
+
+def version_key(version: str) -> Tuple[int, ...]:
+    return tuple(int(re.sub(r"\D.*$", "", p) or 0) for p in str(version).split("."))
+
+
+def read_json(path: Path) -> Any:
+    """JSON, tolerating the `//` comment lines Copilot writes into its config.json."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    text = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("//"))
+    try:
+        return json.loads(text)
+    except ValueError:
+        return None
+
+
+# --- What is published -------------------------------------------------------
+
+
+class Source:
+    """Where the latest marketplace files are read from: a URL prefix or a directory."""
+
+    def __init__(self, where: str, label: str) -> None:
+        self.where = where
+        self.label = label
+
+    def read(self, rel: str) -> Optional[str]:
+        if self.where.startswith(("https://", "http://")):
+            try:
+                with urllib.request.urlopen(f"{self.where}/{rel}", timeout=TIMEOUT) as response:
+                    return response.read().decode("utf-8")
+            except (urllib.error.URLError, OSError, ValueError):
+                return None
+        try:
+            return (Path(self.where) / rel).read_text(encoding="utf-8")
+        except OSError:
+            return None
+
+
+def bundle_root() -> Path:
+    """This script sits at <bundle>/skills/install-doctor/scripts/doctor.py."""
+    return Path(__file__).resolve().parents[3]
+
+
+def github_slug(bundle: Path) -> Optional[Tuple[str, str]]:
+    """(owner, repo) of the marketplace, from this bundle's `homepage`."""
+    manifest = read_json(bundle / ".claude-plugin" / "plugin.json") or {}
+    match = re.search(r"github\.com/([^/]+)/([^/#?]+?)(?:\.git)?/?$", str(manifest.get("homepage", "")))
+    return (match[1], match[2]) if match else None
+
+
+def local_clones(home: Path, slug: Optional[Tuple[str, str]]) -> List[Path]:
+    """Marketplace clones the harnesses keep, newest-updated first."""
+    roots = [
+        home / ".claude" / "plugins" / "marketplaces",
+        Path(os.environ.get("CODEX_HOME", home / ".codex")) / ".tmp" / "marketplaces",
+        home / ".cache" / "copilot" / "marketplaces",
+    ]
+    found = [d for root in roots if root.is_dir() for d in root.iterdir() if d.is_dir()]
+    if slug:
+        found.append(home / ".pi" / "agent" / "git" / "github.com" / slug[0] / slug[1])
+    ours = []
+    for clone in found:
+        catalogue = read_json(clone / ".claude-plugin" / "marketplace.json") or {}
+        homepages = {str(p.get("homepage", "")) for p in catalogue.get("plugins") or []}
+        if not slug or any(slug[1] in h for h in homepages) or clone.name.endswith(slug[1]):
+            ours.append(clone)
+    return sorted((c for c in ours if (c / ".claude-plugin").is_dir()), key=lambda c: -c.stat().st_mtime)
+
+
+class Latest:
+    """The published catalogue, always-on markers and Codex roles."""
+
+    def __init__(self, source: Source) -> None:
+        self.source = source
+        catalogue = json.loads(source.read(".claude-plugin/marketplace.json") or "{}")
+        self.name: str = str(catalogue.get("name", ""))
+        self.plugins: Dict[str, str] = {
+            str(p["name"]): str(p.get("version", "")) for p in catalogue.get("plugins") or []
+        }
+        text = source.read("ALWAYS_ON_INSTRUCTIONS.md") or ""
+        self.always_on: Dict[str, Tuple[str, str]] = {
+            m["name"]: (m["version"], m["hash"]) for m in ALWAYS_ON_RE.finditer(text)
+        }
+        self._roles: Dict[str, Optional[Tuple[str, str, str]]] = {}
+
+    def role(self, stem: str) -> Optional[Tuple[str, str, str]]:
+        """(plugin, version, hash) of the published role `stem`, or None."""
+        if stem not in self._roles:
+            text = self.source.read(f"{ROLES_DIR}/{stem}.toml") or ""
+            match = ROLE_RE.match(text)
+            self._roles[stem] = (match["plugin"], match["version"], match["hash"]) if match else None
+        return self._roles[stem]
+
+
+def find_latest(args: argparse.Namespace, home: Path) -> Tuple[Optional[Latest], List[str]]:
+    notes: List[str] = []
+    slug = github_slug(bundle_root())
+    sources: List[Source] = []
+    if args.source:
+        sources.append(Source(args.source, args.source))
+    elif not args.offline and slug:
+        url = f"https://raw.githubusercontent.com/{slug[0]}/{slug[1]}/HEAD"
+        sources.append(Source(url, f"github.com/{slug[0]}/{slug[1]}"))
+    sources += [Source(str(c), f"{c} (a local clone; may be older than GitHub)") for c in local_clones(home, slug)]
+    for source in sources:
+        latest = Latest(source)
+        if latest.plugins:
+            return latest, notes
+        notes.append(f"could not read the catalogue from {source.label}")
+    return None, notes
+
+
+# --- What is installed ---------------------------------------------------------
+
+Install = Dict[str, Any]  # plugin, version, enabled (bool|None), where
+
+
+def claude_installs(home: Path, market: str) -> Tuple[List[Install], Dict[str, Any]]:
+    root = Path(os.environ.get("CLAUDE_CODE_PLUGIN_CACHE_DIR", home / ".claude" / "plugins"))
+    records = (read_json(root / "installed_plugins.json") or {}).get("plugins") or {}
+    enabled = (read_json(home / ".claude" / "settings.json") or {}).get("enabledPlugins") or {}
+    found = []
+    for key, entries in records.items():
+        plugin, _, owner = key.partition("@")
+        if owner != market:
+            continue
+        for entry in entries or []:
+            found.append(
+                {
+                    "plugin": plugin,
+                    "version": str(entry.get("version", "")),
+                    "enabled": enabled.get(key),
+                    "where": f"{entry.get('scope', '?')} scope",
+                }
+            )
+    known = (read_json(root / "known_marketplaces.json") or {}).get(market) or {}
+    return found, {"known": bool(known), "autoUpdate": known.get("autoUpdate")}
+
+
+def codex_home(home: Path) -> Path:
+    return Path(os.environ.get("CODEX_HOME", home / ".codex"))
+
+
+def codex_installs(home: Path, market: str) -> Tuple[List[Install], Dict[str, Any]]:
+    base = codex_home(home)
+    cache = base / "plugins" / "cache" / market
+    config = ""
+    try:
+        config = (base / "config.toml").read_text(encoding="utf-8")
+    except OSError:
+        pass
+    found = []
+    for plugin_dir in sorted(cache.iterdir()) if cache.is_dir() else []:
+        versions = sorted((d.name for d in plugin_dir.iterdir() if d.is_dir()), key=version_key)
+        if not versions:
+            continue
+        section = re.search(
+            r'^\[plugins\."' + re.escape(f"{plugin_dir.name}@{market}") + r'"\]\s*\n(?:[^\[]*?)enabled\s*=\s*(\w+)',
+            config,
+            re.M,
+        )
+        found.append(
+            {
+                "plugin": plugin_dir.name,
+                "version": versions[-1],
+                "enabled": (section[1] == "true") if section else None,
+                "where": str(plugin_dir),
+            }
+        )
+    return found, {"known": f"[marketplaces.{market}]" in config}
+
+
+def copilot_installs(home: Path, market: str) -> Tuple[List[Install], Dict[str, Any]]:
+    base = home / ".copilot"
+    records = (read_json(base / "config.json") or {}).get("installedPlugins") or []
+    found = [
+        {
+            "plugin": str(r.get("name")),
+            "version": str(r.get("version", "")),
+            "enabled": r.get("enabled"),
+            "where": str(r.get("cache_path", "")),
+        }
+        for r in records
+        if r.get("marketplace") == market
+    ]
+    settings = read_json(base / "settings.json") or {}
+    entry = (settings.get("extraKnownMarketplaces") or {}).get(market) or {}
+    return found, {"known": bool(entry), "autoUpdate": entry.get("autoUpdate")}
+
+
+def pi_installs(home: Path, slug: Optional[Tuple[str, str]]) -> Tuple[List[Install], Dict[str, Any]]:
+    settings = read_json(home / ".pi" / "agent" / "settings.json") or {}
+    packages = [p if isinstance(p, str) else str(p.get("source", "")) for p in settings.get("packages") or []]
+    subagents = any("pi-subagents" in p for p in packages)
+    if not slug or not any(f"{slug[0]}/{slug[1]}" in p for p in packages):
+        return [], {"known": False, "subagents": subagents}
+    clone = home / ".pi" / "agent" / "git" / "github.com" / slug[0] / slug[1]
+    found = []
+    for bundle in sorted((clone / "plugins").iterdir()) if (clone / "plugins").is_dir() else []:
+        manifest = read_json(bundle / ".claude-plugin" / "plugin.json") or {}
+        if manifest.get("name"):
+            found.append(
+                {"plugin": manifest["name"], "version": str(manifest.get("version", "")), "enabled": None, "where": str(clone)}
+            )
+    return found, {"known": True, "subagents": subagents}
+
+
+# --- Hand-copied files -----------------------------------------------------------
+
+
+def always_on_files(home: Path, cwd: Path) -> Dict[str, Path]:
+    """Every file a harness reads personal or repository instructions from."""
+    return {
+        "Claude Code (~/.claude/CLAUDE.md)": home / ".claude" / "CLAUDE.md",
+        "Codex (AGENTS.md in CODEX_HOME)": codex_home(home) / "AGENTS.md",
+        "Copilot CLI (~/.copilot/copilot-instructions.md)": home / ".copilot" / "copilot-instructions.md",
+        "Pi (~/.pi/agent/AGENTS.md)": home / ".pi" / "agent" / "AGENTS.md",
+        "this repository (AGENTS.md)": cwd / "AGENTS.md",
+        "this repository (CLAUDE.md)": cwd / "CLAUDE.md",
+    }
+
+
+def check_always_on(text: str, latest: Optional[Latest]) -> List[Dict[str, str]]:
+    """One finding per marked block in `text`: current, outdated, edited or unterminated."""
+    findings = []
+    closed = set()
+    for match in ALWAYS_ON_RE.finditer(text):
+        closed.add(match.start())
+        name, version, recorded = match["name"], match["version"], match["hash"]
+        state = "current"
+        if content_hash(match["body"]) != recorded:
+            state = "edited"
+        if latest and name in latest.always_on and latest.always_on[name][1] != recorded:
+            state = "outdated" if state == "current" else "edited and outdated"
+        newest = latest.always_on.get(name, ("?", ""))[0] if latest else "?"
+        findings.append({"plugin": name, "version": version, "latest": newest, "state": state})
+    for start in ALWAYS_ON_START_RE.finditer(text):
+        if start.start() not in closed:
+            findings.append({"plugin": start[1], "version": start[2], "latest": "?", "state": "end marker missing"})
+    return findings
+
+
+def role_files(home: Path, cwd: Path) -> List[Path]:
+    dirs = [cwd / ".codex" / "agents", codex_home(home) / "agents"]
+    return [f for d in dirs if d.is_dir() for f in sorted(d.glob("*.toml"))]
+
+
+def check_role(path: Path, latest: Optional[Latest]) -> Optional[Dict[str, str]]:
+    text = path.read_text(encoding="utf-8")
+    match = ROLE_RE.match(text)
+    if not match:
+        return None
+    state = "current" if content_hash(text[match.end():]) == match["hash"] else "edited"
+    published = latest.role(match["stem"]) if latest else None
+    if latest and published is None:
+        state = "no longer published"
+    elif published and published[2] != match["hash"]:
+        state = "outdated" if state == "current" else "edited and outdated"
+    return {
+        "file": str(path),
+        "stem": match["stem"],
+        "plugin": match["plugin"],
+        "version": match["version"],
+        "latest": published[1] if published else "?",
+        "state": state,
+    }
+
+
+def update_role(path: Path, latest: Latest) -> bool:
+    """Overwrite one marked, unedited role file with the published one."""
+    text = latest.source.read(f"{ROLES_DIR}/{path.stem}.toml")
+    if not text or not ROLE_RE.match(text):
+        return False
+    path.write_text(text, encoding="utf-8")
+    return True
+
+
+# --- Report ----------------------------------------------------------------------------
+
+
+def compare(installs: List[Install], latest: Optional[Latest]) -> List[Install]:
+    for row in installs:
+        newest = latest.plugins.get(row["plugin"]) if latest else None
+        row["latest"] = newest or "?"
+        if newest is None:
+            row["state"] = "unknown" if latest is None else "no longer published"
+        elif version_key(row["version"]) < version_key(newest):
+            row["state"] = "update available"
+        else:
+            row["state"] = "current"
+    return installs
+
+
+def manual_steps(report: Dict[str, Any]) -> List[str]:
+    steps = []
+    harness = report["harnesses"]
+    market = report["marketplace"]
+    claude = harness["Claude Code"]
+    if claude["installs"] and not claude["meta"].get("autoUpdate"):
+        steps.append(
+            f"Claude Code: auto-update is off for {market}; turn it on in /plugin > Marketplaces, "
+            f"or update with `claude plugin update <plugin>@{market}`."
+        )
+    copilot = harness["Copilot CLI"]
+    if copilot["installs"]:
+        if not copilot["meta"].get("autoUpdate"):
+            steps.append(
+                f'Copilot CLI: add "autoUpdate": true to extraKnownMarketplaces.{market} in '
+                f"~/.copilot/settings.json, or run `copilot plugin update --all`."
+            )
+        if not report["always_on"].get("Copilot CLI (~/.copilot/copilot-instructions.md)"):
+            steps.append(
+                "Copilot CLI: no plugin hook was seen to run there, so paste the always-on "
+                "instructions into ~/.copilot/copilot-instructions.md."
+            )
+    codex = harness["Codex"]
+    if codex["installs"]:
+        if not report["always_on"].get("Codex (AGENTS.md in CODEX_HOME)"):
+            steps.append("Codex: paste the always-on instructions into ~/.codex/AGENTS.md.")
+        have = {r["stem"] for r in report["roles"]}
+        steps.append(
+            "Codex: plugins cannot carry agents; copy the roles you want from "
+            f"{ROLES_DIR}/ in the marketplace into .codex/agents/"
+            + (f" (copied here: {', '.join(sorted(have))})." if have else " (none copied here yet).")
+        )
+    pi = harness["Pi"]
+    if pi["installs"]:
+        if not pi["meta"].get("subagents"):
+            steps.append("Pi: agents need the pi-subagents extension: `pi install npm:pi-subagents`.")
+        steps.append("Pi: updates are not automatic; run `pi update --extensions`. MCP servers are not configured by the package.")
+    return steps
+
+
+def build_report(args: argparse.Namespace) -> Dict[str, Any]:
+    home, cwd = Path(args.home).expanduser(), Path(args.cwd)
+    latest, notes = find_latest(args, home)
+    slug = github_slug(bundle_root())
+    market = latest.name if latest and latest.name else args.marketplace
+    readers: Dict[str, Callable[[], Tuple[List[Install], Dict[str, Any]]]] = {
+        "Claude Code": lambda: claude_installs(home, market),
+        "Codex": lambda: codex_installs(home, market),
+        "Copilot CLI": lambda: copilot_installs(home, market),
+        "Pi": lambda: pi_installs(home, slug),
+    }
+    harnesses = {}
+    for name, read in readers.items():
+        installs, meta = read()
+        harnesses[name] = {"installs": compare(installs, latest), "meta": meta}
+    always_on = {}
+    for label, path in always_on_files(home, cwd).items():
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        found = check_always_on(text, latest)
+        if found:
+            always_on[label] = found
+    roles = [r for r in (check_role(p, latest) for p in role_files(home, cwd)) if r]
+    if args.update_codex_roles and latest:
+        for row in roles:
+            if row["state"] == "outdated" and update_role(Path(row["file"]), latest):
+                row["state"] = "updated now"
+    report = {
+        "marketplace": market,
+        "compared_with": latest.source.label if latest else None,
+        "notes": notes,
+        "harnesses": harnesses,
+        "always_on": always_on,
+        "roles": roles,
+    }
+    report["manual_steps"] = manual_steps(report)
+    return report
+
+
+def render(report: Dict[str, Any]) -> str:
+    out = [f"Marketplace: {report['marketplace']}"]
+    out.append(f"Latest versions from: {report['compared_with'] or 'nowhere (offline, no local clone)'}")
+    out += [f"  note: {n}" for n in report["notes"]]
+    out.append("\nInstalled plugins")
+    any_install = False
+    for name, data in report["harnesses"].items():
+        for row in data["installs"]:
+            any_install = True
+            enabled = {True: "", False: ", disabled", None: ""}[row["enabled"]]
+            out.append(f"  {name}: {row['plugin']} {row['version']} (latest {row['latest']}: {row['state']}{enabled})")
+    if not any_install:
+        out.append("  none found for this marketplace")
+    out.append("\nPasted always-on instructions")
+    if not report["always_on"]:
+        out.append("  no marked copy found in the files harnesses read")
+    for label, rows in report["always_on"].items():
+        out += [f"  {label}: {r['plugin']} {r['version']} (latest {r['latest']}: {r['state']})" for r in rows]
+    out.append("\nCopied Codex roles")
+    if not report["roles"]:
+        out.append("  no marked role file in .codex/agents/ here or in CODEX_HOME/agents/")
+    out += [f"  {r['file']}: {r['plugin']} {r['version']} (latest {r['latest']}: {r['state']})" for r in report["roles"]]
+    out.append("\nManual steps")
+    out += [f"  - {s}" for s in report["manual_steps"]] or ["  none"]
+    return "\n".join(out) + "\n"
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--source", help="Marketplace directory or raw URL prefix to compare with.")
+    parser.add_argument("--offline", action="store_true", help="Use only local marketplace clones.")
+    parser.add_argument("--marketplace", default="llmctl-marketplace", help="Name when no catalogue is readable.")
+    parser.add_argument("--home", default=str(Path.home()), help=argparse.SUPPRESS)
+    parser.add_argument("--cwd", default=os.getcwd(), help="Repository to check for AGENTS.md and .codex/agents/.")
+    parser.add_argument("--json", action="store_true", help="Print the report as JSON.")
+    parser.add_argument(
+        "--update-codex-roles",
+        action="store_true",
+        help="Overwrite outdated, unedited marked role files with the published ones.",
+    )
+    args = parser.parse_args(argv)
+    report = build_report(args)
+    sys.stdout.write(json.dumps(report, indent=2) + "\n" if args.json else render(report))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

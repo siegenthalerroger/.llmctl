@@ -225,7 +225,21 @@ Plan and Code Reviewer are meant to be read-only but keep their shell, so only t
 
 Explore has no shell or search tool there, so it can only read files it is pointed at. An agent gets only the MCP tools its own definition selects from the servers you have configured.
 
-**Codex.** ³ Codex plugins cannot carry agents yet. Each plugin with agents includes them as Codex role files: copy one from `plugins/<plugin>-<version>/com.openai/agents/<agent>.toml` in this repository into your project's `.codex/agents/`. Codex runs the agent with your session's permissions.
+**Codex.** ³ Codex plugins cannot carry agents yet, so every plugin's agents are also published as Codex role files in [codex/agents/](codex/agents/), at a path that does not change between releases. Copy the ones you want into your project's `.codex/agents/`; Codex runs the agent with your session's permissions. Codex keeps its own clone of this marketplace and updates it at startup, so refreshing a role later is one copy (the command is also at the top of each role file):
+
+```sh
+cp ~/.codex/.tmp/marketplaces/llmctl-marketplace/codex/agents/plan.toml .codex/agents/
+```
+
+## Check your install
+
+`llmctl-baseline` includes the `install-doctor` skill. Ask your assistant whether your llmctl plugins are up to date, or run its script yourself, from the project you work in:
+
+```sh
+python3 <plugin directory>/skills/install-doctor/scripts/doctor.py
+```
+
+It reports which plugin versions Claude Code, Codex, Copilot CLI and Pi have installed against the latest here, whether a pasted copy of the always-on instructions or a copied Codex role file is outdated, and which manual steps your setup still needs. It reads your local files and this repository, and sends nothing about your machine anywhere.
 
 ## Edit checks
 
@@ -242,7 +256,7 @@ They run in Claude Code and need `python3` on your PATH (`mermaid-check` also ne
 
 ## Always-on instructions
 
-`llmctl-baseline` carries always-on instructions: its writing and working style. No plugin host loads instruction files from a plugin, so the plugin adds them to each session with a session-start hook instead, together with a short index of its file-specific conventions (documentation and agent-guidance files). The file-specific conventions of `llmctl-python` and `llmctl-ops` are not added this way; their skills load when the assistant judges them relevant. Claude Code runs that hook. In Pi the plugin's [extension](#pi) puts the instructions themselves in the system prompt and runs the hook for the index only. Codex runs it once you have trusted it in `/hooks` ([Codex CLI](#codex-cli)). GitHub Copilot CLI has not been checked yet, and Claude on the web, desktop chat and mobile, ChatGPT and Copilot Chat on github.com run no plugin hooks. Where the hook does not run, copy the plugin's section from [ALWAYS_ON_INSTRUCTIONS.md](ALWAYS_ON_INSTRUCTIONS.md) into your personal settings:
+`llmctl-baseline` carries always-on instructions: its writing and working style. No plugin host loads instruction files from a plugin, so the plugin adds them to each session with a session-start hook instead, together with a short index of its file-specific conventions (documentation and agent-guidance files). The file-specific conventions of `llmctl-python` and `llmctl-ops` are not added this way; their skills load when the assistant judges them relevant. Claude Code runs that hook. In Pi the plugin's [extension](#pi) puts the instructions themselves in the system prompt and runs the hook for the index only. Codex runs it once you have trusted it in `/hooks` ([Codex CLI](#codex-cli)). GitHub Copilot CLI has not been checked yet, and Claude on the web, desktop chat and mobile, ChatGPT and Copilot Chat on github.com run no plugin hooks. Where the hook does not run, copy the plugin's block from [ALWAYS_ON_INSTRUCTIONS.md](ALWAYS_ON_INSTRUCTIONS.md) into your personal settings, including its first and last comment lines: they carry the version, so [install-doctor](#check-your-install) can tell when your copy is out of date.
 
 | Where you work | Paste into |
 | --- | --- |
