@@ -68,7 +68,7 @@ Cycle through these phases based on user input. This is iterative, not linear. I
 
 Run the *Explore* subagent to gather codebase context, analogous existing features to use as implementation templates, and potential blockers or ambiguities. When the task spans multiple independent areas (e.g., frontend + backend, different features, separate repos), launch **2-3 *Explore* subagents in parallel** — one per area — to speed up discovery.
 
-When the task involves external libraries, APIs, infrastructure providers, or any domain requiring up-to-date documentation, launch a *Researcher (Advanced)* subagent in parallel with Explore. The Researcher has access to documentation MCP servers (context7, OpenTofu registry, etc.), web search, and GitHub — use it instead of looking up docs yourself.
+When the task involves external libraries, APIs, infrastructure providers, or any domain requiring up-to-date documentation, launch a *Researcher (Advanced)* subagent in parallel with Explore. The Researcher uses whatever research tools are connected (library documentation, registries, scholarly databases, web search, GitHub) — use it instead of looking up docs yourself.
 
 Update the plan with your findings.
 

@@ -127,10 +127,10 @@ Start a new session after installation. `claude plugin list` should show each pl
 
 Claude Code does not update plugins from a third-party marketplace such as this one unless you turn that on: in `/plugin`, open the **Marketplaces** tab, select `llmctl-marketplace` and turn on auto-update. Updates then arrive during a later session; run `/reload-plugins` to apply them. To update by hand, run `claude plugin update PLUGIN_NAME@llmctl-marketplace`; `claude plugin marketplace update` alone refreshes the listing and leaves installed versions as they are. Setting `DISABLE_AUTOUPDATER` or `DISABLE_UPDATES` also stops plugin updates, unless you set `FORCE_AUTOUPDATE_PLUGINS=1` as well.
 
-`llmctl-baseline` includes the Context7 documentation server, which works without an API key at a lower rate limit. To use your [Context7 key](https://context7.com/dashboard), run `/plugin configure llmctl-baseline@llmctl-marketplace` in a session, or in your shell:
+`llmctl-workflow` includes the Context7 documentation server, which works without an API key at a lower rate limit. To use your [Context7 key](https://context7.com/dashboard), run `/plugin configure llmctl-workflow@llmctl-marketplace` in a session, or in your shell:
 
 ```sh
-echo '{"context7_api_key": "YOUR_KEY"}' | claude plugin configure llmctl-baseline@llmctl-marketplace --values-stdin
+echo '{"context7_api_key": "YOUR_KEY"}' | claude plugin configure llmctl-workflow@llmctl-marketplace --values-stdin
 ```
 
 Claude Code keeps the key in its credential store. Start a new session afterwards. In other assistants the plugin's Context7 server runs without a key; to use one there, add the server yourself with your key in a `CONTEXT7_API_KEY` header.
