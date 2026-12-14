@@ -6,8 +6,9 @@ license: MIT AND CC-BY-SA-4.0
 
 marketplace:
   description: ".llmctl — personal agent steering: coding, research, authoring, ops, and product."
-  # Duplicated: `claude plugin validate` reads `metadata.description`, while APM
-  # emits the top-level `description:`.
+  # Duplicated: Claude Code reads the top-level `description` (validate warns
+  # when it is missing) and accepts `metadata.description` as an alternate
+  # location; APM emits the top-level one.
   metadata:
     description: ".llmctl — personal agent steering: coding, research, authoring, ops, and product."
   owner:
