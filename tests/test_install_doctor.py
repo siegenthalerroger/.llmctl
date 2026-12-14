@@ -10,15 +10,11 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import os
-import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
-from unittest import mock
 
 from llmctl import install_markers
 
@@ -308,99 +304,3 @@ class CodexRolesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-HOOK = ROOT / "packages/baseline/.apm/hooks/scripts/skill-usage-log.py"
-
-
-def run_hook(payload: dict, log: Path) -> subprocess.CompletedProcess:
-    env = {**os.environ, "LLMCTL_SKILL_LOG": str(log)}
-    return subprocess.run(
-        [sys.executable, str(HOOK)],
-        input=json.dumps(payload),
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
-
-
-class SkillUsageTest(unittest.TestCase):
-    """The opt-in hook writes what `doctor.py --usage` reads, and nothing else."""
-
-    def setUp(self) -> None:
-        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.log = self.tmp / "usage.jsonl"
-
-    def test_nothing_is_written_until_the_log_file_exists(self) -> None:
-        run_hook({"hook_event_name": "PostToolUse", "tool_name": "Skill"}, self.log)
-        self.assertFalse(self.log.exists())
-
-    def test_a_skill_call_and_a_slash_command_are_logged_without_arguments(self) -> None:
-        self.log.touch()
-        tool = {
-            "hook_event_name": "PostToolUse",
-            "tool_name": "Skill",
-            "tool_input": {"skill": "llmctl-baseline:troubleshooting", "args": "secret"},
-            "session_id": "s1",
-        }
-        slash = {
-            "hook_event_name": "UserPromptExpansion",
-            "expansion_type": "slash_command",
-            "command_name": "grill-me",
-            "prompt": "/grill-me secret",
-            "session_id": "s1",
-        }
-        for payload in (tool, slash, {"hook_event_name": "PostToolUse", "tool_name": "Bash"}):
-            result = run_hook(payload, self.log)
-            self.assertEqual((result.returncode, result.stdout), (0, ""))
-        lines = [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
-        self.assertEqual(
-            [(r["plugin"], r["skill"], r["via"]) for r in lines],
-            [("llmctl-baseline", "troubleshooting", "model"), (None, "grill-me", "user")],
-        )
-        self.assertNotIn("secret", self.log.read_text(encoding="utf-8"))
-
-    def test_bad_input_never_fails_the_hook(self) -> None:
-        self.log.touch()
-        result = subprocess.run(
-            [sys.executable, str(HOOK)],
-            input="not json",
-            capture_output=True,
-            text=True,
-            env={**os.environ, "LLMCTL_SKILL_LOG": str(self.log)},
-            check=False,
-        )
-        self.assertEqual((result.returncode, result.stdout), (0, ""))
-
-    def test_the_report_flags_unused_and_rare_skills(self) -> None:
-        recent = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-        rows = [
-            {"ts": recent, "skill": "a", "plugin": "p"},
-            {"ts": recent, "skill": "a", "plugin": "p"},
-            {"ts": recent, "skill": "b", "plugin": "p"},
-            {"ts": "2000-01-01T00:00:00Z", "skill": "c", "plugin": "p"},
-        ]
-        self.log.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
-        report = doctor.usage_report(self.log, {"p": ["a", "b", "c"]}, days=30, rare=2)
-        flags = {r["skill"]: (r["uses"], r["flag"]) for r in report["rows"]}
-        self.assertEqual(flags, {"a": (2, ""), "b": (1, "rare"), "c": (0, "never")})
-        self.assertEqual(report["logging_since"], "2000-01-01")
-
-    def test_the_hook_and_the_report_agree_on_the_default_log(self) -> None:
-        spec = importlib.util.spec_from_file_location("skill_usage_log", HOOK)
-        if spec is None or spec.loader is None:
-            raise ImportError(HOOK)
-        hook = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(hook)
-        with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.tmp)}, clear=False):
-            os.environ.pop("LLMCTL_SKILL_LOG", None)
-            self.assertEqual(hook.log_path(), doctor.usage_log_path())
-            self.assertEqual(hook.log_path(), self.tmp / "llmctl" / "skill-usage.jsonl")
-
-    def test_installed_skills_come_from_claude_install_paths(self) -> None:
-        bundle = self.tmp / "cache"
-        write(bundle, "skills/s/SKILL.md", "x")
-        record = {"plugins": {f"p@{MARKET}": [{"version": "1", "installPath": str(bundle)}]}}
-        write(self.tmp, "home/.claude/plugins/installed_plugins.json", json.dumps(record))
-        self.assertEqual(doctor.installed_skills(self.tmp / "home", MARKET), {"p": ["s"]})

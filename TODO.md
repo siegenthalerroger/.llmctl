@@ -341,9 +341,9 @@ As of 2026-10-11 the vendor prompting guides for Claude, GPT-5.x and Gemini 3.x 
 
 ---
 
-## 8 — Consumer Experience and Usage Feedback
+## 8 — Consumer Experience
 
-**Goal:** A consumer of the marketplace can see what exists, what changed and whether their install is current; the owner can see which skills get used, so pruning rests on evidence.
+**Goal:** A consumer of the marketplace can see what exists, what changed and whether their install is current. Which skills get used is the harnesses' to measure (Claude Code's `/skill-doctor`, Copilot's session events), not something these plugins record; the opt-in usage log was dropped in review (2026-12-14).
 
 **Priority: medium.**
 
@@ -352,14 +352,8 @@ As of 2026-10-11 the vendor prompting guides for Claude, GPT-5.x and Gemini 3.x 
 - **Changelog.** Each release tag's annotation records its notes, and every pack rebuilds the marketplace's `CHANGELOG.md` from them ([changelog.py](src/llmctl/changelog.py)): the eight newest releases per plugin. Tags cut before 2026-12-14 have commits-only notes rebuilt from history.
 - **Catalogue.** `CATALOG.md` and `llms.txt` are written from the packed bundles ([catalog.py](src/llmctl/catalog.py)); a harness column is marked only where the bundle carries the copy that harness reads.
 - **Install check.** Baseline's `install-doctor` skill runs a stdlib script that reads each harness's install records, compares versions with the marketplace, and finds outdated pasted always-on blocks and Codex role files by the `llmctl-always-on` / `llmctl-role` markers the packer writes ([install_markers.py](src/llmctl/install_markers.py)). Codex roles also sit at a stable `codex/agents/` path at the marketplace root.
-- **Skill usage.** Baseline's opt-in `skill-usage` hook logs Claude Code skill use (Skill tool and typed slash commands) to `~/.local/state/llmctl/skill-usage.jsonl` once that file exists; `doctor.py --usage` reports it. Checked from a packed bundle with `claude -p --plugin-dir` on 2.1.346.
 
 ### Tasks
 
 - [ ] **8a — Pi changelog, once the package ships an extension.** Pi shows a package changelog only for packages that load at least one extension, and matches `## X.Y.Z` headings against `package.json`'s `version` (Pi 1.10.0, `docs/packages.md` and `getExtensionChangelogUpdates`). The marketplace's `CHANGELOG.md` is grouped per plugin (`## <plugin>`, `### <version>`), so it would not parse. If the generated Pi extension lands, give it a Pi-shaped changelog (one `## <package version>` per marketplace release) and point `pi.changelogPath` at it.
-- [ ] **8b — Skill usage beyond Claude Code.** No other harness has a hook that sees a skill load, but each records it on disk, unverified live (each needs a login to run a session):
-  - Copilot CLI 1.0.125 persists a `skill.invoked` event (name, `pluginName`, `pluginVersion`, `trigger`) in `~/.copilot/session-state/<id>/events.jsonl` (bundled `session-events.schema.json`). The richest signal. **The owner wants `doctor.py --usage` to read it** (decided 2026-12-14). It waits only on a live, logged-in Copilot session to confirm the persisted `skill.invoked` shape: the parser must be written and tested against a real `events.jsonl`, not the schema alone.
-  - Codex 0.177.4 rollouts (`~/.codex/sessions/**/rollout-*.jsonl[.zst]`) carry a `<skill><name>…</name>` item for an explicitly invoked skill; implicit use shows only as a shell read of `SKILL.md`.
-  - Pi 1.10.0 sessions (`~/.pi/agent/sessions/`) show a `read` tool call on `SKILL.md` or a `<skill name=…>` block for `/skill:name`.
-- [ ] **8c — Copilot hook copy.** The packed Copilot hooks now carry `PostToolUse` (matcher `Skill`) and `UserPromptExpansion` entries that Copilot does not use: its tool is `skill` and it has no such event. Its loader passes unknown event names through rather than rejecting them (minified 1.0.125 source), but no plugin hook has been seen to fire on Copilot at all (**3k**). Re-check both together.
-- [ ] **8d — Unverified install details.** VS Code's plugin update behaviour and a "verify it works" step (docs.github.com was unreachable from the session). Codex's marketplace clone path `~/.codex/.tmp/marketplaces/<name>/`, which the role refresh command uses, comes from Codex source (`INSTALLED_MARKETPLACES_DIR`), not documentation. Whether the always-on `SessionStart` hook runs for a plugin synced from claude.ai into a cloud session.
+- [ ] **8b — Unverified install details.** VS Code's plugin update behaviour and a "verify it works" step (docs.github.com was unreachable from the session). Codex's marketplace clone path `~/.codex/.tmp/marketplaces/<name>/`, which the role refresh command uses, comes from Codex source (`INSTALLED_MARKETPLACES_DIR`), not documentation. Whether the always-on `SessionStart` hook runs for a plugin synced from claude.ai into a cloud session.
