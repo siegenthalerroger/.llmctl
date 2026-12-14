@@ -158,6 +158,15 @@ APM will not translate a key per target (microsoft/apm #3324 for `model`, #2483 
 
 A prompt whose name is a skill's name in the same bundle stops the pack, since one would shadow the other.
 
+**Path-scoped instructions reach a plugin consumer only as a one-line index.** No plugin format carries rules that load by file path: Claude plugins have no rules component, Copilot CLI 1.0.125 loads none from `com.github.copilot/rules/`, and Codex and Pi have nothing. What each package's do instead:
+
+| Package | Route | Always-on cost |
+|---|---|---|
+| `baseline` (documentation, meta, troubleshooting) | Its existing SessionStart hook adds each instruction's `description` under a "Path-scoped instructions" heading, on the plugin route only (`PLUGIN_ROOT` or `CLAUDE_PLUGIN_ROOT` set); under `apm install` the harness loads the files natively. Observed reaching the session on Claude Code 2.1.346 | about 230 tokens, taking the injection from about 1,270 to 1,500 (bytes ÷ 4), under Codex's 2,500-token spill threshold |
+| `python`, `ops` (python, helm, tf loaders) | None. Their triggers already sit in the descriptions of the skills they load, which Claude, Copilot, VS Code and Pi show the model; Codex shows names only. A hook per package would add a Codex `/hooks` trust step per plugin and an unverified Copilot surface for about 60 tokens of "load before the first edit" each, so it is not worth it | 0 |
+
+A loader instruction's description therefore has to name the skill it loads and the files it applies to, since on the plugin route the description is all that arrives. Harnesses that run no plugin hook (Pi, chat products) get neither.
+
 Claude Code ignores the Copilot, Codex and Pi paths: root `plugin.json`, `mcp.json`, `com.github.copilot/`, `com.openai/` and `package.json` left `claude plugin validate` passing and the session's agents, skills, commands and MCP servers unchanged (observed 2.1.346).
 
 Each agent copy keeps only the keys its harness reads, rendered from the source keys (`s` is an MCP server, `t` one of its tools):

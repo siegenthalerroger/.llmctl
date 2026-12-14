@@ -225,7 +225,7 @@ They run in Claude Code and need `python3` on your PATH (`mermaid-check` also ne
 
 ## Always-on instructions
 
-`llmctl-baseline` carries always-on instructions: its writing and working style. No plugin host loads instruction files from a plugin, so the plugin adds them to each session with a session-start hook instead. Claude Code runs that hook. Codex runs it once you have trusted it in `/hooks` ([Codex CLI](#codex-cli)). GitHub Copilot CLI has not been checked yet, and Claude on the web, desktop chat and mobile, ChatGPT and Copilot Chat on github.com run no plugin hooks. Where the hook does not run, copy the plugin's section from [ALWAYS_ON_INSTRUCTIONS.md](ALWAYS_ON_INSTRUCTIONS.md) into your personal settings:
+`llmctl-baseline` carries always-on instructions: its writing and working style. No plugin host loads instruction files from a plugin, so the plugin adds them to each session with a session-start hook instead, together with a short index of its file-specific conventions (documentation and agent-guidance files). The file-specific conventions of `llmctl-python` and `llmctl-ops` are not added this way; their skills load when the assistant judges them relevant. Claude Code runs that hook. Codex runs it once you have trusted it in `/hooks` ([Codex CLI](#codex-cli)). GitHub Copilot CLI has not been checked yet, and Claude on the web, desktop chat and mobile, ChatGPT and Copilot Chat on github.com run no plugin hooks. Where the hook does not run, copy the plugin's section from [ALWAYS_ON_INSTRUCTIONS.md](ALWAYS_ON_INSTRUCTIONS.md) into your personal settings:
 
 | Where you work | Paste into |
 | --- | --- |
