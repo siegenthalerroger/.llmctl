@@ -32,15 +32,18 @@ Relay the report grouped as the script prints it, then the manual steps as a sho
 
 ## Beyond the script
 
-The script checks what can be told from files alone; it is not a complete inventory. Its **Leftovers and stray copies** section covers:
-- cached plugin versions, plugin data and settings entries the harnesses kept for plugins no longer installed;
-- skills, agents and commands in user or project folders (`~/.claude/skills`, `.agents/skills`, `.github/agents` and the like) that share a name with one an installed plugin carries.
+The script checks what can be told from files and from each CLI's `--version`; it is not a complete inventory. Besides versions and copies it reports:
+- **Marketplace and updates:** per harness, whether the registered source is the published repository or a fork, old URL, local path or pinned ref; whether auto-update is on; how far the harness's marketplace clone is behind; and the harness version.
+- **Prerequisites:** a harness older than a feature a bundle uses; a hook's interpreter or tool not on PATH; hooks switched off by `LLMCTL_HOOKS_OFF`; Codex plugin hooks never trusted or switched off in `/hooks`; an MCP launcher (`gh`, `npx`, `uvx`) not on PATH; a plugin's MCP server also defined by hand; Claude Code plugin options with no value (never their values).
+- **Leftovers and stray copies:** cached versions, plugin data and settings entries the harnesses kept for plugins no longer installed, and skills, agents or commands outside the plugins that share a name with a plugin's.
 
-A name match there is a lead, not proof: open the file and check whether it is a copy of llmctl's before calling it one. Look further when the symptoms point elsewhere, and report what you find in the same terms (what, where, a suggested fix):
-- an older `apm install` of these packages (`~/.apm/`, or rules and agents it deployed into a harness's folders);
-- a marketplace added twice under different names;
-- a hook or MCP server from these plugins configured by hand as well;
-- anything else that looks like llmctl content outside the plugin directories.
+A name match is a lead, not proof: open the file before calling it a copy of llmctl's. The script prints a **Not checked** section for what it could not establish on this machine. Check these by hand, and report what you find in the same terms (what, where, a suggested fix):
+- whether a Codex hook trusted earlier has since been modified (`/hooks` marks it);
+- on macOS, whether a sensitive Claude Code plugin option is set (`/plugin configure <plugin>@<marketplace>` shows it without the value);
+- duplicate MCP servers in Copilot CLI's project files (`.mcp.json`, `.github/mcp.json`);
+- whether Copilot CLI's global `autoUpdate` setting or `COPILOT_AUTO_UPDATE` affects a marketplace you added;
+- resources switched off with `pi config`;
+- an older `apm install` of these packages (`~/.apm/`, or rules and agents it deployed into a harness's folders), a marketplace added twice under different names, and anything else that looks like llmctl content outside the plugin directories.
 
 ## Where no script can run
 

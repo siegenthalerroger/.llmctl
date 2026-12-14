@@ -9,7 +9,14 @@ Reads, and changes nothing unless --update-codex-roles is given:
   - leftovers: cached versions, plugin data and settings entries a harness
     kept for plugins it no longer has, and skills, agents or commands outside
     the plugins that share a name with one an installed plugin carries
-  - the manual steps each installed harness still needs
+  - per harness: the registered marketplace source (published repository,
+    fork, local path, pinned ref), auto-update, how far its marketplace clone
+    is behind, and its CLI version against the features the bundles use
+  - prerequisites: hook interpreters and tools, LLMCTL_HOOKS_OFF, Codex hook
+    approval, MCP launchers, MCP servers also defined by hand, and Claude Code
+    plugin options without a value (never the values themselves)
+  - the manual steps each installed harness still needs; and, under Not checked,
+    what could not be established here
 
 The latest versions come from the marketplace on GitHub (one read-only GET per
 file), or from a local clone with --source PATH, or, offline, from the clones
@@ -27,6 +34,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -507,14 +515,15 @@ def manual_steps(report: Dict[str, Any]) -> List[str]:
     steps = []
     harness = report["harnesses"]
     market = report["marketplace"]
-    claude = harness["Claude Code"]
-    if claude["installs"] and not claude["meta"].get("autoUpdate"):
+    updates = report["marketplace_state"]["auto_update"]
+    claude = updates.get("Claude Code", "")
+    if harness["Claude Code"]["installs"] and not claude.startswith("on"):
         steps.append(
-            f"Claude Code: auto-update is off for {market}; turn it on in /plugin > Marketplaces, "
-            f"or update with `claude plugin update <plugin>@{market}`."
+            f"Claude Code: auto-update is {claude or 'off'}; "
+            + ("unset that variable or " if "is set" in claude else "turn it on in /plugin > Marketplaces, or ")
+            + f"update with `claude plugin update <plugin>@{market}`."
         )
-    copilot = harness["Copilot CLI"]
-    if copilot["installs"] and not copilot["meta"].get("autoUpdate"):
+    if harness["Copilot CLI"]["installs"] and not updates.get("Copilot CLI", "").startswith("on"):
         steps.append(
             f'Copilot CLI: add "autoUpdate": true to extraKnownMarketplaces.{market} in '
             f"~/.copilot/settings.json, or run `copilot plugin update --all`."
@@ -800,6 +809,342 @@ def mcp_launchers(harnesses: Dict[str, Any], environ: Dict[str, str]) -> List[Di
     return found
 
 
+# --- Marketplace source, updates and harness versions ---------------------------------
+
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+DEFAULT_REFS = {"", "main", "HEAD"}
+NOT_CHECKED = "not checked"
+
+
+def _toml_section(text: str, header: str) -> Dict[str, str]:
+    """The `key = "value"` / `key = true` pairs of one TOML table, without a TOML parser.
+
+    Python 3.9 has no tomllib; these sections hold only flat strings and booleans.
+    """
+    match = re.search(r"^\[" + re.escape(header) + r"\]\s*\n(.*?)(?=^\[|\Z)", text, re.M | re.S)
+    pairs = {}
+    for line in (match[1] if match else "").splitlines():
+        kv = re.match(r'^\s*([\w-]+)\s*=\s*(?:"([^"]*)"|(\w+))', line)
+        if kv:
+            pairs[kv[1]] = kv[2] if kv[2] is not None else kv[3]
+    return pairs
+
+
+def classify_source(kind: str, where: str, ref: str, slug: Optional[Tuple[str, str]]) -> Dict[str, str]:
+    """Whether a registered marketplace source is the published repository, and what it follows.
+
+    `kind` is github, git or a local kind; `where` the repo slug, URL or path.
+    """
+    published = f"{slug[0]}/{slug[1]}".lower() if slug else ""
+    if kind in ("directory", "file", "local", "path"):
+        state = "a local path, which never receives the published releases"
+    else:
+        found = re.search(r"github\.com[/:]([^/]+/[^/#?@]+?)(?:\.git)?/?$", where) if kind != "github" else None
+        repo = (where if kind == "github" else (found[1] if found else where)).lower()
+        state = "the published repository" if published and repo == published else (
+            f"{where}, not the published {published or 'repository'} (a fork or an old URL?)"
+        )
+    if ref and ref not in DEFAULT_REFS and "published" in state:
+        state += (
+            f", pinned to commit {ref[:12]}: it never moves" if SHA_RE.match(ref)
+            else f", pinned to ref {ref}: it moves only if that ref does"
+        )
+    return {"source": where, "ref": ref, "state": state}
+
+
+def marketplace_sources(home: Path, market: str, slug: Optional[Tuple[str, str]]) -> Dict[str, Dict[str, str]]:
+    """Per harness, the registered source of this marketplace and what it follows.
+
+    Claude Code and Copilot CLI record `source` objects ({source: github|git|directory,
+    repo|url|path, ref}); Codex a `[marketplaces.<name>]` table (source_type, source,
+    ref); Pi a package source (`git:host/owner/repo@ref` or a path).
+    """
+    found: Dict[str, Dict[str, str]] = {}
+    for harness, records in (
+        ("Claude Code", [
+            ((read_json(home / ".claude" / "settings.json") or {}).get("extraKnownMarketplaces") or {}).get(market),
+            ((read_json(_claude_root(home) / "known_marketplaces.json") or {}).get(market)),
+        ]),
+        ("Copilot CLI", [
+            ((read_json(home / ".copilot" / "settings.json") or {}).get("extraKnownMarketplaces") or {}).get(market),
+        ]),
+    ):
+        entry = next((r for r in records if r and r.get("source")), None)
+        if entry:
+            src = entry["source"]
+            kind = str(src.get("source", ""))
+            where = str(src.get("repo") or src.get("url") or src.get("path") or "")
+            found[harness] = classify_source(kind, where, str(src.get("ref") or ""), slug)
+    try:
+        config = (codex_home(home) / "config.toml").read_text(encoding="utf-8")
+    except OSError:
+        config = ""
+    codex = _toml_section(config, f"marketplaces.{market}")
+    if codex.get("source"):
+        found["Codex"] = classify_source(codex.get("source_type", "git"), codex["source"], codex.get("ref", ""), slug)
+    settings = read_json(home / ".pi" / "agent" / "settings.json") or {}
+    for entry in settings.get("packages") or []:
+        source = str(entry if isinstance(entry, str) else (entry or {}).get("source", ""))
+        if not slug or slug[1] not in source:
+            continue
+        if source.startswith("git:"):
+            where, _, ref = source[4:].partition("@")
+            found["Pi"] = classify_source("git", "https://" + where, ref, slug)
+        else:
+            found["Pi"] = classify_source("path", source, "", slug)
+    return found
+
+
+def auto_update(home: Path, market: str, environ: Dict[str, str]) -> Dict[str, str]:
+    """Per harness, whether this marketplace's plugins update on their own."""
+    out: Dict[str, str] = {}
+    claude_entry = ((read_json(home / ".claude" / "settings.json") or {}).get("extraKnownMarketplaces") or {}).get(market)
+    known = (read_json(_claude_root(home) / "known_marketplaces.json") or {}).get(market)
+    if claude_entry is not None or known is not None:
+        claude_entry, known = claude_entry or {}, known or {}
+        on = claude_entry.get("autoUpdate", known.get("autoUpdate", False))
+        blocked = [v for v in ("DISABLE_UPDATES", "DISABLE_AUTOUPDATER", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC") if environ.get(v)]
+        if blocked and environ.get("FORCE_AUTOUPDATE_PLUGINS") != "1":
+            out["Claude Code"] = f"off: {', '.join(blocked)} is set (FORCE_AUTOUPDATE_PLUGINS=1 overrides it)"
+        else:
+            out["Claude Code"] = "on" if on else "off (the default for a third-party marketplace)"
+    copilot_entry = ((read_json(home / ".copilot" / "settings.json") or {}).get("extraKnownMarketplaces") or {}).get(market)
+    if copilot_entry is not None:
+        out["Copilot CLI"] = "on" if copilot_entry.get("autoUpdate") else "off (the default for a marketplace you added)"
+    try:
+        config = (codex_home(home) / "config.toml").read_text(encoding="utf-8")
+    except OSError:
+        config = ""
+    codex = _toml_section(config, f"marketplaces.{market}")
+    if codex:
+        ref = codex.get("ref", "")
+        out["Codex"] = (
+            f"off: pinned to commit {ref[:12]}, so the startup upgrade does nothing" if SHA_RE.match(ref)
+            else "on: Codex upgrades git marketplaces when it starts"
+        )
+    if (home / ".pi" / "agent" / "settings.json").is_file() and "Pi" not in out:
+        out["Pi"] = "none: Pi only reports updates at startup; `pi update --extensions` installs them"
+    return out
+
+
+def clone_freshness(home: Path, market: str, slug: Optional[Tuple[str, str]], latest: Optional["Latest"], environ: Dict[str, str]) -> Dict[str, str]:
+    """Per harness, how the plugin versions in its marketplace clone compare with the published ones."""
+    if not latest:
+        return {}
+    clones: Dict[str, List[Path]] = {
+        "Claude Code": [Path(str(((read_json(_claude_root(home) / "known_marketplaces.json") or {}).get(market) or {}).get("installLocation") or "/nonexistent"))],
+        "Codex": [codex_home(home) / ".tmp" / "marketplaces" / market],
+    }
+    if slug:
+        cache = Path(environ.get("COPILOT_CACHE_HOME") or home / ".cache" / "copilot") / "marketplaces"
+        clones["Copilot CLI"] = [cache / f"{slug[0]}-{slug[1]}", *sorted((cache / "_pinned").glob(f"{slug[0]}-{slug[1]}-*"))]
+        clones["Pi"] = [home / ".pi" / "agent" / "git" / "github.com" / slug[0] / slug[1]]
+    out = {}
+    for harness, paths in clones.items():
+        clone = next((c for c in paths if (c / ".claude-plugin" / "marketplace.json").is_file()), None)
+        if clone is None:
+            continue
+        listed = {str(x.get("name")): str(x.get("version", "")) for x in (read_json(clone / ".claude-plugin" / "marketplace.json") or {}).get("plugins") or []}
+        behind = sorted(n for n, v in listed.items() if n in latest.plugins and version_key(v) < version_key(latest.plugins[n]))
+        out[harness] = f"{len(behind)} plugin(s) behind the published versions ({', '.join(behind)})" if behind else "current"
+    return out
+
+
+VERSION_COMMANDS = {
+    "Claude Code": ["claude", "--version"],
+    "Codex": ["codex", "--version"],
+    "Copilot CLI": ["copilot", "version"],
+    "Pi": ["pi", "--version"],
+}
+
+
+def harness_version(harness: str, environ: Dict[str, str]) -> Optional[str]:
+    """The installed CLI's version, from its own --version output; None when it is not on PATH."""
+    command = VERSION_COMMANDS[harness]
+    if not shutil.which(command[0], path=environ.get("PATH")):
+        return None
+    try:
+        out = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False, env=environ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    match = re.search(r"(\d+\.\d+\.\d+)", out)
+    return match[1] if match else None
+
+
+def required_versions(harness: str, bundle: Path, pi_extensions: List[str]) -> List[Tuple[str, str]]:
+    """(minimum version, feature) the installed bundle relies on in `harness`.
+
+    Each minimum is the first release the vendor's changelog or source shows the
+    feature in: Claude Code userConfig 2.1.83 and dependencies 2.1.110 (the first
+    changelog mention), Codex plugin hooks from the root manifest 0.146.0, Pi
+    extensions registering MCP servers 0.99.0.
+    """
+    needs = []
+    if harness == "Claude Code":
+        manifest = read_json(bundle / ".claude-plugin" / "plugin.json") or {}
+        if manifest.get("userConfig"):
+            needs.append(("2.1.83", "plugin options (userConfig)"))
+        if manifest.get("dependencies"):
+            needs.append(("2.1.110", "plugin dependencies"))
+    elif harness == "Codex":
+        root = read_json(bundle / "plugin.json") or {}
+        if ((root.get("extensions") or {}).get("com.openai") or {}).get("hooks"):
+            needs.append(("0.146.0", "plugin hooks from the root manifest"))
+    elif harness == "Pi" and pi_extensions:
+        needs.append(("0.99.0", "extensions that register MCP servers"))
+    return needs
+
+
+def version_findings(harnesses: Dict[str, Any], environ: Dict[str, str]) -> Tuple[Dict[str, str], List[Dict[str, str]]]:
+    versions: Dict[str, str] = {}
+    found = []
+    for harness, data in harnesses.items():
+        if not data["installs"]:
+            continue
+        version = harness_version(harness, environ)
+        versions[harness] = version or f"{NOT_CHECKED}: `{VERSION_COMMANDS[harness][0]}` is not on PATH or printed no version"
+        if not version:
+            continue
+        needed = set()
+        for row in data["installs"]:
+            needed.update(required_versions(harness, Path(row.get("path") or ""), data["meta"].get("extensions") or []))
+        for minimum, feature in sorted(needed):
+            if version_key(version) < version_key(minimum):
+                found.append(_problem(
+                    f"{harness} {version} is older than {minimum}, which {feature} need",
+                    Path(shutil.which(VERSION_COMMANDS[harness][0], path=environ.get("PATH")) or ""),
+                    f"update {harness}; until then that part of the plugin does not work there",
+                ))
+    return versions, found
+
+
+# --- MCP and hook state outside the bundles ------------------------------------------
+
+
+def user_mcp_servers(home: Path, cwd: Path) -> Dict[str, Dict[Path, set]]:
+    """Per harness, the MCP servers defined by hand, by file."""
+    def names(path: Path, *keys: str) -> set:
+        data = read_json(path) or {}
+        for key in keys[:-1]:
+            data = (data.get(key) or {}) if isinstance(data, dict) else {}
+        return set((data.get(keys[-1]) or {}) if isinstance(data, dict) else {})
+
+    def toml_servers(path: Path) -> set:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            return set()
+        return {m[1] for m in re.findall(r'^\[mcp_servers\.("?)([^"\]\.]+)\1\]', text, re.M)}
+
+    claude_json = home / ".claude.json"
+    return {
+        "Claude Code": {
+            claude_json: names(claude_json, "mcpServers") | names(claude_json, "projects", str(cwd), "mcpServers"),
+            cwd / ".mcp.json": names(cwd / ".mcp.json", "mcpServers"),
+        },
+        "Codex": {
+            codex_home(home) / "config.toml": toml_servers(codex_home(home) / "config.toml"),
+            cwd / ".codex" / "config.toml": toml_servers(cwd / ".codex" / "config.toml"),
+        },
+        "Copilot CLI": {home / ".copilot" / "mcp-config.json": names(home / ".copilot" / "mcp-config.json", "mcpServers")},
+        "Pi": {
+            home / ".pi" / "agent" / "mcp.json": names(home / ".pi" / "agent" / "mcp.json", "mcpServers"),
+            cwd / ".pi" / "mcp.json": names(cwd / ".pi" / "mcp.json", "mcpServers"),
+        },
+    }
+
+
+def duplicate_servers(home: Path, cwd: Path, harnesses: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Plugin MCP servers also defined by hand in the same harness."""
+    found = []
+    by_hand = user_mcp_servers(home, cwd)
+    for harness, data in harnesses.items():
+        for row in data["installs"]:
+            servers = (read_json(Path(row.get("path") or "") / ".mcp.json") or {}).get("mcpServers") or {}
+            for name in sorted(servers):
+                variants = {name, re.sub(r"[^A-Za-z0-9_-]", "_", name)}
+                for path, defined in by_hand.get(harness, {}).items():
+                    if variants & defined:
+                        fix = (
+                            "intended if you added it to configure the server (Pi uses your entry); otherwise remove it"
+                            if harness == "Pi"
+                            else "remove one: the two definitions compete, and which one wins depends on the harness"
+                        )
+                        found.append(_problem(
+                            f"{harness}: {row['plugin']}'s MCP server {name} is also defined by hand", path, fix
+                        ))
+    return found
+
+
+def claude_options(home: Path, market: str, harnesses: Dict[str, Any], platform: str) -> Tuple[List[Dict[str, str]], List[str]]:
+    """Plugin options (userConfig) Claude Code has no value for. Never reads out a value.
+
+    Non-sensitive values sit in settings.json `pluginConfigs`; sensitive ones in
+    the macOS Keychain or, elsewhere, `~/.claude/.credentials.json` `pluginSecrets`.
+    """
+    found, unchecked = [], []
+    settings = read_json(home / ".claude" / "settings.json") or {}
+    secrets = (read_json(home / ".claude" / ".credentials.json") or {}).get("pluginSecrets") or {}
+    for row in harnesses["Claude Code"]["installs"]:
+        key = f"{row['plugin']}@{market}"
+        options = (read_json(Path(row.get("path") or "") / ".claude-plugin" / "plugin.json") or {}).get("userConfig") or {}
+        configured = ((settings.get("pluginConfigs") or {}).get(key) or {}).get("options") or {}
+        for option, spec in sorted(options.items()):
+            spec = spec or {}
+            if spec.get("sensitive"):
+                if bool((secrets.get(key) or {}).get(option)):
+                    continue
+                if platform == "darwin":
+                    unchecked.append(f"Claude Code: whether {key} option {option} is set (macOS keeps it in the Keychain)")
+                    continue
+            elif option in configured:
+                continue
+            optional = "default" in spec
+            found.append(_problem(
+                f"Claude Code: {row['plugin']} option {option} has no value" + (" (it has a default, so this is optional)" if optional else ""),
+                home / ".claude" / "settings.json",
+                f"set it with `/plugin configure {key}` if you want it",
+            ))
+    return found, unchecked
+
+
+def codex_hook_trust(home: Path, market: str, harnesses: Dict[str, Any]) -> Tuple[List[Dict[str, str]], List[str]]:
+    """Codex plugin hooks never approved in /hooks, or switched off there.
+
+    State sits in config.toml under `[hooks.state."<plugin>@<market>:<hooks file>:<event>:<i>:<j>"]`.
+    Whether an approved hook has since been modified needs Codex's own hash of the
+    declaration and the bundle, which is not reproduced here.
+    """
+    found, unchecked = [], []
+    try:
+        config = (codex_home(home) / "config.toml").read_text(encoding="utf-8")
+    except OSError:
+        config = ""
+    for row in harnesses["Codex"]["installs"]:
+        bundle = Path(row.get("path") or "")
+        root = read_json(bundle / "plugin.json") or {}
+        hooks_path = ((root.get("extensions") or {}).get("com.openai") or {}).get("hooks")
+        if not hooks_path or row.get("enabled") is False:
+            continue
+        prefix = f"{row['plugin']}@{market}:"
+        states = {
+            key: _toml_section(config, f'hooks.state."{key}"')
+            for key in re.findall(r'^\[hooks\.state\."(' + re.escape(prefix) + r'[^"]+)"\]', config, re.M)
+        }
+        if not states or not any(s.get("trusted_hash") for s in states.values()):
+            found.append(_problem(
+                f"Codex: {row['plugin']}'s hooks have never been trusted, so none of them run",
+                codex_home(home) / "config.toml",
+                "open /hooks in a Codex session and trust them",
+            ))
+        for key, state in sorted(states.items()):
+            if state.get("enabled") == "false":
+                found.append(_problem(f"Codex: hook {key} is switched off in /hooks", codex_home(home) / "config.toml", "switch it back on in /hooks if you want it"))
+        if any(s.get("trusted_hash") for s in states.values()):
+            unchecked.append(f"Codex: whether {row['plugin']}'s trusted hooks were modified since (open /hooks; a modified hook is marked there)")
+    return found, unchecked
+
+
 def build_report(args: argparse.Namespace) -> Dict[str, Any]:
     home, cwd = Path(args.home).expanduser(), Path(args.cwd)
     latest, notes = find_latest(args, home)
@@ -839,9 +1184,28 @@ def build_report(args: argparse.Namespace) -> Dict[str, Any]:
         "always_on": always_on,
         "roles": roles,
     }
-    report["manual_steps"] = manual_steps(report)
     environ = dict(os.environ)
-    report["prerequisites"] = hook_prerequisites(harnesses, environ) + mcp_launchers(harnesses, environ)
+    options, options_unchecked = claude_options(home, market, harnesses, sys.platform)
+    trust, trust_unchecked = codex_hook_trust(home, market, harnesses)
+    versions, too_old = version_findings(harnesses, environ)
+    report["marketplace_state"] = {
+        "source": marketplace_sources(home, market, slug),
+        "auto_update": auto_update(home, market, environ),
+        "clone": clone_freshness(home, market, slug, latest, environ),
+        "harness_version": versions,
+    }
+    report["prerequisites"] = (
+        too_old
+        + hook_prerequisites(harnesses, environ)
+        + trust
+        + mcp_launchers(harnesses, environ)
+        + duplicate_servers(home, cwd, harnesses)
+        + options
+    )
+    report["manual_steps"] = manual_steps(report)
+    report["not_checked"] = options_unchecked + trust_unchecked + [
+        f"{h}: harness version ({v})" for h, v in versions.items() if v.startswith(NOT_CHECKED)
+    ]
     report["problems"] = (
         leftover_installs(home, market, harnesses)
         + stray_copies(home, cwd, harnesses)
@@ -872,10 +1236,24 @@ def render(report: Dict[str, Any]) -> str:
     if not report["roles"]:
         out.append("  no marked role file in .codex/agents/ here or in CODEX_HOME/agents/")
     out += [f"  {r['file']}: {r['plugin']} {r['version']} (latest {r['latest']}: {r['state']})" for r in report["roles"]]
+    state = report["marketplace_state"]
+    out.append("\nMarketplace and updates")
+    harnesses_seen = sorted(set(state["source"]) | set(state["auto_update"]) | set(state["harness_version"]))
+    for name in harnesses_seen:
+        source = state["source"].get(name, {}).get("state", "no registered source found")
+        out.append(f"  {name}: source {source}")
+        out.append(f"    auto-update: {state['auto_update'].get(name, NOT_CHECKED)}")
+        out.append(f"    marketplace clone: {state['clone'].get(name, NOT_CHECKED + ' (no clone found)')}")
+        if name in state["harness_version"]:
+            out.append(f"    {name} version: {state['harness_version'][name]}")
+    if not harnesses_seen:
+        out.append("  no harness has this marketplace registered")
     out.append("\nPrerequisites")
     out += [f"  - {p['what']}: {p['where']} ({p['fix']})" for p in report["prerequisites"]] or ["  none missing"]
     out.append("\nLeftovers and stray copies")
     out += [f"  - {p['what']}: {p['where']} ({p['fix']})" for p in report["problems"]] or ["  none found"]
+    out.append("\nNot checked")
+    out += [f"  - {n}" for n in report["not_checked"]] or ["  nothing"]
     out.append("\nManual steps")
     out += [f"  - {s}" for s in report["manual_steps"]] or ["  none"]
     return "\n".join(out) + "\n"
