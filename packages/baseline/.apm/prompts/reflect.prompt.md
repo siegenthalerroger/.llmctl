@@ -1,7 +1,6 @@
 ---
 name: "reflect"
 description: "Reflects on the current conversation and folds what it taught back into the steering files that produced the behaviour, tracing a file installed from a plugin marketplace to the source it was packed from. Use when asked to self-improve, capture a lesson or stop a mistake from recurring after a conversation went wrong. Not for editing an installed copy — every fix goes to the source."
-agent: agent
 argument-hint: "optional: the mistake or lesson to capture"
 ---
 

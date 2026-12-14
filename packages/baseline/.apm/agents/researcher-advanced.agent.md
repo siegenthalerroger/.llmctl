@@ -7,8 +7,6 @@ reasoning-effort: high
 # Claude Code fields
 model: sonnet
 effort: high
-# VS Code fields — dropped from the Copilot copy; a non-empty `agents:` keeps Copilot delegation (TODO 3m)
-argument-hint: "State the decision the research must inform, which sources to prioritise, and the deliverable"
 # Metadata fields — the packer renders `models` for Copilot CLI and Codex
 metadata:
   models:
