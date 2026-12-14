@@ -58,7 +58,6 @@ GOVERNED: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             f"{STEERING}/references/provenance.md",
             f"{STEERING}/references/agent-guide.md",
             f"{STEERING}/references/agent-frontmatter.md",
-            f"{STEERING}/references/agent-handoff.md",
             f"{STEERING}/references/agent-patterns.md",
             f"{STEERING}/references/agent-subagent.md",
             f"{STEERING}/references/agent-tools.md",

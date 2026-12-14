@@ -5,7 +5,7 @@ metadata:
       - url: "https://github.com/github/awesome-copilot/blob/main/instructions/prompt.instructions.md"
         license: MIT
         fidelity: partly-derived
-        took: "The opening sentence, the Scope and Principles audience and goals, the name/model/tools/argument-hint field descriptions, the quoting and metadata-preservation guidelines, the action-named filename rule, the missing-context handling bullets and the Instruction Tone and Style rules, under the upstream section headings."
+        took: "The opening sentence, the Scope and Principles audience and goals, the model and argument-hint field descriptions, the quoting and metadata-preservation guidelines, the action-named filename rule, the missing-context handling bullets and the Instruction Tone and Style rules, under the upstream section headings."
 ---
 
 # Prompt Files Guidelines
@@ -59,12 +59,12 @@ For longer prompts, order sections by priority so truncation or skimming loses t
 ## Authority and Trust Boundaries
 
 - Treat the prompt body as the governing instruction for the requested task
-- Treat `${selection}`, pasted text, retrieved docs, tool output, and attachments as task input or reference context unless the prompt explicitly says otherwise
+- Treat pasted text, retrieved docs, tool output, and attachments as task input or reference context unless the prompt explicitly says otherwise
 - Keep durable project policy out of prompt files when a higher-authority instruction or skill can own it instead
 
 ## Frontmatter Fields
 
-**Copilot authoring baseline: CLI.** New Copilot workflows use skills. VS Code loads `*.prompt.md` files only in its Local harness, deprecated since 1.146 and removed in February 2027; the Copilot harness, the default since 1.143, loads none and converts prompts to skills with `disable-model-invocation: true` ([migrate customizations](https://github.com/microsoft/vscode-docs/blob/main/docs/agents/run/migrate-customizations.md)). The VS Code-only keys below therefore have an end date. The CLI reads prompts only through the `claude` target's `.claude/commands/` output; VS Code-only fields below are compatibility documentation, not fields to add for new CLI behavior. Keep existing fields valid on another deployed target. Per-target validity and survival: [runtime matrix](./frontmatter-deploy.md#the-matrix).
+**Copilot authoring baseline: CLI.** New Copilot workflows use skills. VS Code's Copilot harness loads no `*.prompt.md` file; VS Code's migration turns one into a skill with `disable-model-invocation: true` ([migrate customizations](https://github.com/microsoft/vscode-docs/blob/main/docs/agents/run/migrate-customizations.md)). Prompts reach Claude Code as commands, the Copilot CLI through the `claude` target's `.claude/commands/` output, and Pi as prompt templates. Per-target validity and survival: [runtime matrix](./frontmatter-deploy.md#the-matrix).
 
 Every prompt file carries YAML frontmatter with the following fields:
 
@@ -72,34 +72,30 @@ Every prompt file carries YAML frontmatter with the following fields:
 
 | Field           | Required    | Valid on | Description |
 | --------------- | ----------- | -------- | ----------- |
-| `description`   | Recommended | VS Code, Claude | Populates the slash-command menu entry: naming-first, action-oriented, single sentence starting with a verb. Same discovery craft as skill descriptions (see [the router, section 3](../SKILL.md#3-description-craft--all-four-types)), even though prompts compete with fewer siblings |
-| `name`          | Optional    | VS Code | The name shown after typing `/` in chat. A discriminating name is the cheapest routing lever. Defaults to the filename. Claude commands take their name from the filename and do not accept this key |
-| `agent`         | Optional (VS Code Local compatibility) | VS Code | The agent to use: `ask`, `agent`, `plan`, or a custom agent name. Defaults to the current agent. Claude also has an `agent` key, but it names the subagent type for `context: fork`, a different meaning |
-| `model`         | Optional    | VS Code, Claude | The language model to use. Defaults to the currently selected model |
-| `tools`         | Optional    | VS Code | List of tool/tool set names available for this prompt; restricts availability. Claude's `allowed-tools` only pre-approves listed tools and restricts nothing; Claude's restriction is `disallowed-tools`, which APM drops |
-| `argument-hint` | Optional    | VS Code, Claude, Copilot CLI | Hint text shown in chat input to guide user interaction |
+| `description`   | Recommended | Claude, Copilot CLI, Pi | Populates the slash-command menu entry: naming-first, action-oriented, single sentence starting with a verb. Same discovery craft as skill descriptions (see [the router, section 3](../SKILL.md#3-description-craft--all-four-types)), even though prompts compete with fewer siblings |
+| `name`          | Required here | none | The frontmatter gate requires it on every steering file, but no target reads it on a prompt: Claude, the Copilot CLI and Pi name the command after the file. Keep it equal to the file stem |
+| `model`         | Optional    | Claude | The language model to use. Defaults to the currently selected model |
+| `argument-hint` | Optional    | Claude, Copilot CLI, Pi | Hint text shown in chat input to guide user interaction |
 | `input`         | Optional    | APM only (deployer input) | Names for Claude `arguments`. APM rewrites `${input:name}` to `$name` only for names listed here; see [Input and Context Handling](#input-and-context-handling) |
 | `license` | Conditional | repo convention | SPDX id of **this** file. Omit to take the repo default for its path (`*.md` is CC-BY-SA-4.0); declare it only where an upstream obligation the default cannot satisfy forces another licence. Claude Code's schema allows it, but APM's Claude-command allowlist does not, so `apm install` drops it with a dropped-keys warning (case 2, stripped); `apm pack` keeps it |
 | `metadata.provenance` | Optional | repo convention | Provenance; convention owned by [provenance.md](./provenance.md). Handled like `license`: dropped from the installed Claude command, kept in the packed bundle, which is what the generated notices are read from |
 
-Claude Code commands accept the skill frontmatter schema except `name` and `paths`; which keys survive APM is in the matrix.
+`agent` and `tools` were prompt keys of VS Code's removed Local harness; no remaining target reads them (Claude's `agent` names the subagent for `context: fork`, a different meaning). Claude Code commands accept the skill frontmatter schema except `name` and `paths`; which keys survive APM is in the matrix.
 
 **No harness has a `skills:` key on a prompt.** Bind a skill by linking it by relative path in the body and telling the reader to load it first.
 
 ### Guidelines
 
 - Use consistent quoting (single quotes recommended) and keep one field per line for readability and version control clarity
-- If `tools` are specified, the default agent becomes `agent` (VS Code)
-- Be explicit about `agent` when tool requirements or side effects matter; do not rely on implicit escalation
 - Preserve any additional metadata (`language`, `tags`, `visibility`, etc.) required by your organization
 
 ## Cross-Tool Compatibility (Copilot + Claude Code)
 
-Prompt files serve GitHub Copilot in VS Code (as "Prompts") and Claude Code (as "Commands"). Both expose them as user-invocable slash commands. Codex still supports [deprecated custom prompts](https://learn.chatgpt.com/docs/custom-prompts) in its local `~/.codex/prompts/` directory, with `description` and `argument-hint` frontmatter. APM does not deploy prompts to Codex. Keep the native valid fields distinct from that deployment gap; use a skill for workflows this repository must distribute to Codex through APM.
+Prompt files serve Claude Code as commands, which the Copilot CLI also reads from `.claude/commands/`, and Pi as prompt templates. All three expose them as user-invocable slash commands. Codex still supports [deprecated custom prompts](https://learn.chatgpt.com/docs/custom-prompts) in its local `~/.codex/prompts/` directory, with `description` and `argument-hint` frontmatter. APM does not deploy prompts to Codex. Keep the native valid fields distinct from that deployment gap; use a skill for workflows this repository must distribute to Codex through APM.
 
 Whether a key works is decided by harness spec, deployer and author intent; [frontmatter-deploy.md](./frontmatter-deploy.md) owns the model, the matrix and APM's command allowlist. For prompts:
 
-- **Author every key valid on a deployed target, even where APM drops it.** `name` and `tools` are dropped for Claude commands but valid for VS Code: keep them.
+- **Author every key valid on a deployed target, even where APM drops it.** The matrix names which ones it drops.
 - **Restate each stripped key's behavioral intent in the body**: the tools the task needs, when to confirm, and the skill to load first. Prose does not enforce tool permissions or invocation controls; see [graceful degradation](./frontmatter-deploy.md#degrade-gracefully).
 
 > [!NOTE]
@@ -107,28 +103,28 @@ Whether a key works is decided by harness spec, deployer and author intent; [fro
 
 ## File Naming and Placement
 
-- Use kebab-case filenames ending with `.prompt.md`. In this repository the source lives in `packages/<package>/.apm/prompts/`; APM deploys it to `.github/prompts/` and `.claude/commands/`. Outside APM, VS Code's workspace default is `.github/prompts/`.
+- Use kebab-case filenames ending with `.prompt.md`. In this repository the source lives in `packages/<package>/.apm/prompts/`; APM deploys it to `.claude/commands/`, and for the `copilot` target to `.github/prompts/`, which the CLI is not established to load.
 - Provide a short filename that communicates the action (for example, `generate-readme.prompt.md` rather than `prompt1.prompt.md`).
 
 ## Input and Context Handling
 
 ### Variable Substitution
 
-VS Code's Local harness accepts `${input:name}` and `${input:name:placeholder}`; that harness, the only VS Code one that loads prompt files, is removed in February 2027. Claude commands receive only what APM rewrites (see [the deployer caveats](./frontmatter-deploy.md#deployer-caveats)), and Pi templates substitute only positional forms (`$1`, `$@`, `$ARGUMENTS`) and **drop the arguments entirely** when the body has none ([Pi prompt templates](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/prompt-templates.md), `substituteArgs` in Pi 1.10.0):
+Claude commands receive only what APM rewrites (see [the deployer caveats](./frontmatter-deploy.md#deployer-caveats)), and Pi templates substitute only positional forms (`$1`, `$@`, `$ARGUMENTS`) and **drop the arguments entirely** when the body has none ([Pi prompt templates](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/prompt-templates.md), `substituteArgs` in Pi 1.10.0):
 
-| Body form | VS Code Local | Claude command after APM | Pi template after APM |
-|---|---|---|---|
-| `$ARGUMENTS` | Literal text | The whole argument string | The whole argument string |
-| `${input:name}` with `input: [name]` in frontmatter | Prompts for `name` | `$name`, bound to **one** positional token | Literal `$name`; arguments dropped |
-| `${input:name:placeholder}` | Prompts, with placeholder | Literal text, never rewritten; Claude appends the arguments | Literal text; arguments dropped |
-| `${input:name}` without `input:` | Prompts for `name` | Literal text; Claude appends the arguments | Literal text; arguments dropped |
+| Body form | Claude command after APM | Pi template after APM |
+|---|---|---|
+| `$ARGUMENTS` | The whole argument string | The whole argument string |
+| `${input:name}` with `input: [name]` in frontmatter | `$name`, bound to **one** positional token | Literal `$name`; arguments dropped |
+| `${input:name:placeholder}` | Literal text, never rewritten; Claude appends the arguments | Literal text; arguments dropped |
+| `${input:name}` without `input:` | Literal text; Claude appends the arguments | Literal text; arguments dropped |
 
 - **Several short values** (an id, a framework name): declare `input: [a, b]`, write `${input:a}`, and set `argument-hint` for the placeholder text.
 - **One free-text value** (a brief, pasted config): write `$ARGUMENTS` and do not declare `input`, because `$name` would capture only the first word. Say what to do when it is empty, and put the hint in `argument-hint`: "Plan a trip from the brief supplied with this command: `$ARGUMENTS`. If it is empty, start the intake by asking…". Whether Copilot CLI substitutes `$ARGUMENTS` in a `.claude/commands/` file is not established.
 
 ### Contextual Variables
 
-`${selection}`, `${file}`, `${workspaceFolder}` and similar variables are VS Code-only and reach Claude as literal text. State a fallback in the body ("the selected text, or the file the user names") rather than relying on the variable.
+`${selection}`, `${file}`, `${workspaceFolder}` and similar were variables of VS Code's removed Local harness; every remaining target receives them as literal text. Name the input in prose instead ("the selected text, or the file the user names").
 
 **Best practices**:
 - Explain when users must supply values
@@ -175,7 +171,7 @@ Literal scoping, the consistency pass, explicit hard requirements, and positive-
 - Write action-oriented descriptions (starts with verb)
 - Structure with markdown headers and XML tags for clarity
 - Handle missing context gracefully with fallbacks
-- Specify only necessary tools in frontmatter
+- Pre-approve only necessary tools (`allowed-tools`)
 - Use imperative mood: "Analyze", "Generate", "Create"
 - Use the minimum text that still defines inputs, output format, and failure handling
 - Link to instruction files or agent skills for complex guidance
@@ -188,7 +184,6 @@ Literal scoping, the consistency pass, explicit hard requirements, and positive-
 
 **Frontmatter**:
 - [ ] Description is naming-first, action-oriented, and specific (populates the slash-command menu)
-- [ ] If `agent` is set (VS Code), it matches task complexity (`ask`, `agent`, `plan`, or custom)
 - [ ] Every key stripped on some target (see [frontmatter-deploy.md](./frontmatter-deploy.md)) is kept, and its intent is restated in the body
 - [ ] No `skills:` key; any skill the prompt depends on is linked by relative path in the body
 - [ ] argument-hint provides clear guidance for user input

@@ -17,10 +17,6 @@ Use sub-agent orchestration for complex workflows split into phases, for domain 
 
 On every runtime, pass the facts the sub-agent needs (paths, IDs, prior decisions, constraints) in the delegation prompt, or restate them in its `.agent.md`.
 
-### Agent-as-Tool vs. Handoff
-
-Choose sub-agent orchestration (agent-as-tool) when the orchestrator must synthesize results into its own final response. Choose a handoff ([agent-handoff.md](./agent-handoff.md)) when a specialist should take over the conversation. Mixing both for the same transition signals an unclear contract — pick one.
-
 ## Prerequisites
 
 ### Enabling Agent Orchestration
@@ -28,8 +24,7 @@ Choose sub-agent orchestration (agent-as-tool) when the orchestrator must synthe
 | Runtime | Spawn tool | Restricting which agents may be called |
 |---|---|---|
 | Claude Code | `Agent` (on by default) | `Agent(a, b)` in `tools`, **only** for an agent run with `claude --agent`; ignored in subagent definitions |
-| VS Code, Copilot harness (default since 1.143) | `task` | Not by `agents:`, which this harness rejects |
-| VS Code, Local harness (deprecated since 1.146, removed February 2027) | `agent` / `runSubagent` | `agents: ['A', 'B']`, `*` or `[]` |
+| VS Code, Copilot harness | `task` | Not by `agents:`, which this harness rejects |
 | Copilot CLI | `task` | Target agent's `infer: false` keeps it out of auto-delegation |
 | Copilot cloud | `agent` alias (`custom-agent`, `Task`) | Target's `disable-model-invocation: true` |
 
@@ -124,7 +119,7 @@ Each pattern is the same step block with a different registry; conditional and f
 ### ❌ Don't
 
 - **Over-orchestrate**: do simple tasks in-thread
-- **Create circular handoffs** without exit conditions
+- **Create circular delegation** without an exit condition
 - **Skip error handling**
 - **Overlap responsibilities** between sub-agents
 - **Process bulk data** through sub-agents
@@ -147,7 +142,7 @@ Claude Code lets a subagent spawn its own "up to three layers below the main con
 
 | Symptom | Check |
 |---|---|
-| Sub-agent not invoked | Spawn tool present; agent `name` exact; VS Code `agents:` list includes it; target not `disable-model-invocation: true` |
+| Sub-agent not invoked | Spawn tool present; agent `name` exact; target not `disable-model-invocation: true` |
 | Sub-agent lacks tools | Caller's pool; subagent filters; `disallowedTools` |
 | Sub-agent ignores repository conventions | Copilot CLI: `include-custom-instructions: true`; Claude: `omitClaudeMd` not set |
 | Step failures | Previous output exists; paths substituted; sub-agent report |
@@ -185,4 +180,3 @@ Summarize what was created, list validation issues, and give next steps.
 - [agent-guide.md](./agent-guide.md#sub-agent-orchestration) - summary rules
 - [agent-tools.md](./agent-tools.md) - tool vocabulary
 - [agent-frontmatter.md](./agent-frontmatter.md) - orchestrator frontmatter
-- [agent-handoff.md](./agent-handoff.md) - the alternative to orchestration

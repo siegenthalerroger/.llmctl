@@ -41,8 +41,8 @@ Hooks vs instructions vs skills vs MCP/plugins: the complete seven-way table is 
 | Claude Code | `hooks` in settings, plugin `hooks/hooks.json`, `hooks:` in skill or agent frontmatter | `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json`, managed policy, plugins, per-skill/agent | JSON/YAML |
 | Codex | `hooks.json`, inline `[hooks]` config, or plugin hooks | `~/.codex/` and `<repo>/.codex/` (`hooks.json`, `config.toml`), installed plugins; non-managed definitions require trust | JSON/TOML |
 | Copilot CLI | `version: 1`; camelCase events with camelCase fields, or PascalCase events with snake_case fields | `.github/hooks/*.json`, `~/.copilot/hooks/*.json`, `.github/copilot/settings.json`, **`.claude/settings.json`** (+ `.local.json` variants), `~/.copilot/settings.json`, policy dirs; loaded at startup | JSON |
-| VS Code Copilot | `hooks/*.json` files | Workspace or user-level (commonly `.github/hooks/*.json`; `chat.hookFilesLocations`); `.claude/settings.json` only with `chat.useClaudeHooks` | JSON |
-| VS Code Copilot, Copilot CLI | `hooks:` in agent frontmatter | Travels with the agent file; VS Code's Local and Copilot harnesses, plugin agents included; Copilot CLI since 1.0.97 (`command` and `http` hooks) | YAML/JSON |
+| VS Code Copilot | The Copilot CLI's format, in the Copilot harness | `.github/hooks/*.json`, `~/.copilot/hooks/` (or `$COPILOT_HOME/hooks/`), `.github/copilot/settings.json` (+ `.local.json`), `~/.copilot/settings.json`, repository `.claude/settings.json` (+ `.local.json`), plugins | JSON |
+| VS Code Copilot, Copilot CLI | `hooks:` in agent frontmatter | Travels with the agent file; VS Code's Copilot harness, plugin agents included; Copilot CLI since 1.0.97 (`command` and `http` hooks) | YAML/JSON |
 | APM | `.apm/hooks/*.json` | Package-level | JSON |
 
 ### Compatibility Notes
@@ -80,8 +80,7 @@ Use matchers to scope hook execution narrowly:
 
 Prefer specific matchers over wildcard `*`.
 
-> [!WARNING]
-> **VS Code's Local harness ignores matcher values** and runs every command registered for the event. A hook deployed to VS Code must filter inside its own script (read the tool name from the payload and exit early) rather than rely on the matcher. The Local harness is deprecated since VS Code 1.146 and is removed in February 2027; the Copilot harness, the default since 1.143, follows the Copilot hook rules ([VS Code hooks](https://code.visualstudio.com/docs/agent-customization/hooks), [1.146 release notes](https://github.com/microsoft/vscode-docs/blob/main/release-notes/v1_146.md)).
+VS Code's Copilot harness follows the Copilot hook rules ([VS Code hooks](https://code.visualstudio.com/docs/agent-customization/hooks)); the Local harness, which ignored matchers, is removed.
 
 ### Command Specification
 
@@ -89,7 +88,7 @@ Claude-style command fields, also used by APM's canonical source format:
 - `type: "command"`
 - `command`: shell command; with an `args` array Claude runs it in exec form (no shell interpretation) — use that unless pipes/globs are needed
 - Optional: `timeout` (seconds), `async` / `asyncRewake`
-- VS Code adds per-OS overrides (`windows`, `linux`, `osx`); Copilot CLI uses `bash` / `powershell` + `timeoutSec` natively
+- Copilot CLI uses `bash` / `powershell` + `timeoutSec` natively
 
 When hand-authoring Copilot config outside APM, use the [CLI schema](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks). Through APM, author the canonical form: for the `copilot` target APM 0.40.3 renames events to camelCase, adds `version: 1`, writes each hook as a flat entry with `timeout` renamed `timeoutSec`, and **skips a group with a specific matcher, with a warning**, because Copilot hook entries take no matcher (0.39.2 kept the nested shape and the matcher). A matcher-scoped hook therefore reaches Copilot only through `.claude/settings.json` or a plugin's own hooks file; inspect the generated `.github/hooks/<pkg>-*.json`.
 
@@ -105,17 +104,16 @@ When hand-authoring Copilot config outside APM, use the [CLI schema](https://doc
 |---|---|---|---|
 | Claude Code | `tool_input.file_path` | `{"decision": "block", "reason": "…"}`, or `hookSpecificOutput.additionalContext` for non-blocking notes | stderr shown to Claude; the tool already ran |
 | Codex | `apply_patch`: none; `tool_input.command` holds the patch, with paths on its `*** Add File:` / `*** Update File:` / `*** Move to:` lines, relative to `cwd` | Same fields as Claude; `block` replaces the tool result with the feedback | stderr becomes blocking feedback |
-| VS Code Local | Tool-specific and undocumented; inspect the agent debug log (`filePath` is a common field name) | Same fields as Claude | stderr becomes a blocking error |
 | Copilot CLI (camelCase `postToolUse`) | `toolArgs`, a JSON **string** (`path` on edit tools) | Top-level `additionalContext` (or `modifiedResult`); `decision`/`reason` apply only to `preToolUse` and `agentStop` | Ignored: non-zero exits are logged and skipped |
 
-Sources: [Claude hooks](https://code.claude.com/docs/en/hooks), [Codex hooks](https://learn.chatgpt.com/docs/hooks), [VS Code hooks reference](https://code.visualstudio.com/docs/agents/reference/hooks-reference), [Copilot hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference). Which shape the Copilot CLI sends to a hook it picks up from `.claude/settings.json` (PascalCase) is not established; detect the shape from the payload (`toolArgs` present) rather than assuming it from the event name. This repository's [frontmatter hook](https://github.com/siegenthalerroger/.llmctl/blob/main/src/llmctl/check_frontmatter.py) implements the table.
+Sources: [Claude hooks](https://code.claude.com/docs/en/hooks), [Codex hooks](https://learn.chatgpt.com/docs/hooks), [Copilot hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference). Which shape the Copilot CLI sends to a hook it picks up from `.claude/settings.json` (PascalCase) is not established; detect the shape from the payload (`toolArgs` present) rather than assuming it from the event name. This repository's [frontmatter hook](https://github.com/siegenthalerroger/.llmctl/blob/main/src/llmctl/check_frontmatter.py) implements the table.
 
 ### Exit Code Semantics
 
 - `0`: success; stdout JSON is parsed if present.
 - `2` blocks only where the event supports blocking. On Claude it blocks `PreToolUse` and prevents `Stop`; for `PostToolUse` the tool has already run.
 - **`PostToolUse` + exit 2 on Claude** "shows stderr to Claude; the tool already ran" (exit-code table, checked 2026-12-14). It is feedback, not a block.
-- Other non-zero codes are platform-specific: Copilot command `preToolUse` errors deny the call; Codex marks the run failed and continues; VS Code shows a non-blocking warning.
+- Other non-zero codes are platform-specific: Copilot command `preToolUse` errors deny the call; Codex marks the run failed and continues.
 - **For feedback after an edit, exit 0 and emit JSON.** It is the only form every harness reads; the Copilot CLI ignores exit 2.
 
 ### Codex Trust and Decisions
@@ -204,7 +202,7 @@ Other common attachments: `PostCompact` (Claude, Codex) to re-inject critical co
 
 - Hook command is idempotent and non-interactive.
 - Hook has an explicit, reasonable timeout.
-- Matchers are specific, and the script also filters (VS Code Local ignores matchers).
+- Matchers are specific, and the script also filters where a target drops them (APM's `copilot` output).
 - The script handles every target's payload shape it is deployed to, or the hook is scoped to one target.
 - Exit code / JSON output behavior is intentional and tested per event; failure path is explicit (block vs warn vs continue).
 - A hook that enforces a policy sets `onFailure: block` where the harness supports it, and its crash path is tested: a missing script must stop the action, not let it through.

@@ -28,7 +28,7 @@ Instructions for creating effective and maintainable instruction files that defi
 Instruction files contain rules that shape assistant behavior across a codebase: coding and project conventions linters cannot catch, behavioral rules, and domain knowledge that must be present whenever matching work is in scope.
 
 - **Path targeting**: `applyTo` for Copilot, `paths` for Claude Code; under APM `applyTo` generates both (see below)
-- **Description-based loading is VS Code-only**: VS Code uses `description` for on-demand discovery. Neither GitHub's repository instructions nor the Copilot CLI document description-based activation, so write `applyTo` for every scoped file
+- **No target loads an instruction by its `description`**: only VS Code's removed Local harness did. Write `applyTo` for every scoped file
 - **Precedence (GitHub)**: personal > repository > organization
 - **Include reasoning**: explain WHY a rule exists so edge cases resolve correctly
 - **Conflict avoidance**: prefer non-overlapping scopes; do not rely on multiple matching files merging predictably
@@ -91,7 +91,7 @@ paths: ["**/*.py"]
 | Field | Required | Description |
 |-------|----------|-------------|
 | `name` | Yes (repo convention) | Display name. VS Code defaults it to the filename |
-| `description` | Yes (repo convention) | WHAT the rules cover, then WHEN they apply, front-loaded with the terms a user would say. VS Code uses it for on-demand discovery; elsewhere it is metadata |
+| `description` | Yes (repo convention) | WHAT the rules cover, then WHEN they apply, front-loaded with the terms a user would say. No target reads it for discovery; it is metadata |
 | `applyTo` | Conditional | Copilot glob string for path-based activation; APM's source for Claude `paths` |
 | `paths` | Conditional | Claude Code glob list, aligned with `applyTo` |
 | `license` | Conditional | SPDX id of **this** file. Omit to take the repo default for its path (`*.md` is CC-BY-SA-4.0); declare it only where an upstream obligation the default cannot satisfy forces another licence |
@@ -252,7 +252,7 @@ Write good components. Follow best practices. Keep them clean.
 - [ ] No overlap or conflict with other instruction files, including semantically similar ones
 - [ ] Applied to real code, one edge case and one conflicting-context case; the assistant follows the rules
 
-**Common issues**: rules ignored → make them specific and actionable; rules conflicting → narrow scope or consolidate; pattern not matching → test the glob; description not discovered (VS Code) → add clearer what/when/trigger terms.
+**Common issues**: rules ignored → make them specific and actionable; rules conflicting → narrow scope or consolidate; pattern not matching → test the glob.
 
 ## Additional Resources
 
