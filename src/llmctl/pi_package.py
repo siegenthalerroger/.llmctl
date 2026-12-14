@@ -8,16 +8,29 @@ reads `pi.subagents.agents`, which takes directories, not globs, so every
 bundle's agents are rendered into one flat directory, and agent names must be
 unique across bundles.
 
+Everything else a bundle carries for Claude Code that Pi can run -- its
+always-on instructions, its MCP servers and its command hooks -- goes into one
+generated extension per bundle, so a consumer narrowing the package to some
+plugins (`extensions` in the object form of `settings.packages`) gets only
+those plugins' servers and hooks. Each is the one template, pi_extension.ts,
+with the bundle's data written in; Pi loads TypeScript directly, and the
+template imports only Node built-ins and Pi's own types, so nothing is built or
+installed on the consumer's side.
+
     package.json                    Pi                            write_pi_package
     pi/agents/*.md                  pi-subagents                  write_pi_agents
+    pi/extensions/<plugin>.ts       Pi                            write_pi_extensions
 """
 
 from __future__ import annotations
 
+import json
+import re
 import shutil
 from collections.abc import Mapping, Sequence
+from importlib import resources
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 from . import agent_render
 from .harness_layout import (
@@ -25,17 +38,33 @@ from .harness_layout import (
     LayoutError,
     prompt_skill_names,
     read_agents,
+    read_claude_manifest,
     write_agent_copies,
     write_json,
 )
 from .versions import version_key
 from .workspace import Catalogue, Log
 
-__all__ = ["AGENTS_DIR", "ROOT_ENTRIES", "write_pi_agents", "write_pi_package"]
+__all__ = [
+    "AGENTS_DIR",
+    "EXTENSIONS_DIR",
+    "ROOT_ENTRIES",
+    "extension_data",
+    "pi_hooks",
+    "pi_mcp_servers",
+    "render_extension",
+    "write_pi_agents",
+    "write_pi_extensions",
+    "write_pi_package",
+]
 
 AGENTS_DIR: Final = Path("pi") / "agents"
+EXTENSIONS_DIR: Final = Path("pi") / "extensions"
 # What the Pi package adds at the marketplace root.
 ROOT_ENTRIES: Final = frozenset({"package.json", AGENTS_DIR.parts[0]})
+
+TEMPLATE: Final = "pi_extension.ts"
+PLACEHOLDER: Final = "__PLUGIN__"
 
 
 def write_pi_agents(marketplace: Path, bundles: Sequence[str], *, log: Log = print) -> None:
@@ -71,14 +100,20 @@ def write_pi_agents(marketplace: Path, bundles: Sequence[str], *, log: Log = pri
 
 
 def write_pi_package(
-    marketplace: Path, catalogue: Catalogue, *, name: str, versions: Mapping[str, str]
+    marketplace: Path,
+    catalogue: Catalogue,
+    *,
+    name: str,
+    versions: Mapping[str, str],
+    extensions: Sequence[str] = (),
 ) -> None:
     """Write the package.json that makes the marketplace root installable in Pi.
 
     Its version is the newest bundle's, so it changes whenever a release does.
-    Each prompt is in a bundle twice, as a command and as the skill packed for
-    harnesses without a command path; Pi takes the command as a prompt template
-    and leaves that skill out, so it lists the prompt once.
+    `extensions` are the paths `write_pi_extensions` returned. Each prompt is
+    in a bundle twice, as a command and as the skill packed for harnesses
+    without a command path; Pi takes the command as a prompt template and
+    leaves that skill out, so it lists the prompt once.
     """
     plugins = marketplace / "plugins"
     prompt_skills = [
@@ -86,6 +121,13 @@ def write_pi_package(
         for bundle in sorted(plugins.iterdir() if plugins.is_dir() else [])
         for name in prompt_skill_names(bundle)
     ]
+    manifest: dict[str, Any] = {
+        "skills": ["./plugins/*/skills", *prompt_skills],
+        "prompts": ["./plugins/*/commands/*.md"],
+    }
+    if extensions:
+        manifest["extensions"] = [f"./{path}" for path in extensions]
+    manifest["subagents"] = {"agents": [f"./{AGENTS_DIR.as_posix()}"]}
     package = {
         "name": name,
         "version": max(versions.values(), key=version_key, default="0.0.0"),
@@ -93,10 +135,236 @@ def write_pi_package(
         "description": str(catalogue.get("description", "")),
         "license": str(catalogue.get("license", "")),
         "keywords": ["pi-package"],
-        "pi": {
-            "skills": ["./plugins/*/skills", *prompt_skills],
-            "prompts": ["./plugins/*/commands/*.md"],
-            "subagents": {"agents": [f"./{AGENTS_DIR.as_posix()}"]},
-        },
+        "pi": manifest,
     }
     write_json(marketplace / "package.json", package)
+
+
+# --- The generated extension ---------------------------------------------------
+
+# The Claude Code hook events the extension runs, and the Pi event each runs on.
+# Any other event stops the pack: a hook is usually there to enforce something,
+# and a Pi consumer silently without it is worse than a pack that says so.
+HOOK_EVENTS: Final = {
+    "PreToolUse": "tool_call",
+    "PostToolUse": "tool_result",
+    "SessionStart": "session_start",
+}
+# The keys of a command hook the extension honours. `statusMessage` only labels
+# the hook in Claude Code's UI. Anything else (`if`, `async`, `once`, `shell`,
+# ...) changes when or how the hook runs, and stops the pack.
+HOOK_KEYS: Final = frozenset({"type", "command", "args", "timeout", "onFailure", "statusMessage"})
+# Claude Code's SessionStart sources, which its matcher selects from.
+SESSION_SOURCES: Final = frozenset({"startup", "resume", "clear", "compact", "fork"})
+# Claude Code's default for a command hook, in seconds.
+DEFAULT_HOOK_TIMEOUT: Final = 600
+# A matcher of these characters is a list of exact names; anything else is a regex.
+EXACT_MATCHER: Final = re.compile(r"[A-Za-z0-9_\- ,|]*")
+
+# What Pi takes in an `mcpServers` entry that a packed `.mcp.json` can hold.
+MCP_KEYS: Final = frozenset({"type", "command", "args", "env", "cwd", "url", "headers", "oauth"})
+PI_SERVER_NAME: Final = re.compile(r"[A-Za-z0-9_-]+")
+# A Pi system prompt section name, which the extension derives from the plugin's.
+SECTION_NAME: Final = re.compile(r"[a-z][a-z0-9_-]*")
+
+
+def _matcher(event: str, matcher: str, where: str) -> str:
+    if event == "SessionStart":
+        sources = {part.strip() for part in re.split(r"[|,]", matcher) if part.strip()}
+        if matcher not in ("", "*") and (
+            not EXACT_MATCHER.fullmatch(matcher) or not sources <= SESSION_SOURCES
+        ):
+            raise LayoutError(
+                f"{where}: SessionStart matcher {matcher!r} names no source Pi can tell "
+                f"apart; use {', '.join(sorted(SESSION_SOURCES))}"
+            )
+        return matcher
+    if not EXACT_MATCHER.fullmatch(matcher):
+        try:
+            re.compile(matcher)
+        except re.error as error:
+            raise LayoutError(f"{where}: matcher {matcher!r} is not a regex: {error}") from error
+    return matcher
+
+
+def _pi_hook(event: str, matcher: str, hook: Mapping[str, Any], where: str) -> dict[str, Any]:
+    if hook.get("type") != "command":
+        raise LayoutError(
+            f"{where}: a {hook.get('type')!r} hook has no Pi equivalent; "
+            "the extension runs command hooks only"
+        )
+    if extra := sorted(set(hook) - HOOK_KEYS):
+        raise LayoutError(
+            f"{where}: the hook sets {', '.join(extra)}, which the Pi extension cannot honour"
+        )
+    if not hook.get("command"):
+        raise LayoutError(f"{where}: a command hook has no `command`")
+    timeout = hook.get("timeout", DEFAULT_HOOK_TIMEOUT)
+    if isinstance(timeout, bool) or not isinstance(timeout, int | float) or timeout <= 0:
+        raise LayoutError(f"{where}: timeout {timeout!r} is not a positive number of seconds")
+    on_failure = hook.get("onFailure", "continue")
+    if on_failure not in ("continue", "block"):
+        raise LayoutError(f"{where}: onFailure {on_failure!r} is not `continue` or `block`")
+    translated: dict[str, Any] = {
+        "matcher": _matcher(event, matcher, where),
+        "command": str(hook["command"]),
+    }
+    if "args" in hook:
+        args = hook["args"]
+        if not isinstance(args, list) or not all(isinstance(arg, str) for arg in args):
+            raise LayoutError(f"{where}: args must be a list of strings")
+        translated["args"] = args
+    translated["timeout"] = timeout
+    translated["onFailure"] = on_failure
+    return translated
+
+
+def pi_hooks(claude_hooks: Mapping[str, Any], *, bundle: str) -> dict[str, list[dict[str, Any]]]:
+    """APM's packed Claude-format hooks.json as the hooks the extension runs.
+
+    What carries, and what Pi does with it, is in pi_extension.ts. A hook that
+    cannot be run as Claude Code would run it raises LayoutError, which stops
+    the pack, rather than reaching Pi consumers without the check it exists for.
+    """
+    translated: dict[str, list[dict[str, Any]]] = {event: [] for event in HOOK_EVENTS}
+    for event, groups in (claude_hooks.get("hooks") or {}).items():
+        where = f"{bundle}: {event}"
+        if event not in HOOK_EVENTS:
+            raise LayoutError(
+                f"{where} hook has no Pi event to run on; the extension runs "
+                f"{', '.join(HOOK_EVENTS)} hooks only"
+            )
+        for group in groups or []:
+            if extra := sorted(set(group) - {"matcher", "hooks"}):
+                raise LayoutError(f"{where}: a hook group sets {', '.join(extra)}")
+            matcher = str(group.get("matcher") or "")
+            translated[event] += [
+                _pi_hook(event, matcher, hook, where) for hook in group.get("hooks") or []
+            ]
+    return translated
+
+
+def pi_mcp_servers(
+    servers: Mapping[str, Mapping[str, Any]], *, bundle: str, log: Log = print
+) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    """A packed `.mcp.json`'s servers as `pi.registerMcpServer` configs, and notes for the user.
+
+    `apm pack` drops every `env` and `headers` block, so no credential reaches
+    a bundle; one that does is passed on as written, `${VAR}` references
+    included, which Pi expands. Pi refuses SSE, so an SSE server is left out
+    with a note the extension shows at startup. A name Pi refuses is written
+    with `_` for each character it does not take, which is also how Pi spells
+    such a server in its tool names.
+    """
+    registered: dict[str, dict[str, Any]] = {}
+    notes: list[str] = []
+    for name, config in servers.items():
+        kind = config.get("type") or ("stdio" if "command" in config else "http")
+        if kind == "sse":
+            note = f"MCP server {name} uses SSE, which Pi does not support; it is not registered"
+            log(f"       pi: {bundle}: {note}")
+            notes.append(note)
+            continue
+        if kind not in ("stdio", "http", "streamable-http"):
+            raise LayoutError(f"{bundle}: MCP server {name!r} has transport {kind!r}")
+        for key in ("env", "headers"):
+            for field, value in (config.get(key) or {}).items():
+                if str(value).startswith("!"):
+                    raise LayoutError(
+                        f"{bundle}: MCP server {name!r} {key}.{field} starts with `!`, "
+                        "which Pi would run as a command"
+                    )
+        pi_name = name if PI_SERVER_NAME.fullmatch(name) else re.sub(r"[^A-Za-z0-9_-]", "_", name)
+        if pi_name != name:
+            log(f"       pi: {bundle}: MCP server {name} registered as {pi_name}")
+        if pi_name in registered:
+            raise LayoutError(f"{bundle}: two MCP servers are both {pi_name!r} on Pi")
+        if dropped := sorted(set(config) - MCP_KEYS):
+            log(f"       pi: {bundle}: MCP server {name}: {', '.join(dropped)} not carried")
+        registered[pi_name] = {key: config[key] for key in sorted(MCP_KEYS) if key in config}
+    return registered, notes
+
+
+def _declared_hooks(bundle_dir: Path) -> dict[str, Any]:
+    """The hooks.json the bundle's Claude manifest declares, or none.
+
+    `write_copilot_hooks` has already refused every other declaration shape.
+    """
+    declared = read_claude_manifest(bundle_dir).get("hooks")
+    if not isinstance(declared, str):
+        return {}
+    return json.loads((bundle_dir / declared).read_text(encoding="utf-8"))
+
+
+def extension_data(
+    bundle_dir: Path, *, instructions: str, log: Log = print
+) -> dict[str, Any] | None:
+    """What the extension for one bundle carries, or None when it would carry nothing."""
+    name = str(read_claude_manifest(bundle_dir)["name"])
+    if not SECTION_NAME.fullmatch(name.lower()):
+        raise LayoutError(f"plugin name {name!r} cannot name a Pi system prompt section")
+    mcp = bundle_dir / ".mcp.json"
+    packed = json.loads(mcp.read_text(encoding="utf-8")) if mcp.is_file() else {}
+    servers = (packed or {}).get("mcpServers") or {}
+    registered, notes = pi_mcp_servers(servers, bundle=bundle_dir.name, log=log)
+    hooks = pi_hooks(_declared_hooks(bundle_dir), bundle=bundle_dir.name)
+    if not (instructions or registered or notes or any(hooks.values())):
+        return None
+    return {
+        "name": name,
+        "root": f"plugins/{bundle_dir.name}",
+        "instructions": instructions,
+        "mcpServers": registered,
+        "notes": notes,
+        "hooks": hooks,
+    }
+
+
+def render_extension(data: Mapping[str, Any]) -> str:
+    """The template with `data` written in for PLACEHOLDER."""
+    template = resources.files("llmctl").joinpath(TEMPLATE).read_text(encoding="utf-8")
+    if template.count(PLACEHOLDER) != 1:
+        raise LayoutError(f"{TEMPLATE} must hold {PLACEHOLDER} exactly once")
+    return template.replace(PLACEHOLDER, json.dumps(data, indent="\t", ensure_ascii=False))
+
+
+def write_pi_extensions(
+    marketplace: Path,
+    bundles: Sequence[str],
+    *,
+    instructions: Mapping[str, str],
+    log: Log = print,
+) -> list[str]:
+    """Write one extension per bundle that has something for it; return their paths.
+
+    `instructions` maps a bundle to its always-on instruction text, the same
+    text ALWAYS_ON_INSTRUCTIONS.md carries. Every bundle is read before anything
+    is written, so a hook that stops the pack leaves no partial directory.
+    """
+    rendered: dict[str, str] = {}
+    servers: dict[str, str] = {}
+    for bundle in bundles:
+        data = extension_data(
+            marketplace / "plugins" / bundle, instructions=instructions.get(bundle, ""), log=log
+        )
+        if data is None:
+            continue
+        for server in data["mcpServers"]:
+            first = servers.setdefault(server.replace("-", "_"), bundle)
+            if first != bundle:
+                raise LayoutError(
+                    f"MCP server {server!r} of {bundle} is the same server as one of {first} on Pi"
+                )
+        rendered[f"{data['name']}.ts"] = render_extension(data)
+    directory = marketplace / EXTENSIONS_DIR
+    if directory.exists():
+        shutil.rmtree(directory)
+    if rendered:
+        directory.mkdir(parents=True)
+    paths = []
+    for filename, text in sorted(rendered.items()):
+        (directory / filename).write_text(text, encoding="utf-8")
+        paths.append((EXTENSIONS_DIR / filename).as_posix())
+    if paths:
+        log(f"       pi/extensions: {', '.join(Path(path).name for path in paths)}")
+    return paths

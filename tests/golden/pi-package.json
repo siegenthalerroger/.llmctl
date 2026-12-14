@@ -1,0 +1,26 @@
+{
+  "name": "demo-marketplace",
+  "version": "2026.12.1",
+  "private": true,
+  "description": "Demo.",
+  "license": "MIT",
+  "keywords": [
+    "pi-package"
+  ],
+  "pi": {
+    "skills": [
+      "./plugins/*/skills"
+    ],
+    "prompts": [
+      "./plugins/*/commands/*.md"
+    ],
+    "extensions": [
+      "./pi/extensions/llmctl-demo.ts"
+    ],
+    "subagents": {
+      "agents": [
+        "./pi/agents"
+      ]
+    }
+  }
+}
