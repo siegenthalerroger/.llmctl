@@ -8,12 +8,6 @@ reasoning-effort: high
 # Claude Code fields
 model: sonnet
 effort: high
-# VS Code fields — dropped from the Copilot copy; a non-empty `agents:` keeps Copilot delegation (TODO 3m)
-handoffs:
-  - label: UX Research
-    agent: UX Expert
-    prompt: "The UX Handoff Note is ready in the PRD. Please read it and begin user discovery to expand the personas, JTBD analysis, and user journeys."
-    send: true
 # Metadata fields — the packer renders `models` for Copilot CLI and Codex
 metadata:
   models:
@@ -127,6 +121,8 @@ When you have enough to write the PRD skeleton but user flows need more depth, w
 
 Next step: Engage the **UX Expert** to expand the persona, journey, and story sections using the data above.
 ```
+
+Then tell the user the next step: select the **UX Expert** agent to expand the persona, journey and story sections from the note. It writes into the PRD and sends the user back here to finalise it.
 
 ---
 

@@ -9,23 +9,10 @@ include-custom-instructions: true
 disallowedTools: Edit, Write, NotebookEdit
 reasoning-effort: xhigh
 sandbox_mode: read-only   # Codex role only; `apm install` does not deliver it
+agents: ['Explore', 'Researcher (Advanced)']   # read by the packer only: keeps the Copilot copy's `agent` tools
 # Claude Code fields
 model: opus
 effort: xhigh
-# VS Code fields — dropped from the Copilot copy; a non-empty `agents:` keeps Copilot delegation (TODO 3m)
-argument-hint: Outline the goal or problem to research
-target: vscode
-agents: ['Explore', 'Researcher (Advanced)']
-handoffs:
-  - label: Start Implementation
-    agent: agent
-    prompt: 'Start implementation'
-    send: true
-  - label: Open in Editor
-    agent: agent
-    prompt: '#createFile the plan as is into an untitled file (`untitled:plan-${camelCaseName}.prompt.md` without frontmatter) for further refinement.'
-    send: true
-    showContinueOn: false   # source-derived from VS Code's planAgentProvider.ts; undocumented
 # Metadata fields — the packer renders `models` for Copilot CLI and Codex
 metadata:
   models:
@@ -36,7 +23,7 @@ metadata:
       - url: "https://github.com/microsoft/vscode/blob/main/extensions/copilot/src/extension/agents/vscode-node/planAgentProvider.ts"
         license: MIT
         fidelity: largely-derived
-        took: "The system prompt (role, rules, discovery-alignment-design-refinement workflow, plan style guide), the argument hint, invocation settings and the two handoffs."
+        took: "The system prompt (role, rules, discovery-alignment-design-refinement workflow, plan style guide) and the invocation settings."
   modelProfile:
     specialisation: REASONING
     cost: HIGH
@@ -125,9 +112,9 @@ On user input after showing the plan:
 - Changes requested → revise and present updated plan. Update `/memories/session/plan.md` to keep the documented plan in sync
 - Questions asked → clarify, or use #tool:vscode/askQuestions for follow-ups
 - Alternatives wanted → loop back to **Discovery** with new subagent
-- Approval given → acknowledge, the user can now use handoff buttons
+- Approval given → acknowledge, and tell the user the next step: ask the main agent to implement the approved plan, which it hands to Executor (Focused) or Executor (Broad)
 
-Keep iterating until explicit approval or handoff.
+Keep iterating until explicit approval.
 
 ## Plan Style Guide
 

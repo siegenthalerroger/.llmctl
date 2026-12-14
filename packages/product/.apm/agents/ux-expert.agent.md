@@ -7,12 +7,6 @@ reasoning-effort: low
 # Claude Code fields
 model: sonnet
 effort: low
-# VS Code fields — dropped from the Copilot copy; a non-empty `agents:` keeps Copilot delegation (TODO 3m)
-handoffs:
-  - label: Back to Product Manager
-    agent: Product Manager
-    prompt: "UX research is complete. The PRD has been updated with expanded personas, JTBD analysis, user journeys, and user flows. Please review and finalize."
-    send: true
 # Metadata fields — the packer renders `models` for Copilot CLI and Codex
 metadata:
   models:
@@ -222,6 +216,8 @@ For each story, plus accessibility ACs:
 - [ ] Color is not the only means of conveying information (use icons + color)
 - [ ] Text scales to 200% without breaking layout or losing content
 ```
+
+Once the PRD is updated, tell the user the next step: return to the **Product Manager** agent to review and finalise the PRD.
 
 ---
 

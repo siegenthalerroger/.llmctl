@@ -11,8 +11,6 @@ sandbox_mode: read-only   # Codex role only; `apm install` does not deliver it
 # Claude Code fields
 model: haiku
 effort: low
-# VS Code fields — dropped from the Copilot copy; a non-empty `agents:` keeps Copilot delegation (TODO 3m)
-argument-hint: "Describe WHAT you're looking for and desired thoroughness (quick/medium/thorough)"
 # Metadata fields — the packer renders `models` for Copilot CLI and Codex
 metadata:
   models:
@@ -23,7 +21,7 @@ metadata:
       - url: "https://github.com/microsoft/vscode/blob/main/extensions/copilot/src/extension/agents/vscode-node/exploreAgentProvider.ts"
         license: MIT
         fidelity: largely-derived
-        took: "The description, argument hint, invocation settings, and the system prompt's search strategy, speed principles and output sections."
+        took: "The description, invocation settings and the system prompt's search strategy, speed principles and output sections."
   modelProfile:
     specialisation: LONG-CONTEXT
     cost: LOW
