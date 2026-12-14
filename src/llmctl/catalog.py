@@ -32,6 +32,7 @@ __all__ = [
     "HARNESSES",
     "LLMS_TXT",
     "Component",
+    "PackedDelivery",
     "Plugin",
     "read_marketplace",
     "render_catalog",
@@ -46,6 +47,7 @@ HARNESSES = ("Claude", "Copilot", "Codex", "Pi")
 SHIPPED = "✓"
 COPY_BY_HAND = "copy"
 VIA_HOOK = "hook"
+VIA_EXTENSION = "extension"
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z(`\"'])")
 SUMMARY_LIMIT = 220
@@ -60,6 +62,22 @@ class Component:
     summary: str
     path: str  # relative to the marketplace root; "" when there is no file of its own
     harnesses: Mapping[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class PackedDelivery:
+    """What the packer decided for one bundle that its files alone do not record.
+
+    `prompt_skills` maps a packed command's file name to the skill directory the
+    packer also wrote it as, for the harnesses that take prompts only as skills.
+    `pi_extension` is the data of the bundle's generated Pi extension, in the
+    shape `pi_package.extension_data` returns: the hooks it runs by Claude event
+    and command, the hooks it skipped and why, the MCP servers it registers
+    under their Pi names, and the always-on instructions it adds.
+    """
+
+    prompt_skills: Mapping[str, str] = field(default_factory=dict)
+    pi_extension: Mapping[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +137,7 @@ class _Bundle:
     agent_plugins: Mapping[str, Any]  # root plugin.json: Copilot, current Codex
     codex: Mapping[str, Any]  # .codex-plugin/plugin.json
     pi: Mapping[str, Any]  # the marketplace package.json's `pi` block
+    delivery: PackedDelivery = field(default_factory=PackedDelivery)
 
     def rel(self, path: Path) -> str:
         return path.relative_to(self.root).as_posix()
@@ -148,11 +167,25 @@ def _marks(**cells: str | bool) -> dict[str, str]:
     return out
 
 
+def _skill_marks(b: _Bundle, skill_md: Path) -> dict[str, str]:
+    """Which harnesses read the skill at `skill_md`, from the manifests that list skill dirs."""
+    parent = skill_md.parent.parent.name
+    return _marks(
+        Claude=parent == _dir_of(b.claude, "skills", "skills"),
+        Copilot=bool(b.agent_plugins) and parent == _dir_of(b.agent_plugins, "skills", "skills"),
+        Codex=parent == _dir_of(b.codex, "skills", "") if b.codex else False,
+        Pi=b.pi_matches("skills", skill_md.parent.parent),
+    )
+
+
 def _skills(b: _Bundle) -> list[Component]:
+    """Every skill, less those the packer wrote from a prompt: those are the prompt's row."""
     found = []
-    claude_dir = _dir_of(b.claude, "skills", "skills")
+    from_prompts = set(b.delivery.prompt_skills.values())
+    skills_dir = _dir_of(b.claude, "skills", "skills")
     for skill_md in sorted(b.dir.glob("*/*/SKILL.md")):
-        parent = skill_md.parent.parent.name
+        if skill_md.parent.parent.name == skills_dir and skill_md.parent.name in from_prompts:
+            continue
         meta = _frontmatter(skill_md)
         name = str(meta.get("name") or skill_md.parent.name)
         found.append(
@@ -161,13 +194,7 @@ def _skills(b: _Bundle) -> list[Component]:
                 name,
                 summary_of(meta.get("description")),
                 b.rel(skill_md),
-                _marks(
-                    Claude=parent == claude_dir,
-                    Copilot=bool(b.agent_plugins)
-                    and parent == _dir_of(b.agent_plugins, "skills", "skills"),
-                    Codex=parent == _dir_of(b.codex, "skills", "") if b.codex else False,
-                    Pi=b.pi_matches("skills", skill_md.parent.parent),
-                ),
+                _skill_marks(b, skill_md),
             )
         )
     return found
@@ -199,17 +226,23 @@ def _prompts(b: _Bundle) -> list[Component]:
     found = []
     for command in sorted((b.dir / _dir_of(b.claude, "commands", "commands")).glob("*.md")):
         meta = _frontmatter(command)
+        marks = _marks(
+            Claude=True,
+            Copilot=b.has(COPILOT_NAMESPACE, "commands", command.name),
+            Pi=b.pi_matches("prompts", command),
+        )
+        # A prompt the packer also wrote as a skill reaches each harness that reads that skill.
+        skill = b.delivery.prompt_skills.get(command.name)
+        skill_md = b.dir / _dir_of(b.claude, "skills", "skills") / str(skill) / "SKILL.md"
+        if skill and skill_md.is_file():
+            marks = {**_skill_marks(b, skill_md), **marks}
         found.append(
             Component(
                 "Prompt",
                 f"/{command.stem}",
                 summary_of(meta.get("description")),
                 b.rel(command),
-                _marks(
-                    Claude=True,
-                    Copilot=b.has(COPILOT_NAMESPACE, "commands", command.name),
-                    Pi=b.pi_matches("prompts", command),
-                ),
+                marks,
             )
         )
     return found
@@ -231,6 +264,16 @@ def _hooks(b: _Bundle) -> tuple[list[Component], str]:
     claude = _json(b.dir / _dir_of(b.claude, "hooks", "")) if claude_file else {}
     copilot = _json(b.dir / COPILOT_NAMESPACE / "hooks" / "hooks.json")
     codex_ext = (b.agent_plugins.get("extensions") or {}).get(CODEX_NAMESPACE) or {}
+    pi = b.delivery.pi_extension or {}
+    pi_runs = {
+        (str(event), str(hook.get("command")))
+        for event, hooks in (pi.get("hooks") or {}).items()
+        for hook in hooks or []
+    }
+    pi_skips = {
+        (str(s.get("event")), str(s.get("command"))): str(s.get("reason"))
+        for s in pi.get("skippedHooks") or []
+    }
     found, commands = [], []
     for event, command in _hook_commands(claude):
         commands.append(command)
@@ -239,13 +282,20 @@ def _hooks(b: _Bundle) -> tuple[list[Component], str]:
         summary = (
             "Adds the {} instructions to each session.".format(", ".join(adds)) if adds else ""
         )
+        if (event, command) in pi_skips:
+            summary = f"{summary} Not on Pi: {pi_skips[(event, command)]}.".strip()
         found.append(
             Component(
                 "Hook",
                 f"{event}: {script[1] if script else 'command'}",
                 summary,
                 "",
-                _marks(Claude=True, Copilot=bool(copilot), Codex=bool(codex_ext.get("hooks"))),
+                _marks(
+                    Claude=True,
+                    Copilot=bool(copilot),
+                    Codex=bool(codex_ext.get("hooks")),
+                    Pi=(event, command) in pi_runs,
+                ),
             )
         )
     return found, "\n".join(commands)
@@ -267,6 +317,9 @@ def _instructions(b: _Bundle, hook_text: str) -> list[Component]:
                 _marks(
                     Claude=path.name in hook_text and VIA_HOOK,
                     Copilot=b.has(COPILOT_NAMESPACE, "rules", path.name),
+                    Pi=not scope
+                    and bool((b.delivery.pi_extension or {}).get("instructions"))
+                    and VIA_EXTENSION,
                 ),
             )
         )
@@ -277,6 +330,8 @@ def _mcp_servers(b: _Bundle) -> list[Component]:
     claude = _json(b.dir / _dir_of(b.claude, "mcpServers", ".mcp.json"))
     agent_plugins = _json(b.dir / "mcp.json")
     codex = _json(b.dir / _dir_of(b.codex, "mcpServers", "")) if b.codex.get("mcpServers") else {}
+    pi = b.delivery.pi_extension
+    pi_servers = set((pi or {}).get("mcpServers") or {})
     found = []
     servers = claude.get("mcpServers") or {}
     for name in sorted(servers):
@@ -297,10 +352,24 @@ def _mcp_servers(b: _Bundle) -> list[Component]:
                     Claude=True,
                     Copilot=name in (agent_plugins.get("mcpServers") or {}),
                     Codex=name in (codex.get("mcpServers") or {}),
+                    Pi=_pi_server_mark(name, pi_servers),
                 ),
             )
         )
     return found
+
+
+def _pi_server_mark(name: str, registered: set[str]) -> str | bool:
+    """✓ when the Pi extension registers `name`, `as <name>` when it renamed it.
+
+    The extension data names servers as Pi does; a name Pi refuses is written with
+    `_` for each other character (`pi_package.pi_mcp_servers`), so that is how a
+    source name is matched to its Pi name.
+    """
+    if name in registered:
+        return True
+    pi_name = re.sub(r"[^A-Za-z0-9_-]", "_", name)
+    return pi_name in registered and f"as `{pi_name}`"
 
 
 READERS: tuple[Callable[[_Bundle], list[Component]], ...] = (
@@ -310,8 +379,17 @@ READERS: tuple[Callable[[_Bundle], list[Component]], ...] = (
 )
 
 
-def read_marketplace(marketplace: Path, bundles: Sequence[str]) -> list[Plugin]:
-    """Every bundle under `plugins/`, in the order given, with its components."""
+def read_marketplace(
+    marketplace: Path,
+    bundles: Sequence[str],
+    delivery: Mapping[str, PackedDelivery] | None = None,
+) -> list[Plugin]:
+    """Every bundle under `plugins/`, in the order given, with its components.
+
+    `delivery` maps a bundle directory to what the packer decided for it beyond
+    its files (`PackedDelivery`); a bundle without an entry is read from its files alone.
+    """
+    delivery = delivery or {}
     pi = _json(marketplace / "package.json").get("pi") or {}
     plugins = []
     for bundle in bundles:
@@ -324,6 +402,7 @@ def read_marketplace(marketplace: Path, bundles: Sequence[str]) -> list[Plugin]:
             agent_plugins=_json(bundle_dir / "plugin.json"),
             codex=_json(bundle_dir / ".codex-plugin" / "plugin.json"),
             pi=pi,
+            delivery=delivery.get(bundle, PackedDelivery()),
         )
         components = [c for reader in READERS for c in reader(b)]
         hooks, hook_text = _hooks(b)
@@ -357,7 +436,8 @@ def render_catalog(plugins: Sequence[Plugin]) -> str:
         "",
         f"A harness column is marked where the bundle carries the copy that harness reads: "
         f"`{SHIPPED}` it is installed with the plugin, `{COPY_BY_HAND}` you copy the file "
-        f"yourself, `{VIA_HOOK}` it arrives through the plugin's session-start hook. "
+        f"yourself, `{VIA_HOOK}` it arrives through the plugin's session-start hook, "
+        f"`{VIA_EXTENSION}` the plugin's generated Pi extension adds it. "
         "What each harness then loads is in the README's "
         "[What to expect](README.md#what-to-expect).",
         "",
@@ -436,9 +516,13 @@ def render_llms_txt(name: str, description: str, plugins: Sequence[Plugin]) -> s
     return "\n".join(lines) + "\n"
 
 
-def write(marketplace: Path, bundles: Sequence[str]) -> None:
+def write(
+    marketplace: Path,
+    bundles: Sequence[str],
+    delivery: Mapping[str, PackedDelivery] | None = None,
+) -> None:
     """Write CATALOG.md and llms.txt into `marketplace`, from its bundles and apm.yml."""
-    plugins = read_marketplace(marketplace, bundles)
+    plugins = read_marketplace(marketplace, bundles, delivery)
     catalogue = workspace.read_yaml(marketplace / "apm.yml") or {}
     market = catalogue.get("marketplace") or {}
     (marketplace / CATALOG).write_text(render_catalog(plugins), encoding="utf-8")
