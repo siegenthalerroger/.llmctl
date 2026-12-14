@@ -44,3 +44,10 @@ dependencies. Those keep their own licences — MIT and Apache-2.0
 ([LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt)) — and are enumerated, with
 attribution, in the generated `THIRD-PARTY-NOTICES.md`. Nothing in this file
 relicenses them.
+
+The tooling vendors the two Agent Plugins 1.0.0 JSON schemas under
+`src/llmctl/schemas/agent-plugins-1.0.0/`, unchanged from
+[agentplugins/agent-plugins-spec](https://github.com/agentplugins/agent-plugins-spec)
+(`schemas/1.0.0/`). They stay under that project's Apache-2.0 licence, not the
+MIT default above; the provenance is recorded in
+[agent_plugin_schema.py](src/llmctl/agent_plugin_schema.py).
