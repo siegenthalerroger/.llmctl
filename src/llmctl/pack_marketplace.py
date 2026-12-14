@@ -616,6 +616,7 @@ class Packer:
                 category=category,
                 license_expression=" AND ".join(carried),
                 owners=self.owners,
+                mcp_sources=(package.manifest.get("dependencies") or {}).get("mcp") or [],
                 log=self.log,
             )
         except harness_layout.LayoutError as error:

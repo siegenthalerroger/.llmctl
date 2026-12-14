@@ -332,6 +332,69 @@ class PromptSkillTest(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in (out / "skills").iterdir()), ["x"])
 
 
+CONTEXT7_SOURCE = {
+    "name": "context7",
+    "registry": False,
+    "transport": "http",
+    "url": "https://mcp.context7.com/mcp",
+    "headers": {"CONTEXT7_API_KEY": "${CONTEXT7_API_KEY}"},
+}
+PACKED_CONTEXT7 = {"type": "http", "url": "https://mcp.context7.com/mcp"}
+
+
+class ClaudeMcpSecretsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def test_a_header_secret_becomes_a_sensitive_option(self) -> None:
+        options, servers = hl.claude_mcp_user_config(
+            {"context7": PACKED_CONTEXT7}, [CONTEXT7_SOURCE]
+        )
+        self.assertEqual(
+            servers,
+            {
+                "context7": {
+                    **PACKED_CONTEXT7,
+                    "headers": {"CONTEXT7_API_KEY": "${user_config.context7_api_key}"},
+                }
+            },
+        )
+        self.assertEqual(set(options), {"context7_api_key"})
+        self.assertTrue(options["context7_api_key"]["sensitive"])
+        self.assertEqual(options["context7_api_key"]["title"], "CONTEXT7_API_KEY")
+
+    def test_an_env_secret_keeps_its_surrounding_text(self) -> None:
+        source = {"name": "api", "command": "x", "env": {"AUTH": "Bearer ${env:API_TOKEN}"}}
+        _, servers = hl.claude_mcp_user_config({"api": {"command": "x"}}, [source])
+        self.assertEqual(servers["api"]["env"], {"AUTH": "Bearer ${user_config.api_token}"})
+
+    def test_a_server_without_secrets_is_left_to_mcp_json(self) -> None:
+        source = {"name": "github", "command": "gh", "args": ["mcp"]}
+        self.assertEqual(
+            hl.claude_mcp_user_config({"github": {"command": "gh"}}, [source]), ({}, {})
+        )
+
+    def test_the_claude_manifest_carries_them_and_mcp_json_stays_clean(self) -> None:
+        out = bundle(self.root, {"context7": PACKED_CONTEXT7})
+        hl.write_harness_components(
+            out,
+            category="Productivity",
+            license_expression="MIT",
+            owners=OWNERS,
+            mcp_sources=[CONTEXT7_SOURCE],
+            log=lambda *_: None,
+        )
+        manifest = load(out / ".claude-plugin" / "plugin.json")
+        self.assertIn("context7_api_key", manifest["userConfig"])
+        self.assertIn("headers", manifest["mcpServers"]["context7"])
+        for other in (".mcp.json", "mcp.json"):
+            with self.subTest(other):
+                self.assertNotIn("headers", load(out / other)["mcpServers"]["context7"])
+        for other in ("plugin.json", ".codex-plugin/plugin.json"):
+            with self.subTest(other):
+                self.assertNotIn("userConfig", load(out / other))
+
+
 class McpServerOwnersTest(unittest.TestCase):
     PACKAGES = (
         workspace.Package(

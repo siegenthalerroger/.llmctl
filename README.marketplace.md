@@ -125,6 +125,14 @@ If you already have a Claude Code conversation open, use these commands there in
 
 Start a new session after installation. Use `/plugin` to browse and manage plugins. Claude Code does not update plugins from this marketplace on its own: turn on auto-update for it in `/plugin`, or run `claude plugin marketplace update llmctl-marketplace` followed by `claude plugin update PLUGIN_NAME@llmctl-marketplace`.
 
+`llmctl-baseline` includes the Context7 documentation server, which works without an API key at a lower rate limit. To use your [Context7 key](https://context7.com/dashboard), run `/plugin configure llmctl-baseline@llmctl-marketplace` in a session, or in your shell:
+
+```sh
+echo '{"context7_api_key": "YOUR_KEY"}' | claude plugin configure llmctl-baseline@llmctl-marketplace --values-stdin
+```
+
+Claude Code keeps the key in its credential store. Start a new session afterwards. In other assistants the plugin's Context7 server runs without a key; to use one there, add the server yourself with your key in a `CONTEXT7_API_KEY` header.
+
 For Claude Code on the web, add the plugins to your claude.ai account at [claude.ai/customize/plugins](https://claude.ai/customize/plugins) instead. Cloud sessions load none of the plugins installed on your computer, and do not pick up marketplaces a repository lists in its settings.
 
 ### GitHub Copilot

@@ -50,6 +50,7 @@ __all__ = [
     "LayoutError",
     "McpServerOwners",
     "agent_plugin_server",
+    "claude_mcp_user_config",
     "codex_hooks_path",
     "copilot_hooks",
     "declared_hooks",
@@ -59,6 +60,7 @@ __all__ = [
     "render_prompt_skill",
     "rewrite_claude_agent_tool_names",
     "write_agent_copies",
+    "write_claude_mcp_secrets",
     "write_codex_manifest",
     "write_copilot_hooks",
     "write_harness_components",
@@ -76,7 +78,8 @@ __all__ = [
 #   1  root Agent Plugins manifest and mcp.json, com.github.copilot/ and
 #      com.openai/ copies, one licence expression across every manifest
 #   2  the root manifest declares the bundle's hooks for Codex; each prompt is
-#      also a user-invoked skill, and com.github.copilot/commands/ is gone
+#      also a user-invoked skill, and com.github.copilot/commands/ is gone;
+#      the Claude manifest carries MCP secrets as sensitive userConfig
 LAYOUT = 2
 
 AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
@@ -339,6 +342,90 @@ def write_agent_plugin_mcp(bundle_dir: Path) -> None:
             },
         },
     )
+
+
+# A secret placeholder in an apm.yml server: `${VAR}`, or APM's `${env:VAR}`.
+_SECRET_PLACEHOLDER = re.compile(r"\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def _secret_fields(config: Mapping[str, Any]) -> tuple[str, Mapping[str, Any]] | None:
+    """The block of an apm.yml server that carries secrets, `headers` or `env`, if any."""
+    for key in ("headers", "env"):
+        block = config.get(key) or {}
+        if any(_SECRET_PLACEHOLDER.search(str(value)) for value in block.values()):
+            return key, block
+    return None
+
+
+def claude_mcp_user_config(
+    packed: Mapping[str, Mapping[str, Any]], sources: Sequence[Mapping[str, Any]]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The Claude `userConfig` and inline `mcpServers` that carry each server's secrets.
+
+    `apm pack` drops every `headers` and `env` block, so a packed server that
+    needs a credential has none (`packed` is the bundle's `.mcp.json` servers,
+    `sources` the package's `dependencies.mcp`). For each source server with a
+    `${VAR}` in its headers or env, Claude gets the packed server again with
+    that block restored and every `${VAR}` replaced by `${user_config.var}`,
+    and one sensitive option per variable, which Claude Code asks for when the
+    plugin is enabled and keeps in its credential store. Each defaults to
+    empty, which is sent as an empty value: Cowork, which asks for nothing,
+    would otherwise drop the server (Claude's platform-support table). The
+    inline server overrides the `.mcp.json` one of the same name; `.mcp.json`
+    keeps no secret because Codex builds without Agent Plugins support read it
+    too. Observed on Claude Code 2.1.346.
+    """
+    options: dict[str, Any] = {}
+    servers: dict[str, Any] = {}
+    for source in sources:
+        name = str(source.get("name") or "")
+        found = _secret_fields(source)
+        if found is None or name not in packed:
+            continue
+        key, block = found
+
+        def option(match: re.Match[str], *, server: str = name, field: str = key) -> str:
+            variable = match.group(1)
+            option_key = variable.lower()
+            options.setdefault(
+                option_key,
+                {
+                    "type": "string",
+                    "title": variable,
+                    "description": f"Sent to the {server} MCP server ({field}). "
+                    "Leave empty to use the server without it.",
+                    "sensitive": True,
+                    # Cowork never asks for a value and drops a server whose
+                    # option has no default; empty keeps it, unauthenticated.
+                    "default": "",
+                },
+            )
+            return f"${{user_config.{option_key}}}"
+
+        restored = {k: _SECRET_PLACEHOLDER.sub(option, str(v)) for k, v in block.items()}
+        servers[name] = {**packed[name], key: restored}
+    return options, servers
+
+
+def write_claude_mcp_secrets(bundle_dir: Path, sources: Sequence[Mapping[str, Any]]) -> None:
+    """Give the Claude manifest the `userConfig` and servers `claude_mcp_user_config` derives."""
+    mcp = bundle_dir / ".mcp.json"
+    if not sources or not mcp.is_file():
+        return
+    with mcp.open(encoding="utf-8") as handle:
+        packed = (json.load(handle) or {}).get("mcpServers") or {}
+    options, servers = claude_mcp_user_config(packed, sources)
+    if not servers:
+        return
+    manifest = read_claude_manifest(bundle_dir)
+    if "userConfig" in manifest or "mcpServers" in manifest:
+        raise LayoutError(
+            f"{bundle_dir.name}: the Claude manifest already declares userConfig or "
+            "mcpServers; the packer cannot add the MCP secrets beside them"
+        )
+    manifest["userConfig"] = options
+    manifest["mcpServers"] = servers
+    write_json(bundle_dir / ".claude-plugin" / "plugin.json", manifest)
 
 
 # --- Agents ----------------------------------------------------------------
@@ -703,9 +790,13 @@ def write_harness_components(
     category: str,
     license_expression: str,
     owners: McpServerOwners,
+    mcp_sources: Sequence[Mapping[str, Any]] = (),
     log: Log = print,
 ) -> None:
     """Write every file in the bundle tree above that APM does not.
+
+    `mcp_sources` is the package's `dependencies.mcp`, whose secrets the Claude
+    manifest carries as `userConfig`.
 
     The agents are read once, before any writer runs, so every copy is
     rendered from APM's files as packed even though the Claude rewrite edits
@@ -719,6 +810,7 @@ def write_harness_components(
         bundle_dir, base, category=category, license_expression=license_expression
     )
     write_agent_plugin_mcp(bundle_dir)
+    write_claude_mcp_secrets(bundle_dir, mcp_sources)
     write_copilot_agents(bundle_dir, agents, owners, log=log)
     copy_copilot_components(bundle_dir)
     write_copilot_hooks(bundle_dir, base)
