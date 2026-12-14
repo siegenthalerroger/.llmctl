@@ -248,6 +248,16 @@ def name_rules(frontmatter: str, name: str | None, kind: Kind) -> list[str]:
     return [] if name else ["frontmatter is missing a non-empty `name`"]
 
 
+def prompt_key_rules(frontmatter: str) -> list[str]:
+    """A prompt has no `skills:` key: no harness reads one, and APM drops it."""
+    if field_raw(frontmatter, "skills") is None:
+        return []
+    return [
+        "`skills:` is not a prompt key: no harness reads it and APM drops it; "
+        "link the skill by relative path in the body and tell the reader to load it first"
+    ]
+
+
 def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[str]]:
     """Every rule, over one file's text -> (errors, warnings)."""
     errors: list[str] = []
@@ -261,6 +271,8 @@ def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[s
     description = field(frontmatter, "description")
 
     errors.extend(name_rules(frontmatter, name, kind))
+    if kind == "prompt":
+        errors.extend(prompt_key_rules(frontmatter))
     if not description:
         errors.append("frontmatter is missing a non-empty `description`")
     if kind == "skill" and name:
