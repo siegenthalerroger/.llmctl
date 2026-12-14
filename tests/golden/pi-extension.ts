@@ -31,6 +31,8 @@ interface Plugin {
 	root: string;
 	instructions: string;
 	mcpServers: Record<string, Record<string, unknown>>;
+	// Registered name -> the name the package declares (they differ when Pi's rules rename one).
+	mcpSourceNames: Record<string, string>;
 	notes: string[];
 	hooks: { PreToolUse: Hook[]; PostToolUse: Hook[]; SessionStart: Hook[] };
 	// Hooks whose source declares them not for Pi (`x-llmctl-skip`), kept for the record.
@@ -57,6 +59,11 @@ const PLUGIN: Plugin = {
 			"type": "http",
 			"url": "https://learn.microsoft.com/api/mcp"
 		}
+	},
+	"mcpSourceNames": {
+		"context7": "context7",
+		"github": "github",
+		"microsoft_docs_mcp": "microsoft.docs.mcp"
 	},
 	"notes": [
 		"MCP server legacy uses SSE, which Pi does not support; it is not registered"

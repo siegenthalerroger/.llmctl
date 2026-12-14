@@ -149,6 +149,11 @@ class GoldenTest(unittest.TestCase):
     def test_a_bundle_with_nothing_for_pi_gets_no_extension(self) -> None:
         self.assertEqual(self.paths, ["pi/extensions/llmctl-demo.ts"])
 
+    def test_each_registered_server_names_its_source(self) -> None:
+        text = (self.marketplace / "pi/extensions/llmctl-demo.ts").read_text(encoding="utf-8")
+        self.assertIn('"microsoft_docs_mcp": "microsoft.docs.mcp"', text)
+        self.assertIn('"context7": "context7"', text)
+
     def test_renames_and_skips_are_logged(self) -> None:
         joined = "\n".join(self.logged)
         self.assertIn("microsoft.docs.mcp registered as microsoft_docs_mcp", joined)
@@ -275,7 +280,7 @@ class McpTranslationTest(unittest.TestCase):
 
     def test_secret_references_pass_through_for_pi_to_expand(self) -> None:
         servers = {"s": {"type": "http", "url": "https://x", "headers": {"A": "Bearer ${TOKEN}"}}}
-        registered, _ = pi_package.pi_mcp_servers(servers, bundle="b", log=lambda _: None)
+        registered, _, _ = pi_package.pi_mcp_servers(servers, bundle="b", log=lambda _: None)
         self.assertEqual(registered["s"]["headers"], {"A": "Bearer ${TOKEN}"})
 
     def test_one_server_in_two_bundles_stops_the_pack(self) -> None:
