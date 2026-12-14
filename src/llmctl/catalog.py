@@ -34,6 +34,7 @@ __all__ = [
     "Component",
     "PackedDelivery",
     "Plugin",
+    "read_frontmatter",
     "read_marketplace",
     "render_catalog",
     "render_llms_txt",
@@ -101,7 +102,7 @@ def _json(path: Path) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def _frontmatter(path: Path) -> dict[str, Any]:
+def read_frontmatter(path: Path) -> dict[str, Any]:
     raw = check_frontmatter.extract(path.read_text(encoding="utf-8"))
     if not raw:
         return {}
@@ -187,7 +188,7 @@ def _skills(b: _Bundle) -> list[Component]:
     for skill_md in sorted(b.dir.glob("*/*/SKILL.md")):
         if skill_md.parent.parent.name == skills_dir and skill_md.parent.name in from_prompts:
             continue
-        meta = _frontmatter(skill_md)
+        meta = read_frontmatter(skill_md)
         name = str(meta.get("name") or skill_md.parent.name)
         found.append(
             Component(
@@ -205,7 +206,7 @@ def _agents(b: _Bundle) -> list[Component]:
     found = []
     for agent in sorted((b.dir / _dir_of(b.claude, "agents", "agents")).glob("*.agent.md")):
         stem = agent.name.removesuffix(".agent.md")
-        meta = _frontmatter(agent)
+        meta = read_frontmatter(agent)
         found.append(
             Component(
                 "Agent",
@@ -226,7 +227,7 @@ def _agents(b: _Bundle) -> list[Component]:
 def _prompts(b: _Bundle) -> list[Component]:
     found = []
     for command in sorted((b.dir / _dir_of(b.claude, "commands", "commands")).glob("*.md")):
-        meta = _frontmatter(command)
+        meta = read_frontmatter(command)
         marks = _marks(
             Claude=True,
             Copilot=b.has(COPILOT_NAMESPACE, "commands", command.name),
@@ -305,7 +306,7 @@ def _hooks(b: _Bundle) -> tuple[list[Component], str]:
 def _instructions(b: _Bundle, hook_text: str) -> list[Component]:
     found = []
     for path in sorted((b.dir / "instructions").glob("*.instructions.md")):
-        meta = _frontmatter(path)
+        meta = read_frontmatter(path)
         scope = meta.get("applyTo")
         summary = summary_of(meta.get("description"))
         where = f"Files matching `{scope}`." if scope else "Every session (always-on)."

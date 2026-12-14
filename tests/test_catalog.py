@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import catalog
+from llmctl import catalog, pack_marketplace
 
 from .support import write
 
@@ -201,6 +201,21 @@ class PackedDeliveryTest(unittest.TestCase):
         rows = self.read(delivery)
         self.assertEqual(rows["Hook", "SessionStart: always.py"].harnesses.get("Pi"), "✓")
         self.assertEqual(rows["MCP server", "my.docs"].harnesses.get("Pi"), "as `my_docs`")
+
+    def test_the_pack_derives_the_mapping_and_writes_one_row(self) -> None:
+        """What pack_all runs: the mapping from the packed bundle, then the catalogue."""
+        delivery = pack_marketplace.packed_delivery(self.root, ["p-1.0"])
+        self.assertEqual(delivery["p-1.0"].prompt_skills, {"go.md": "go"})
+        catalog.write(self.root, ["p-1.0"], delivery)
+        text = (self.root / catalog.CATALOG).read_text(encoding="utf-8")
+        self.assertEqual(text.count("`go`"), 0)
+        (row,) = [line for line in text.splitlines() if "`/go`" in line]
+        self.assertTrue(row.endswith("| ✓ | ✓ | ✓ | ✓ |"), row)
+
+    def test_a_skill_the_model_may_invoke_is_never_taken_for_a_prompt(self) -> None:
+        skill = self.root / BUNDLE / "skills/go/SKILL.md"
+        skill.write_text(md("go", "Goes."), encoding="utf-8")
+        self.assertEqual(pack_marketplace.prompt_skills(self.root / BUNDLE), {})
 
 
 if __name__ == "__main__":
