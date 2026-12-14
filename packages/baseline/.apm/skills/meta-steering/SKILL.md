@@ -39,9 +39,9 @@ metadata:
       # Deploy translation — what APM keeps, drops or reshapes per target
       - "https://microsoft.github.io/apm/reference/targets-matrix/"
       - "https://microsoft.github.io/apm/concepts/primitives-and-targets/"
-      - "https://github.com/microsoft/apm/blob/7c7f799310c4333c4584c18a09e2c974c465d9a4/src/apm_cli/integration/command_integrator.py"
-      - "https://github.com/microsoft/apm/blob/7c7f799310c4333c4584c18a09e2c974c465d9a4/src/apm_cli/integration/agent_integrator.py"
-      - "https://github.com/microsoft/apm/blob/7c7f799310c4333c4584c18a09e2c974c465d9a4/src/apm_cli/integration/instruction_integrator.py"
+      - "https://github.com/microsoft/apm/blob/83e9aff85d2fd04cec7eab1782449219a5b9f8eb/src/apm_cli/integration/command_integrator.py"
+      - "https://github.com/microsoft/apm/blob/83e9aff85d2fd04cec7eab1782449219a5b9f8eb/src/apm_cli/integration/agent_integrator.py"
+      - "https://github.com/microsoft/apm/blob/83e9aff85d2fd04cec7eab1782449219a5b9f8eb/src/apm_cli/integration/instruction_integrator.py"
 ---
 
 # Authoring Steering Files

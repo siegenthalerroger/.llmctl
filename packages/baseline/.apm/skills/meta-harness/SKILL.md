@@ -80,7 +80,7 @@ The load-bearing trap when reading generated output: **`.vscode/mcp.json` uses t
 > Never commit a plaintext API key, token or password. The only acceptable form in a tracked file is a placeholder.
 
 - Author secrets as `${VAR}` placeholders in `headers` / `env` in `apm.yml` — that is APM's grammar. No `.env` file is maintained here.
-- What reaches each generated file differs by target and scope: kept as a placeholder, baked in as the literal value at install (user scope, in APM 0.39.2), or — for Codex remote headers and project-scope stdio `env` — written as the variable's name for Codex to read at runtime. Inspect the generated files; the per-target table is in [mcp-configuration.md](./references/mcp-configuration.md#secrets).
+- What reaches each generated file differs by target: kept as the `${VAR}` placeholder for the harness to expand (Claude Code and Copilot, project and user scope since APM 0.40.0), or written as the variable's name for the harness to read at runtime (Codex, and Gemini, since 0.39.4). APM 0.40.3 writes no literal value at either scope; versions before 0.40.0 baked it into `~/.claude.json` at user scope, so rotate any token that reached a synced or committed copy. Inspect the generated files; the per-target table is in [mcp-configuration.md](./references/mcp-configuration.md#secrets).
 - A key that was ever committed or pasted in plaintext is compromised: rotate it and revoke the old one.
 
 ## 5) Tool-surface and discovery budgets
@@ -96,7 +96,7 @@ Both MCP servers and plugin bundles spend a budget belonging to the consumer, no
 
 **Hook scripts are cross-platform.** Prefer Python or Node over shell or PowerShell; document the runtime where a shell is genuinely required.
 
-**Scope packaging caveats to the format.** The default APM Claude bundle is reduced-fidelity (no instructions; in APM 0.39.2 `apm.yml` MCP servers are packed without their `env` and `headers`), and `--format agent-plugin` carries only skills and MCP; `apm install` remains the full deploy. Consuming an Agent Plugins v1 package through `apm install` registers it only for the `copilot` target — under `targets: [claude, codex]` it is skipped, and since APM 0.31 the install exits 1 if nothing else deploys. Per-format detail is in [plugins.md](./references/plugins.md#consumer-reach-and-fidelity).
+**Scope packaging caveats to the format.** The default APM Claude bundle is reduced-fidelity (no instructions; `apm pack` drops every `env` and `headers` block of an `apm.yml` MCP server by design, so a credential never ships in a bundle, while passthrough keys such as `oauth` are kept since 0.39.4), and `--format agent-plugin` carries only skills and MCP; `apm install` remains the full deploy. Consuming an Agent Plugins v1 package through `apm install` registers it only for the `copilot` target — under `targets: [claude, codex]` it is skipped, and since APM 0.31 the install exits 1 if nothing else deploys. Per-format detail is in [plugins.md](./references/plugins.md#consumer-reach-and-fidelity).
 
 **Bundles carry a copy per harness.** On top of APM's Claude bundle, the packer (`llmctl-pack-marketplace`) renders each agent for Copilot CLI and Pi (and a Codex role file no build reads yet), so agent `model`, effort and tool restriction work beyond Claude. What each copy contains: [bundle renderings](../meta-steering/references/frontmatter-deploy.md#bundle-renderings).
 
