@@ -45,6 +45,8 @@ KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 # tokens).
 NAME_MAX = 64
 DESC_MAX = 1024
+# agentskills.io: `compatibility`, when present, is 1-500 characters.
+COMPAT_MAX = 500
 DISCOVERY_MAX = 1536
 SKILL_LINE_CEILING = 500
 
@@ -200,6 +202,21 @@ def description_rules(
     return errors, warnings, multiline
 
 
+def compatibility_rules(frontmatter: str) -> list[str]:
+    """A skill's optional `compatibility` must be 1-500 characters (agentskills.io)."""
+    value = field(frontmatter, "compatibility")
+    if value is None or value == "<block>":
+        return []
+    if not value:
+        return ["skill `compatibility` is empty; omit it or give 1-500 characters"]
+    if len(value) > COMPAT_MAX:
+        return [
+            f"skill `compatibility` is {len(value)} characters; the "
+            f"agentskills.io limit is {COMPAT_MAX}"
+        ]
+    return []
+
+
 def agent_rules(text: str, *, stem: str) -> agent_render.Findings:
     """What packing this agent would refuse or warn about (`agent_render.lint`),
     plus the keys of VS Code's removed Local harness.
@@ -277,6 +294,8 @@ def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[s
         errors.append("frontmatter is missing a non-empty `description`")
     if kind == "skill" and name:
         errors.extend(skill_name_rules(path, name))
+    if kind == "skill":
+        errors.extend(compatibility_rules(frontmatter))
 
     for label, value in (("name", name), ("description", description)):
         hits = reserved_hits(value) if value else []
