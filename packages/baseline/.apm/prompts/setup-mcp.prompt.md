@@ -7,7 +7,7 @@ argument-hint: "paste MCP server definitions or a path to an mcp.json"
 skills: ['meta-harness']
 ---
 
-Convert the MCP server definitions supplied with this command — `${input:servers:paste server config or an mcp.json path}` — into an APM `dependencies.mcp` block for the target repository's `apm.yml`.
+Convert the MCP server definitions supplied with this command — `$ARGUMENTS`, pasted config or a path to an `mcp.json`; ask for them if it is empty — into an APM `dependencies.mcp` block for the target repository's `apm.yml`.
 
 Load the [meta-harness skill](../skills/meta-harness/SKILL.md) for the schema, transport rules, and the cross-tool config matrix. **Do not generate per-tool files** (`.vscode/mcp.json`, `.mcp.json`, `.codex/config.toml`) — APM produces those on deploy.
 
