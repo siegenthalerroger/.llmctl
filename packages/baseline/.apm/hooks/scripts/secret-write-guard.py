@@ -2,9 +2,11 @@
 
 Two rules, both fixed patterns with no entropy scoring:
 
-- **env-file** — the target is `.env` or `.env.<anything>`, except the
-  template names `.env.example`, `.env.sample`, `.env.template`, `.env.dist`
-  and `.env.defaults`.
+- **env-file** — the call adds a line to `.env` or `.env.<anything>`, except
+  the template names `.env.example`, `.env.sample`, `.env.template`,
+  `.env.dist` and `.env.defaults`. An edit that only removes lines, an empty
+  write and a patch that only deletes lines or the file all pass: taking a
+  secret out is the remediation this guard asks for.
 - **credential** — the text being written contains a private-key block (a
   `-----BEGIN … PRIVATE KEY-----` header followed by key material) or a token
   in one of the published formats in `TOKENS`. A match that contains
@@ -12,9 +14,10 @@ Two rules, both fixed patterns with no entropy scoring:
   placeholder and passes, so AWS's documented `AKIAIOSFODNN7EXAMPLE` and
   `ghp_xxxx…` do not block.
 
-Only text the call adds is read: `old_string` is skipped and a Codex
-`apply_patch` contributes its added lines only, so removing a secret is never
-refused. Writes made through the shell (`echo … > .env`) are not seen.
+Only text the call adds is read: a line of `new_string` that also appears in
+`old_string` is not new, and a Codex `apply_patch` contributes its added lines
+only, so removing a secret is never refused, from any file. Writes made
+through the shell (`echo … > .env`) are not seen.
 
 Answers like the destructive-command guard: a deny in the caller's dialect on
 stdout and exit 2 with the reason on stderr. The matched value is never
@@ -31,6 +34,7 @@ import json
 import os
 import re
 import sys
+from collections import Counter
 from pathlib import PurePath
 
 NAME = "secret-write-guard"
@@ -112,34 +116,75 @@ def is_patch(text: str) -> bool:
     return text.lstrip().startswith("*** Begin Patch")
 
 
-def added_lines(patch: str) -> str:
-    return "\n".join(line[1:] for line in patch.splitlines() if line.startswith("+"))
+def patch_additions(patch: str) -> dict[str, list[str]]:
+    """The lines a Codex patch adds, per file it names."""
+    added: dict[str, list[str]] = {}
+    current = None
+    for line in patch.splitlines():
+        if header := PATCH_PATH.match(line):
+            current = header.group(1)
+            added.setdefault(current, [])
+        elif line.startswith("*** "):
+            current = None if line.startswith("*** Delete File:") else current
+        elif current is not None and line.startswith("+"):
+            added[current].append(line[1:])
+    return added
 
 
-def written(args: object, key: str = "") -> tuple[list[str], list[str]]:
-    """(target paths, text being added) from the tool arguments, recursively."""
-    if isinstance(args, dict):
-        paths: list[str] = []
-        texts: list[str] = []
-        for k, v in args.items():
-            p, t = written(v, k)
-            paths += p
-            texts += t
-        return paths, texts
-    if isinstance(args, list):  # including Codex's argv form ["apply_patch", "<patch>"]
-        paths, texts = [], []
-        for item in args:
-            p, t = written(item, key)
-            paths += p
-            texts += t
-        return paths, texts
-    if not isinstance(args, str) or key in REMOVED_KEYS:
-        return [], []
-    if key in PATH_KEYS:
-        return [args], []
-    if is_patch(args):
-        return PATCH_PATH.findall(args), [added_lines(args)]
-    return [], [args]
+class Call:
+    """What one tool call writes: target paths, and added and removed text."""
+
+    def __init__(self) -> None:
+        self.paths: list[str] = []
+        self.new: list[str] = []
+        self.old: list[str] = []
+        self.patches: dict[str, list[str]] = {}
+
+    def walk(self, args: object, key: str = "") -> Call:
+        if isinstance(args, dict):
+            for k, v in args.items():
+                self.walk(v, k)
+        elif isinstance(args, list):  # including Codex's argv form ["apply_patch", "<patch>"]
+            for item in args:
+                self.walk(item, key)
+        elif isinstance(args, str):
+            if key in PATH_KEYS:
+                self.paths.append(args)
+            elif key in REMOVED_KEYS:
+                self.old.append(args)
+            elif is_patch(args):
+                for path, lines in patch_additions(args).items():
+                    self.patches.setdefault(path, []).extend(lines)
+            else:
+                self.new.append(args)
+        return self
+
+    def added_lines(self) -> list[str]:
+        """Non-blank lines of the new text that the removed text does not already hold."""
+        remaining = Counter(line.strip() for text in self.old for line in text.splitlines())
+        added = []
+        for text in self.new:
+            for line in text.splitlines():
+                if not line.strip():
+                    continue
+                if remaining[line.strip()]:
+                    remaining[line.strip()] -= 1
+                else:
+                    added.append(line)
+        return added
+
+    def texts(self) -> list[str]:
+        """The added text to scan for credentials, a block per source."""
+        return ["\n".join(self.added_lines())] + [
+            "\n".join(lines) for lines in self.patches.values()
+        ]
+
+    def env_files_written(self) -> list[str]:
+        hits = [p for p in self.paths if env_file(p)] if self.added_lines() else []
+        hits += [
+            p for p, lines in self.patches.items() if env_file(p) and any(map(str.strip, lines))
+        ]
+        return hits
 
 
 def env_file(path: str) -> bool:
@@ -158,15 +203,14 @@ def credential(text: str) -> str | None:
 
 
 def check(args: dict) -> str | None:
-    paths, texts = written(args)
-    for path in paths:
-        if env_file(path):
-            return (
-                f"`{PurePath(path).name}` holds secrets and is not written by an agent. "
-                "Write the variable names to `.env.example` with placeholder values, "
-                "and let the user fill in the real file."
-            )
-    for text in texts:
+    call = Call().walk(args)
+    for path in call.env_files_written():
+        return (
+            f"`{PurePath(path).name}` holds secrets and is not written by an agent. "
+            "Write the variable names to `.env.example` with placeholder values, "
+            "and let the user fill in the real file. Removing lines from it is allowed."
+        )
+    for text in call.texts():
         if label := credential(text):
             return (
                 f"the content contains what looks like a real {label}. "

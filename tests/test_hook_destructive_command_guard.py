@@ -130,6 +130,28 @@ class GitTest(unittest.TestCase):
                 self.assertIsNone(self.repo.check(command))
 
 
+class RemediationTest(unittest.TestCase):
+    """Each denial names a way forward, and that way forward passes the guard."""
+
+    def setUp(self) -> None:
+        self.repo = Repo()
+        self.addCleanup(self.repo.tmp.cleanup)
+
+    def test_each_denial_and_its_remediation(self) -> None:
+        pairs = [
+            ("rm -rf ~", "specific paths", "rm -rf ~/work/repo/build"),
+            ("git push --force origin main", "new branch", "git push --force origin feature"),
+            ("git reset --hard origin/main", "git reset --keep", "git reset --keep origin/main"),
+            ("git clean -fdx", "git clean -n", "git clean -n -dx"),
+        ]
+        for blocked, named, remedy in pairs:
+            with self.subTest(blocked=blocked):
+                reason = self.repo.check(blocked)
+                self.assertIsNotNone(reason)
+                self.assertIn(named, reason or "")
+                self.assertIsNone(self.repo.check(remedy))
+
+
 class ContractTest(unittest.TestCase):
     def test_claude_payload_is_denied_with_exit_2(self) -> None:
         done = run(

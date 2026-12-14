@@ -107,6 +107,83 @@ class RulesTest(unittest.TestCase):
         self.assertIsNotNone(guard.check({"input": env}))
 
 
+class EnvRemovalTest(unittest.TestCase):
+    """Taking a line out of `.env` is the remediation, so only additions are refused."""
+
+    ENV = "API_KEY=abc\nDEBUG=1\n"
+
+    def test_removal_only_edits_pass(self) -> None:
+        for args in (
+            {"file_path": ".env", "old_string": "API_KEY=abc\n", "new_string": ""},
+            {"file_path": ".env", "old_string": self.ENV, "new_string": "DEBUG=1\n"},
+            {"file_path": ".env", "edits": [{"old_string": "API_KEY=abc", "new_string": ""}]},
+            {"path": ".env", "old_str": "API_KEY=abc", "new_str": ""},  # Copilot edit
+            {"file_path": ".env", "content": ""},
+        ):
+            with self.subTest(args=args):
+                self.assertIsNone(guard.check(args))
+
+    def test_removal_only_patches_pass(self) -> None:
+        for patch in (
+            "*** Begin Patch\n*** Update File: .env\n@@\n-API_KEY=abc\n DEBUG=1\n*** End Patch",
+            "*** Begin Patch\n*** Delete File: .env\n*** End Patch",
+        ):
+            with self.subTest(patch=patch):
+                self.assertIsNone(guard.check({"command": ["apply_patch", patch]}))
+
+    def test_additions_are_refused(self) -> None:
+        for args in (
+            {"file_path": ".env", "old_string": "API_KEY=abc", "new_string": "API_KEY=xyz"},
+            {"file_path": ".env", "old_string": "", "new_string": "TOKEN=1"},
+            {"file_path": ".env", "content": "A=1"},
+            {
+                "command": [
+                    "apply_patch",
+                    "*** Begin Patch\n*** Update File: .env\n@@\n+A=1\n*** End Patch",
+                ]
+            },
+        ):
+            with self.subTest(args=args):
+                self.assertIsNotNone(guard.check(args))
+
+    def test_a_patch_adding_elsewhere_does_not_count_against_env(self) -> None:
+        patch = (
+            "*** Begin Patch\n*** Update File: .env\n@@\n-A=1\n"
+            "*** Update File: app.py\n@@\n+x = 1\n*** End Patch"
+        )
+        self.assertIsNone(guard.check({"command": ["apply_patch", patch]}))
+
+
+class RemediationTest(unittest.TestCase):
+    """Each denial names a way forward, and that way forward passes."""
+
+    def test_each_denial_and_its_remediation(self) -> None:
+        secret = REAL["github"]
+        pairs = [
+            (write(".env", "A=1"), ".env.example", write(".env.example", "A=changeme")),
+            (
+                write("config.py", f"TOKEN = '{secret}'"),
+                "environment variable",
+                write("config.py", "TOKEN = os.environ['GITHUB_TOKEN']"),
+            ),
+        ]
+        for blocked, named, remedy in pairs:
+            with self.subTest(named=named):
+                reason = guard.check(blocked)
+                self.assertIsNotNone(reason)
+                self.assertIn(named, reason or "")
+                self.assertIsNone(guard.check(remedy))
+
+    def test_editing_beside_an_existing_secret_passes(self) -> None:
+        secret = REAL["github"]
+        args = {
+            "file_path": "config.py",
+            "old_string": f"TOKEN = '{secret}'\nDEBUG = False",
+            "new_string": f"TOKEN = '{secret}'\nDEBUG = True",
+        }
+        self.assertIsNone(guard.check(args))
+
+
 class ContractTest(unittest.TestCase):
     def test_claude_payload_is_denied_without_echoing_the_value(self) -> None:
         payload = {
