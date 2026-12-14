@@ -69,7 +69,7 @@ jobs:
           # MARKETPLACE_TOKEN needs to reach.
           token: ${{ secrets.MARKETPLACE_TOKEN }}
 
-      - name: Set up uv and APM
+      - name: Set up uv, APM and Claude Code
         id: setup
         uses: ./.llmctl/.github/actions/setup
 

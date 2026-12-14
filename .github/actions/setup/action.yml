@@ -1,8 +1,8 @@
 # Used by this repo's workflows, by path, and by the private workspace's, which
 # names it as `siegenthalerroger/.llmctl/.github/actions/setup@main`: this
 # repository is public, so that needs no checkout and no permission.
-name: Set up uv and APM
-description: Install uv and the APM CLI, the two things every job here needs.
+name: Set up uv, APM and Claude Code
+description: Install uv, the APM CLI and the Claude Code CLI that every job here needs.
 
 inputs:
   apm-version:
@@ -13,6 +13,15 @@ inputs:
       Moving the pin is a commit, and the gates on it are the proof.
     required: false
     default: "0.40.3"
+  claude-code-version:
+    description: >-
+      The Claude Code CLI the pack gate runs `claude plugin validate --strict`
+      with. Pinned for the same reason as APM: a validator release can start
+      rejecting a bundle, and that belongs in the commit that moves the pin.
+      Validation needs no login. Empty skips the install, and the gate then
+      says it did not validate.
+    required: false
+    default: "2.1.347"
   cache-dependency-glob:
     description: >-
       What the uv cache is keyed on. The default is this project's own
@@ -45,3 +54,13 @@ runs:
       with:
         setup-only: true
         apm-version: ${{ inputs.apm-version }}
+
+    - name: Install the Claude Code CLI
+      if: inputs.claude-code-version != ''
+      shell: bash
+      env:
+        CLAUDE_CODE_VERSION: ${{ inputs.claude-code-version }}
+      run: |
+        set -euo pipefail
+        npm install --global --no-fund --no-audit "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+        claude --version
