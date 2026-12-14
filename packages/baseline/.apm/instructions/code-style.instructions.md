@@ -10,6 +10,5 @@ Names and structure are what make code understandable. A comment that explains w
 - **Fix the code before writing a comment.** When code you write or change needs an explanation to be followed, rename the variable, function or type until it states its intent, or extract the step into a named function, constant or type.
 - **Let structure do the explaining.** Give each function one job at one level of abstraction, keep what changes together in one place, and split a function that needs section headings into the functions those headings name.
 - **A comment states only why:** a constraint, a workaround, a non-obvious ordering, a rejected alternative. It never restates the code, labels a section or narrates the change being made.
-- **In review, report a comment that explains what code does** together with the rename or extraction that removes it, and never ask for more comments.
 
 Documentation a public interface or a tool requires (docstrings, the annotations a documentation generator reads) is not a comment in this sense and stays.

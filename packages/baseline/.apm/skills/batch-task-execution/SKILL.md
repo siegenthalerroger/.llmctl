@@ -31,7 +31,7 @@ This step is non-negotiable when:
 
 - Tasks come from a pre-existing TODO list or backlog
 - Any task involves installing packages, modifying config files, or touching many files
-- Sub-agents will change files (their changes are hard to selectively undo); a read-only search or research sub-agent needs no confirmation
+- Sub-agents will change files (several agents' edits to one working tree are hard to tell apart and undo selectively); a read-only search or research sub-agent needs no confirmation
 
 ## Parallelisation Rules
 
