@@ -29,6 +29,10 @@ Where it runs:
   root manifest declares it under `extensions.com.openai.hooks`, the only
   place Codex reads it from there. Any change to the plugin's files marks it
   modified and stops it until trusted again.
+- Pi via the marketplace package: the package's extension puts the always-on
+  bodies in the system prompt itself and runs this hook with
+  `LLMCTL_HARNESS=pi`, so here only the path-scoped index is added; this
+  script is the index's one source on every harness.
 - claude.ai, ChatGPT and cloud agents run no hooks; the marketplace's
   ALWAYS_ON_INSTRUCTIONS.md covers them.
 
@@ -113,7 +117,9 @@ def main(paths: list[str]) -> int:
     if deployed_as_claude_settings_hook():
         return 0
     texts = [f.read_text(encoding="utf-8") for p in paths if (f := resolve(p))]
-    parts = [b for t in texts if (b := body_if_always_on(t))]
+    # Pi's extension injects the bodies already; the index comes only from here.
+    bodies_elsewhere = os.environ.get("LLMCTL_HARNESS") == "pi"
+    parts = [] if bodies_elsewhere else [b for t in texts if (b := body_if_always_on(t))]
     if under_plugin() and (index := [line for t in texts if (line := index_line(t))]):
         parts.append("\n".join([INDEX_HEADING, *index]))
     if not parts:

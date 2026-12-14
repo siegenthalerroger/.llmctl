@@ -31,12 +31,17 @@ class AlwaysOnHookTest(unittest.TestCase):
         write(self.root, "instructions/style.instructions.md", ALWAYS_ON)
         write(self.root, "instructions/docs.instructions.md", SCOPED)
 
-    def run_hook(self, *, plugin: bool, payload: dict | None = None) -> str:
+    def run_hook(
+        self, *, plugin: bool, payload: dict | None = None, harness: str | None = None
+    ) -> str:
         env = {
             k: v for k, v in os.environ.items() if k not in ("PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT")
         }
+        env.pop("LLMCTL_HARNESS", None)
         if plugin:
             env["CLAUDE_PLUGIN_ROOT"] = str(self.root)
+        if harness:
+            env["LLMCTL_HARNESS"] = harness
         result = subprocess.run(
             [
                 sys.executable,
@@ -60,6 +65,12 @@ class AlwaysOnHookTest(unittest.TestCase):
             "- Loads the docs skill before any edit. Applies when editing Markdown.", context
         )
         self.assertNotIn("Long conventions body.", context)
+
+    def test_pi_gets_only_the_index_since_its_extension_injects_the_bodies(self) -> None:
+        context = self.run_hook(plugin=True, harness="pi")
+        self.assertTrue(context.startswith("Path-scoped instructions"))
+        self.assertNotIn("Be brief.", context)
+        self.assertEqual(context.count("- Loads the docs skill"), 1)
 
     def test_apm_install_leaves_scoped_files_to_the_harness(self) -> None:
         self.assertEqual(self.run_hook(plugin=False), "Be brief.")

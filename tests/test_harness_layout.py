@@ -314,11 +314,24 @@ class PromptSkillTest(unittest.TestCase):
         with self.assertRaisesRegex(hl.LayoutError, "prompt 'reflect' and skill 'reflect'"):
             hl.write_prompt_skills(out)
 
-    def test_the_name_falls_back_to_the_file_stem(self) -> None:
-        path = Path("plan-trip.md")
-        self.assertEqual(hl.prompt_skill_name(path, {}), "plan-trip")
+    def test_the_file_stem_names_the_skill_whatever_the_frontmatter_says(self) -> None:
+        out = bundle(self.root)
+        write(out, "commands/plan-trip.md", COMMAND.replace('name: "reflect"', 'name: "trip"'))
+        hl.write_prompt_skills(out, log=lambda *_: None)
+        text = (out / "skills" / "plan-trip" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("name: plan-trip\n", text)
+        self.assertFalse((out / "skills" / "trip").exists())
+        self.assertEqual(hl.prompt_skill_names(out), ["plan-trip", "reflect"])
+
+    def test_a_file_stem_that_is_no_skill_name_stops_the_pack(self) -> None:
         with self.assertRaisesRegex(hl.LayoutError, "not a valid skill name"):
-            hl.prompt_skill_name(path, {"name": "Plan Trip"})
+            hl.prompt_skill_name(Path("Plan_Trip.md"))
+
+    def test_the_stem_is_what_clashes_with_a_skill(self) -> None:
+        out = bundle(self.root)
+        write(out, "commands/x.md", COMMAND)  # frontmatter says "reflect", the file says "x"
+        with self.assertRaisesRegex(hl.LayoutError, "prompt 'x' and skill 'x'"):
+            hl.write_prompt_skills(out)
 
     def test_a_prompt_without_a_description_stops_the_pack(self) -> None:
         with self.assertRaisesRegex(hl.LayoutError, "no description"):
@@ -623,13 +636,25 @@ class PiPackageTest(unittest.TestCase):
         # The newest bundle's version, so Pi sees a new one whenever a release lands.
         self.assertEqual(package["version"], "2026.12.1")
         self.assertIs(package["private"], True)
+        pi = package["pi"]
+        self.assertEqual(pi["skills"][0], "./plugins/*/skills")
+        # The rest leave out each prompt's skill copy (see the next test).
+        self.assertTrue(all(entry.startswith("!plugins/") for entry in pi["skills"][1:]))
+        self.assertEqual(pi["prompts"], ["./plugins/*/commands/*.md"])
+        self.assertEqual(pi["subagents"], {"agents": ["./pi/agents"]})
+
+    def test_pi_takes_each_prompt_as_a_template_not_also_as_its_skill(self) -> None:
+        out = bundle(self.marketplace / "plugins")
+        hl.write_prompt_skills(out, log=lambda *_: None)
+        pi_package.write_pi_package(
+            self.marketplace,
+            {"marketplace": {}},
+            name="demo-marketplace",
+            versions={"llmctl-demo": "2026.11.1"},
+        )
         self.assertEqual(
-            package["pi"],
-            {
-                "skills": ["./plugins/*/skills"],
-                "prompts": ["./plugins/*/commands/*.md"],
-                "subagents": {"agents": ["./pi/agents"]},
-            },
+            load(self.marketplace / "package.json")["pi"]["skills"],
+            ["./plugins/*/skills", "!plugins/llmctl-demo-2026.11.1/skills/reflect"],
         )
 
     def test_sync_keeps_the_pi_package(self) -> None:

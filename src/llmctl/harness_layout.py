@@ -16,7 +16,7 @@ Plugins spec section 8). What a bundle holds, who reads it and what writes it:
     ├── skills/<prompt>/            every harness but Claude      write_prompt_skills
     ├── com.github.copilot/         Copilot only
     │   ├── agents/*.agent.md                                     write_copilot_agents
-    │   ├── rules/                                                copy_copilot_components
+    │   ├── rules/                                                copy_copilot_rules
     │   └── hooks/hooks.json                                      write_copilot_hooks
     └── com.openai/agents/*.toml    Codex (not yet: #18988)       write_codex_agents
 
@@ -55,6 +55,7 @@ __all__ = [
     "copilot_hooks",
     "declared_hooks",
     "prompt_skill_name",
+    "prompt_skill_names",
     "read_agents",
     "read_claude_manifest",
     "render_prompt_skill",
@@ -593,15 +594,27 @@ def _split_frontmatter(text: str, label: str) -> tuple[dict[str, Any], str]:
     return meta, body
 
 
-def prompt_skill_name(path: Path, meta: Mapping[str, Any]) -> str:
-    """The skill a prompt becomes: its `name`, else its file stem."""
-    name = str(meta.get("name") or path.name.removesuffix(".md").removesuffix(".prompt"))
+def prompt_skill_name(path: Path) -> str:
+    """The skill a prompt becomes: its file stem, the identity every copy shares.
+
+    The command path (Claude, Pi) names a prompt by its file, so the skill copy
+    does too; a frontmatter `name` would let the two disagree, and is ignored.
+    """
+    name = path.name.removesuffix(".md").removesuffix(".prompt")
     if not _SKILL_NAME.match(name) or len(name) > _SKILL_NAME_MAX:
         raise LayoutError(
             f"{path.name}: prompt name {name!r} is not a valid skill name "
             "(lowercase letters, digits and single hyphens, at most 64 characters)"
         )
     return name
+
+
+def prompt_skill_names(bundle_dir: Path) -> list[str]:
+    """The skills `write_prompt_skills` writes into a bundle, one per packed command."""
+    commands = bundle_dir / "commands"
+    return (
+        [prompt_skill_name(p) for p in sorted(commands.glob("*.md"))] if commands.is_dir() else []
+    )
 
 
 def render_prompt_skill(meta: Mapping[str, Any], body: str, *, name: str) -> str:
@@ -648,7 +661,7 @@ def write_prompt_skills(bundle_dir: Path, *, log: Log = print) -> None:
     for path in sorted(source_dir.glob("*.md")):
         label = f"{bundle_dir.name}: commands/{path.name}"
         meta, body = _split_frontmatter(path.read_text(encoding="utf-8"), label)
-        name = prompt_skill_name(path, meta)
+        name = prompt_skill_name(path)
         target_dir = skills_dir / name
         if target_dir.exists():
             raise LayoutError(
@@ -673,28 +686,26 @@ def write_prompt_skills(bundle_dir: Path, *, log: Log = print) -> None:
 # --- Copilot commands, rules and hooks -------------------------------------
 
 
-def copy_copilot_components(bundle_dir: Path) -> None:
-    """Copy instructions where Copilot's Agent Plugins mode reads rules.
+def copy_copilot_rules(bundle_dir: Path) -> None:
+    """Copy `instructions/` to `com.github.copilot/rules/`, where Copilot reads plugin rules.
 
     Copilot CLI 1.0.117 did not load rules from a plugin when probed, though
     its reference documents the location; they are shipped there regardless,
-    so they work the day it does. Commands are not copied: each prompt reaches
-    Copilot as the user-invoked skill `write_prompt_skills` writes, and a
-    second copy under `com.github.copilot/commands/` would list it twice.
+    so they work the day it does. Prompts reach Copilot as the user-invoked
+    skills `write_prompt_skills` writes, not from here.
     """
-    for source_name, copilot_name in (("instructions", "rules"),):
-        source_dir = bundle_dir / source_name
-        if not source_dir.is_dir():
-            continue
-        target_dir = bundle_dir / COPILOT_NAMESPACE / copilot_name
-        target_dir.mkdir(parents=True, exist_ok=True)
-        for path in sorted(source_dir.glob("*.md")):
-            _write_relinked(
-                path.read_text(encoding="utf-8"),
-                source_dir=source_dir,
-                target=target_dir / path.name,
-                rewrites_links=True,
-            )
+    source_dir = bundle_dir / "instructions"
+    target_dir = bundle_dir / COPILOT_NAMESPACE / "rules"
+    if not source_dir.is_dir():
+        return
+    target_dir.mkdir(parents=True, exist_ok=True)
+    for path in sorted(source_dir.glob("*.md")):
+        _write_relinked(
+            path.read_text(encoding="utf-8"),
+            source_dir=source_dir,
+            target=target_dir / path.name,
+            rewrites_links=True,
+        )
 
 
 def copilot_hooks(claude_hooks: Mapping[str, Any]) -> dict[str, Any]:
@@ -817,7 +828,7 @@ def write_harness_components(
     write_agent_plugin_mcp(bundle_dir)
     write_claude_mcp_secrets(bundle_dir, mcp_sources)
     write_copilot_agents(bundle_dir, agents, owners, log=log)
-    copy_copilot_components(bundle_dir)
+    copy_copilot_rules(bundle_dir)
     write_copilot_hooks(bundle_dir, base)
     write_codex_agents(bundle_dir, agents, owners, log=log)
     rewrite_claude_agent_tool_names(agents, owners, log=log)

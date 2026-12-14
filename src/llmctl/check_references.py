@@ -203,13 +203,12 @@ def check(repo: Path) -> Report:
                 )
         reachable = _closure(package.name, deps)
         resolvable = set().union(*(owned[name].names() for name in reachable if name in owned))
-        foreign = {
-            name: other
-            for other, carried in owned.items()
-            if other not in reachable
-            for name in carried.names()
-            if name not in resolvable
-        }
+        # Every package outside reach that carries each name, for the message.
+        foreign: dict[str, list[str]] = {}
+        for other, carried in owned.items():
+            if other not in reachable:
+                for name in carried.names():
+                    foreign.setdefault(name, []).append(other)
         others = [owned[other] for other in owned if other not in reachable]
         for path in _steering_files(package.worktree_path):
             checked += 1
@@ -217,11 +216,14 @@ def check(repo: Path) -> Report:
             soft = _soft_for(path, package.worktree_path)
             rel = path.relative_to(repo).as_posix()
             hits = set().union(*(references_in(text, carried) for carried in others))
-            for name in sorted(hits - soft):
+            # A name the package or a dependency carries resolves there, whoever
+            # else carries it too.
+            for name in sorted(hits - resolvable - soft):
+                owners = " or ".join(sorted(foreign[name]))
                 errors.append(
                     (
                         rel,
-                        f"names {name!r}, which only {foreign[name]} carries; declare that "
+                        f"names {name!r}, which only {owners} carries; declare that "
                         f"package in {DEPENDENCIES_KEY}, or make the text degrade without it "
                         f"and list the name under metadata.{SOFT_KEY}",
                     )

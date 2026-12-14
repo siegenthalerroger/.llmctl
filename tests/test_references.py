@@ -88,6 +88,23 @@ class ReferencesTest(unittest.TestCase):
         ((_, message),) = self.errors()
         self.assertIn("'tdd', which only core carries", message)
 
+    def test_a_name_the_package_carries_itself_resolves_there(self) -> None:
+        write(self.root, "packages/domain/apm.yml", "name: domain\n")
+        write(self.root, "packages/domain/.apm/skills/research/SKILL.md", CORE_SKILL)
+        write(
+            self.root,
+            "packages/domain/.apm/skills/trip/SKILL.md",
+            skill("Load the `research` skill."),
+        )
+        self.assertEqual(self.errors(), [])
+
+    def test_every_unreachable_owner_is_named(self) -> None:
+        write(self.root, "packages/other/apm.yml", "name: other\n")
+        write(self.root, "packages/other/.apm/skills/research/SKILL.md", CORE_SKILL)
+        self.domain("Load the `research` skill.")
+        ((_, message),) = self.errors()
+        self.assertIn("'research', which only core or other carries", message)
+
     def test_a_cross_marketplace_dependency_is_refused(self) -> None:
         write(
             self.root,
