@@ -256,7 +256,7 @@ Two plugins run a small check after the assistant edits a file. They stay silent
 
 To switch a check off, set `LLMCTL_HOOKS_OFF` to its name before starting the assistant, for example `LLMCTL_HOOKS_OFF=ruff-format`. Separate several names with commas, or use `all`.
 
-They run in Claude Code and need `python3` on your PATH (`mermaid-check` also needs Node.js). Codex does not run plugin hooks from these bundles yet, GitHub Copilot CLI has not been seen running them, and Pi support is in progress.
+They run in Claude Code and need `python3` on your PATH (`mermaid-check` also needs Node.js). Codex runs them once you trust them in `/hooks`, as for the [session-start hook](#codex-cli), GitHub Copilot CLI has not been seen running them, and Pi support is in progress.
 
 Which skills you actually use is your assistant's to track, and these plugins record nothing. Claude Code shows it with `/skill-doctor`, marks plugins you have not used recently in `/plugin`, and shows a plugin's context cost with `claude plugin details PLUGIN_NAME` ([Measure plugin usage](https://code.claude.com/docs/en/plugins/measure)).
 
