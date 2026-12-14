@@ -344,6 +344,60 @@ class ProblemsTest(_Home):
         self.assertIn("Codex role pm from llmctl-product", self.problems())
 
 
+class PrerequisitesTest(unittest.TestCase):
+    """What an installed bundle's hooks and MCP servers need on PATH, read from the bundle."""
+
+    def setUp(self) -> None:
+        tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.bin = tmp / "bin"
+        self.bin.mkdir()
+        self.bundle = tmp / "bundle"
+        manifest = {"name": "p", "hooks": "./hooks.json"}
+        write(self.bundle, ".claude-plugin/plugin.json", json.dumps(manifest))
+        command = 'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/lint-check.py" x'
+        hooks = {"hooks": {"PostToolUse": [{"hooks": [{"type": "command", "command": command}]}]}}
+        write(self.bundle, "hooks.json", json.dumps(hooks))
+        script = 'import os, shutil\nos.environ.get("LLMCTL_HOOKS_OFF")\nshutil.which("linty")\n'
+        write(self.bundle, "hooks/scripts/lint-check.py", script)
+        servers = {
+            "mcpServers": {"docs": {"command": "uvx", "args": ["docs"]}, "web": {"url": "u"}}
+        }
+        write(self.bundle, ".mcp.json", json.dumps(servers))
+        self.harnesses = {"Claude Code": {"installs": [{"plugin": "p", "path": str(self.bundle)}]}}
+
+    def tool(self, name: str) -> None:
+        path = write(self.bin, name, "#!/bin/sh\n")
+        path.chmod(0o755)
+
+    def found(self, **env: str) -> str:
+        environ = {"PATH": str(self.bin), **env}
+        rows = doctor.hook_prerequisites(self.harnesses, environ) + doctor.mcp_launchers(
+            self.harnesses, environ
+        )
+        return "\n".join(r["what"] for r in rows)
+
+    def test_missing_interpreter_tool_and_launcher_are_reported(self) -> None:
+        found = self.found()
+        self.assertIn("p's PostToolUse hook lint-check runs `python3`, which is not on PATH", found)
+        self.assertIn("p's lint-check hook uses `linty`, which is not on PATH", found)
+        self.assertIn("p's MCP server docs starts with `uvx`, which is not on PATH", found)
+        self.assertNotIn("web", found)
+
+    def test_nothing_is_reported_when_everything_is_on_path(self) -> None:
+        for name in ("python3", "linty", "uvx"):
+            self.tool(name)
+        self.assertEqual(self.found(), "")
+
+    def test_a_hook_switched_off_is_reported(self) -> None:
+        for name in ("python3", "linty", "uvx"):
+            self.tool(name)
+        self.assertIn(
+            "switched off by LLMCTL_HOOKS_OFF=lint-check", self.found(LLMCTL_HOOKS_OFF="lint-check")
+        )
+        self.assertIn("LLMCTL_HOOKS_OFF=all", self.found(LLMCTL_HOOKS_OFF="all"))
+        self.assertEqual(self.found(LLMCTL_HOOKS_OFF="other"), "")
+
+
 class CodexRolesTest(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
