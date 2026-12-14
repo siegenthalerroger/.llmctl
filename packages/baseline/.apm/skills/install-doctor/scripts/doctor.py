@@ -227,6 +227,7 @@ def codex_installs(home: Path, market: str) -> Tuple[List[Install], Dict[str, An
                 "version": versions[-1],
                 "enabled": (section[1] == "true") if section else None,
                 "where": str(plugin_dir),
+                "path": str(plugin_dir / versions[-1]),
             }
         )
     return found, {"known": f"[marketplaces.{market}]" in config}
@@ -241,6 +242,7 @@ def copilot_installs(home: Path, market: str) -> Tuple[List[Install], Dict[str, 
             "version": str(r.get("version", "")),
             "enabled": r.get("enabled"),
             "where": str(r.get("cache_path", "")),
+            "path": str(r.get("cache_path", "")),
         }
         for r in records
         if r.get("marketplace") == market
@@ -262,9 +264,16 @@ def pi_installs(home: Path, slug: Optional[Tuple[str, str]]) -> Tuple[List[Insta
         manifest = read_json(bundle / ".claude-plugin" / "plugin.json") or {}
         if manifest.get("name"):
             found.append(
-                {"plugin": manifest["name"], "version": str(manifest.get("version", "")), "enabled": None, "where": str(clone)}
+                {
+                    "plugin": manifest["name"],
+                    "version": str(manifest.get("version", "")),
+                    "enabled": None,
+                    "where": str(clone),
+                    "path": str(bundle),
+                }
             )
-    return found, {"known": True, "subagents": subagents}
+    pi_block = (read_json(clone / "package.json") or {}).get("pi") or {}
+    return found, {"known": True, "subagents": subagents, "extensions": pi_block.get("extensions") or []}
 
 
 # --- Hand-copied files -----------------------------------------------------------
@@ -353,6 +362,93 @@ def compare(installs: List[Install], latest: Optional[Latest]) -> List[Install]:
     return installs
 
 
+FRONTMATTER_RE = re.compile(r"\A---\n(.*?)\n---\n", re.S)
+
+
+def carries_always_on(bundle: Path) -> bool:
+    """Whether an installed bundle has an instruction without `applyTo`, the always-on kind."""
+    for path in sorted((bundle / "instructions").glob("*.instructions.md")):
+        try:
+            text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+        except OSError:
+            continue
+        front = FRONTMATTER_RE.match(text)
+        if not front or not re.search(r"^applyTo\s*:", front[1], re.M):
+            return True
+    return False
+
+
+def has_mcp_servers(bundle: Path) -> bool:
+    return bool((read_json(bundle / ".mcp.json") or {}).get("mcpServers"))
+
+
+def delivery(harness: str, row: Install, meta: Dict[str, Any]) -> Dict[str, Any]:
+    """How the installed bundle in `row` reaches `harness`, read from the files it carries.
+
+    always_on: "hook" (runs by itself), "hook-trust" (a hook the user must trust
+    first), "extension" (a Pi extension adds it), "paste" (only a pasted copy
+    works) or None (the plugin has none). mcp: "plugin", "extension", "manual" or None.
+    """
+    bundle = Path(row.get("path") or "")
+    always_on = carries_always_on(bundle)
+    mcp = has_mcp_servers(bundle)
+    if harness == "Claude Code":
+        return {"always_on": "hook" if always_on else None, "mcp": "plugin" if mcp else None}
+    if harness == "Codex":
+        root = read_json(bundle / "plugin.json") or {}
+        hooks = ((root.get("extensions") or {}).get("com.openai") or {}).get("hooks")
+        way = ("hook-trust" if hooks else "paste") if always_on else None
+        return {"always_on": way, "mcp": "plugin" if mcp else None}
+    if harness == "Copilot CLI":
+        return {"always_on": "paste" if always_on else None, "mcp": "plugin" if mcp else None}
+    extension = f"pi/extensions/{row['plugin']}.ts"
+    has_extension = any(str(e).removeprefix("./") == extension for e in meta.get("extensions") or [])
+    return {
+        "always_on": ("extension" if has_extension else "paste") if always_on else None,
+        "mcp": ("extension" if has_extension else "manual") if mcp else None,
+    }
+
+
+ALWAYS_ON_FILE = {
+    "Claude Code": "Claude Code (~/.claude/CLAUDE.md)",
+    "Codex": "Codex (AGENTS.md in CODEX_HOME)",
+    "Copilot CLI": "Copilot CLI (~/.copilot/copilot-instructions.md)",
+    "Pi": "Pi (~/.pi/agent/AGENTS.md)",
+}
+PASTE_TARGET = {
+    "Claude Code": "~/.claude/CLAUDE.md",
+    "Codex": "~/.codex/AGENTS.md",
+    "Copilot CLI": "~/.copilot/copilot-instructions.md",
+    "Pi": "~/.pi/agent/AGENTS.md",
+}
+
+
+def _always_on_steps(harness: str, rows: List[Install], report: Dict[str, Any]) -> List[str]:
+    steps = []
+    pasted = {r["plugin"] for r in report["always_on"].get(ALWAYS_ON_FILE[harness], [])}
+    for row in rows:
+        way, plugin = row["delivery"]["always_on"], row["plugin"]
+        if way is None:
+            continue
+        if way == "paste" and plugin not in pasted:
+            steps.append(
+                f"{harness}: {plugin}'s always-on instructions reach {harness} only as pasted "
+                f"text; paste its block from ALWAYS_ON_INSTRUCTIONS.md into {PASTE_TARGET[harness]}."
+            )
+        elif way != "paste" and plugin in pasted:
+            steps.append(
+                f"{harness}: {plugin}'s always-on instructions are both pasted in "
+                f"{PASTE_TARGET[harness]} and added by the plugin, so the session gets them "
+                "twice; remove the pasted block."
+            )
+        if way == "hook-trust":
+            steps.append(
+                f"Codex: {plugin} adds its always-on instructions with a session-start hook, which "
+                "Codex runs only once you trust it: open /hooks in a Codex session and trust it."
+            )
+    return steps
+
+
 def manual_steps(report: Dict[str, Any]) -> List[str]:
     steps = []
     harness = report["harnesses"]
@@ -364,21 +460,13 @@ def manual_steps(report: Dict[str, Any]) -> List[str]:
             f"or update with `claude plugin update <plugin>@{market}`."
         )
     copilot = harness["Copilot CLI"]
-    if copilot["installs"]:
-        if not copilot["meta"].get("autoUpdate"):
-            steps.append(
-                f'Copilot CLI: add "autoUpdate": true to extraKnownMarketplaces.{market} in '
-                f"~/.copilot/settings.json, or run `copilot plugin update --all`."
-            )
-        if not report["always_on"].get("Copilot CLI (~/.copilot/copilot-instructions.md)"):
-            steps.append(
-                "Copilot CLI: no plugin hook was seen to run there, so paste the always-on "
-                "instructions into ~/.copilot/copilot-instructions.md."
-            )
+    if copilot["installs"] and not copilot["meta"].get("autoUpdate"):
+        steps.append(
+            f'Copilot CLI: add "autoUpdate": true to extraKnownMarketplaces.{market} in '
+            f"~/.copilot/settings.json, or run `copilot plugin update --all`."
+        )
     codex = harness["Codex"]
     if codex["installs"]:
-        if not report["always_on"].get("Codex (AGENTS.md in CODEX_HOME)"):
-            steps.append("Codex: paste the always-on instructions into ~/.codex/AGENTS.md.")
         have = {r["stem"] for r in report["roles"]}
         steps.append(
             "Codex: plugins cannot carry agents; copy the roles you want from "
@@ -389,7 +477,15 @@ def manual_steps(report: Dict[str, Any]) -> List[str]:
     if pi["installs"]:
         if not pi["meta"].get("subagents"):
             steps.append("Pi: agents need the pi-subagents extension: `pi install npm:pi-subagents`.")
-        steps.append("Pi: updates are not automatic; run `pi update --extensions`. MCP servers are not configured by the package.")
+        steps.append("Pi: updates are not automatic; run `pi update --extensions`.")
+        manual = sorted(r["plugin"] for r in pi["installs"] if r["delivery"]["mcp"] == "manual")
+        if manual:
+            steps.append(
+                f"Pi: the package does not configure the MCP servers of {', '.join(manual)}; "
+                "add the ones you want to .pi/mcp.json or with `pi mcp add`."
+            )
+    for name, data in harness.items():
+        steps += _always_on_steps(name, data["installs"], report)
     return steps
 
 
@@ -407,6 +503,8 @@ def build_report(args: argparse.Namespace) -> Dict[str, Any]:
     harnesses = {}
     for name, read in readers.items():
         installs, meta = read()
+        for row in installs:
+            row["delivery"] = delivery(name, row, meta)
         harnesses[name] = {"installs": compare(installs, latest), "meta": meta}
     always_on = {}
     for label, path in always_on_files(home, cwd).items():
