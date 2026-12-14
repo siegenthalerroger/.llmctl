@@ -17,6 +17,15 @@ class PromptRulesTest(unittest.TestCase):
     def test_a_prompt_needs_no_name(self) -> None:
         self.assertEqual(check('description: "Does the thing. Use when asked."\n'), ([], []))
 
+    def test_a_prompt_with_a_name_is_refused(self) -> None:
+        for value in ("do-thing", "other"):
+            with self.subTest(value=value):
+                errors, _ = check(
+                    f'name: "{value}"\ndescription: "Does the thing. Use when asked."\n'
+                )
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("carries no `name`", errors[0])
+
     def test_a_prompt_still_needs_a_description(self) -> None:
         errors, _ = check('argument-hint: "what"\n')
         self.assertEqual(errors, ["frontmatter is missing a non-empty `description`"])

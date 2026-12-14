@@ -232,6 +232,22 @@ def removed_agent_key_rules(meta: Mapping[str, object]) -> list[str]:
     return errors
 
 
+def name_rules(frontmatter: str, name: str | None, kind: Kind) -> list[str]:
+    """`name` is required, except on a prompt, which must not carry one.
+
+    A prompt is named after its file on every target, and the packer names its
+    skill copy the same way, so a `name` could only disagree with the file.
+    """
+    if kind == "prompt":
+        if field_raw(frontmatter, "name") is None:
+            return []
+        return [
+            "a prompt carries no `name`: every target, and its skill copy, is named "
+            "after the file; rename the file instead"
+        ]
+    return [] if name else ["frontmatter is missing a non-empty `name`"]
+
+
 def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[str]]:
     """Every rule, over one file's text -> (errors, warnings)."""
     errors: list[str] = []
@@ -244,9 +260,7 @@ def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[s
     name = field(frontmatter, "name")
     description = field(frontmatter, "description")
 
-    # A prompt is named after its file on every target, so it carries no `name`.
-    if not name and kind != "prompt":
-        errors.append("frontmatter is missing a non-empty `name`")
+    errors.extend(name_rules(frontmatter, name, kind))
     if not description:
         errors.append("frontmatter is missing a non-empty `description`")
     if kind == "skill" and name:
