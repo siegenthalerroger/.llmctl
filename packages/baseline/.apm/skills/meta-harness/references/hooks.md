@@ -56,6 +56,26 @@ Hooks vs instructions vs skills vs MCP/plugins: the complete seven-way table is 
 > [!WARNING]
 > Treat event names and fields as target contracts, not universal contracts. Always verify against current docs for your target version.
 
+### Pi, through the marketplace extension
+
+Pi has no hook configuration. This repository's packer gives each bundle a generated extension (`pi/extensions/<plugin>.ts` at the marketplace root, from the template `src/llmctl/pi_extension.ts`) that runs the bundle's packed Claude-format command hooks itself, from Pi's extension events ([extensions](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md), Pi 1.10.0):
+
+| Claude event | Pi event | Carries |
+|---|---|---|
+| `PreToolUse` | `tool_call`, which can block | exit 2 and `permissionDecision: "deny"` (or legacy `decision: "block"`) block with the reason; `ask` and `defer` ask the user, and block where Pi has no UI; `additionalContext` is added to the tool's result; `onFailure: "block"` blocks on a crash, a timeout or any other exit code, which otherwise only warn |
+| `PostToolUse` | `tool_result`, successful calls only | exit 2 stderr, `decision: "block"` with its `reason`, and `additionalContext` are added to the result as feedback; `continue: false` aborts the run after the tool |
+| `SessionStart` | `session_start`, and `session_compact` for the `compact` source | `additionalContext` and plain stdout go into a system prompt section, so compaction keeps them and a resume does not repeat them; sources map `startup` (also Pi's `reload`), `resume`, `clear` (Pi's `new`), `fork`, `compact` |
+
+Each hook gets Claude Code's stdin payload (`session_id`, `transcript_path`, `cwd`, `hook_event_name`, `tool_name`, `tool_input`, `tool_use_id`, `source`), `CLAUDE_PLUGIN_ROOT`, `PLUGIN_ROOT` and `CLAUDE_PROJECT_DIR`, and `LLMCTL_HARNESS=pi` so a script can tell where it runs. Pi's tools are named as Claude's before matching (`bash` → `Bash`, `edit` → `Edit`, or `MultiEdit` with several edits, `write` → `Write`, `read` → `Read`, `grep` → `Grep`, `find` → `Glob`, `ls` → `LS`; other tools, MCP ones included, keep Pi's name), and their input is reshaped (`path` → absolute `file_path`, `oldText`/`newText` → `old_string`/`new_string`, bash `timeout` seconds → milliseconds). Matchers follow Claude's rule: `*` or empty is everything, a matcher of letters, digits, `_`, `-`, spaces, `,` and `|` lists exact names, anything else is an unanchored regex. Matching hooks run in parallel, as on Claude.
+
+What does not carry, and what happens instead:
+
+- **Refused at pack time** (the pack fails, naming the bundle and hook): any other event; any handler type but `command`; `if`, `async`, `asyncRewake`, `once`, `shell` or any key other than `type`, `command`, `args`, `timeout`, `onFailure` and `statusMessage`; a SessionStart matcher naming another source. Failing rather than skipping is deliberate: hooks here exist to enforce something, and a Pi consumer silently without the check is the worse outcome. Add the translation, or move the hook, before shipping it.
+- **`updatedInput`** is refused at run time: the call is blocked with a reason, because mapping Claude's input back onto Pi's would be a guess.
+- **`tool_response`** is Pi's result (`content`, `details`), not Claude's tool-specific object; `transcript_path` is Pi's session file, not a Claude transcript.
+- **`continue: false` on `PreToolUse`** lets the call run and aborts the run when its result arrives; `stopReason` is not shown. `systemMessage` and failure messages appear as Pi warnings; `statusMessage` and `suppressOutput` do nothing.
+- **pi-subagents children** load no extensions, so hooks do not run inside its agents.
+
 ## Lifecycle Events
 
 Do not memorize every event schema; confirm exact names and fields in the platform docs. The core every harness here shares is `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `SubagentStop` and `Stop` (Copilot CLI: camelCase, with `userPromptSubmitted` and `agentStop`).
