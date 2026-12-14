@@ -17,8 +17,8 @@ across a `..` boundary:
                   sources, delete everything that is not expected output,
                   collect the bundles' always-on instructions into
                   ALWAYS_ON_INSTRUCTIONS.md and CHANGELOG.md, write the Pi package
-                  (package.json, pi/agents/ and pi/extensions/), `apm pack`,
-                  regenerate the notices
+                  (package.json, pi/agents/ and pi/extensions/), `apm pack`, write
+                  CATALOG.md and llms.txt from what was packed, regenerate the notices
 
 Nothing there is authored: `sync()` deletes whatever the two phases did not
 produce, which is what lets a release commit the whole tree with `git add -A`.
@@ -46,6 +46,7 @@ from typing import Literal, NamedTuple, assert_never
 import typer
 
 from . import (
+    catalog,
     changelog,
     check_frontmatter,
     check_references,
@@ -74,6 +75,8 @@ TOP_LEVEL = frozenset(
         "THIRD-PARTY-NOTICES.md",
         "ALWAYS_ON_INSTRUCTIONS.md",
         changelog.CHANGELOG,
+        catalog.CATALOG,
+        catalog.LLMS_TXT,
         "plugins",
     }
     | pi_package.ROOT_ENTRIES
@@ -952,6 +955,7 @@ def pack_all(
         extensions=extensions,
     )
     run(["apm", "pack"], marketplace)
+    catalog.write(marketplace, bundles)
     gen_notices.write(root, marketplace)
     log(
         f"[done] {len(packed)} bundle(s) packed, {len(kept)} kept, both "
