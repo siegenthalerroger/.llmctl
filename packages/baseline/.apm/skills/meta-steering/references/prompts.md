@@ -90,7 +90,7 @@ No `name`: Claude, the Copilot CLI and Pi name the command after the file, and t
 
 ## Cross-Tool Compatibility (Copilot + Claude Code)
 
-Prompt files serve Claude Code as commands, which the Copilot CLI also reads from `.claude/commands/`, and Pi as prompt templates. All three expose them as user-invocable slash commands. Codex still supports [deprecated custom prompts](https://learn.chatgpt.com/docs/custom-prompts) in its local `~/.codex/prompts/` directory, with `description` and `argument-hint` frontmatter. APM does not deploy prompts to Codex. Keep the native valid fields distinct from that deployment gap; use a skill for workflows this repository must distribute to Codex through APM.
+Prompt files serve Claude Code as commands, which the Copilot CLI also reads from `.claude/commands/`, and Pi as prompt templates. All three expose them as user-invocable slash commands. Codex still supports [deprecated custom prompts](https://learn.chatgpt.com/docs/custom-prompts) in its local `~/.codex/prompts/` directory, with `description` and `argument-hint` frontmatter. APM does not deploy prompts to Codex. Keep the native valid fields distinct from that deployment gap; use a skill for workflows this repository must distribute to Codex through APM. The marketplace bundles close the gap for plugin consumers: the packer also writes each prompt as a user-invoked skill ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)), so a prompt's `name` must be a valid skill name and must not repeat a skill's name in the same package, or the pack stops.
 
 Whether a key works is decided by harness spec, deployer and author intent; [frontmatter-deploy.md](./frontmatter-deploy.md) owns the model, the matrix and APM's command allowlist. For prompts:
 

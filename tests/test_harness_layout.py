@@ -43,6 +43,19 @@ metadata:
 Read-only.
 """
 
+# A prompt as APM packs it into commands/.
+COMMAND = """\
+---
+name: "reflect"
+description: "Reflects on the conversation. Use when asked to."
+agent: agent
+argument-hint: "optional: the lesson"
+skills: ['x']
+---
+
+Load [x](../skills/x/SKILL.md) first, then act on `$ARGUMENTS`.
+"""
+
 OWNERS = hl.McpServerOwners({"context7": "llmctl-demo@market", "github": "llmctl-demo@market"})
 
 AGENT_PLUGIN_KEYS = {
@@ -65,7 +78,7 @@ def bundle(root: Path, mcp: dict | None = None) -> Path:
     write(out, ".claude-plugin/plugin.json", json.dumps(CLAUDE_MANIFEST))
     write(out, "agents/explore.agent.md", AGENT)
     write(out, "skills/x/SKILL.md", "---\nname: x\ndescription: X.\n---\n")
-    write(out, "commands/reflect.md", "Load [x](../skills/x/SKILL.md) first.\n")
+    write(out, "commands/reflect.md", COMMAND)
     write(out, "instructions/style.instructions.md", "---\napplyTo: '**'\n---\nBe brief.\n")
     servers = mcp or {
         "context7": {"type": "http", "url": "https://mcp.context7.com/mcp", "env_http_headers": {}},
@@ -160,9 +173,8 @@ class BundleTest(unittest.TestCase):
         self.assertNotIn("edit", meta["tools"])
         self.assertNotIn("disallowedTools", meta)
 
-        command = (copilot / "commands" / "reflect.md").read_text(encoding="utf-8")
-        self.assertIn("(../../skills/x/SKILL.md)", command)
-        self.assertTrue((copilot / "commands" / "../../skills/x/SKILL.md").resolve().is_file())
+        # A prompt reaches Copilot as a skill, not a second command copy.
+        self.assertFalse((copilot / "commands").exists())
         self.assertTrue((copilot / "rules" / "style.instructions.md").is_file())
         # APM's Claude layout is untouched.
         self.assertEqual((out / "agents" / "explore.agent.md").read_text(encoding="utf-8"), AGENT)
@@ -250,6 +262,74 @@ class BundleTest(unittest.TestCase):
         with self.assertRaises(hl.LayoutError) as caught:
             self.lay_out(out, hl.McpServerOwners({}))
         self.assertIn(f"{out.name}: bad.agent.md", str(caught.exception))
+
+
+class PromptSkillTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.logged: list[str] = []
+
+    def write_skills(self) -> Path:
+        out = bundle(self.root)
+        hl.write_prompt_skills(out, log=self.logged.append)
+        return out
+
+    def test_a_prompt_becomes_a_user_invoked_skill(self) -> None:
+        out = self.write_skills()
+        text = (out / "skills" / "reflect" / "SKILL.md").read_text(encoding="utf-8")
+        meta = YAML(typ="safe").load(text.split("---\n")[1])
+        self.assertEqual(
+            meta,
+            {
+                "name": "reflect",
+                "description": "Reflects on the conversation. Use when asked to.",
+                "disable-model-invocation": True,
+                "argument-hint": "optional: the lesson",
+            },
+        )
+        self.assertTrue(text.endswith("act on `$ARGUMENTS`.\n"))
+        self.assertEqual(self.logged, ["       skills (from prompts, user-invoked): reflect"])
+
+    def test_links_resolve_from_the_skill_directory(self) -> None:
+        out = self.write_skills()
+        skill = out / "skills" / "reflect"
+        self.assertIn("(../x/SKILL.md)", (skill / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertTrue((skill / "../x/SKILL.md").resolve().is_file())
+
+    def test_codex_never_offers_it_to_the_model(self) -> None:
+        out = self.write_skills()
+        sidecar = out / "skills" / "reflect" / "agents" / "openai.yaml"
+        self.assertEqual(
+            YAML(typ="safe").load(sidecar.read_text(encoding="utf-8")),
+            {"policy": {"allow_implicit_invocation": False}},
+        )
+
+    def test_claude_keeps_the_command(self) -> None:
+        out = self.write_skills()
+        self.assertEqual((out / "commands" / "reflect.md").read_text(encoding="utf-8"), COMMAND)
+
+    def test_a_prompt_named_like_a_skill_stops_the_pack(self) -> None:
+        out = bundle(self.root)
+        write(out, "skills/reflect/SKILL.md", "---\nname: reflect\ndescription: R.\n---\n")
+        with self.assertRaisesRegex(hl.LayoutError, "prompt 'reflect' and skill 'reflect'"):
+            hl.write_prompt_skills(out)
+
+    def test_the_name_falls_back_to_the_file_stem(self) -> None:
+        path = Path("plan-trip.md")
+        self.assertEqual(hl.prompt_skill_name(path, {}), "plan-trip")
+        with self.assertRaisesRegex(hl.LayoutError, "not a valid skill name"):
+            hl.prompt_skill_name(path, {"name": "Plan Trip"})
+
+    def test_a_prompt_without_a_description_stops_the_pack(self) -> None:
+        with self.assertRaisesRegex(hl.LayoutError, "no description"):
+            hl.render_prompt_skill({"name": "x"}, "Body.\n", name="x")
+
+    def test_no_commands_writes_no_skills(self) -> None:
+        out = bundle(self.root)
+        (out / "commands" / "reflect.md").unlink()
+        (out / "commands").rmdir()
+        hl.write_prompt_skills(out)
+        self.assertEqual(sorted(p.name for p in (out / "skills").iterdir()), ["x"])
 
 
 class McpServerOwnersTest(unittest.TestCase):

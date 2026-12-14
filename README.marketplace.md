@@ -187,7 +187,7 @@ For Pi, `--target pi` installs one plugin's skills, commands and MCP servers fro
 
 ## What to expect
 
-Skills and commands are the main content to expect from these bundles everywhere. What else loads depends on the assistant:
+Skills and commands are the main content to expect from these bundles everywhere. A command such as `reflect` or `plan-trip` is a slash command in Claude Code and Pi and a skill you invoke by name elsewhere: in Codex pick it from `/skills` or mention it with `$`, in GitHub Copilot type `/` and its name. The assistant does not start it on its own. What else loads depends on the assistant:
 
 | Assistant | Agents | Model and effort per agent | Tool limits per agent |
 | --- | --- | --- | --- |

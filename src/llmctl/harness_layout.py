@@ -13,9 +13,10 @@ Plugins spec section 8). What a bundle holds, who reads it and what writes it:
     ├── mcp.json                    Agent Plugins clients         write_agent_plugin_mcp
     ├── hooks.json hooks/scripts/   Claude, Codex (via plugin.json) APM
     ├── agents/ skills/ commands/ instructions/                   APM (Claude layout)
+    ├── skills/<prompt>/            every harness but Claude      write_prompt_skills
     ├── com.github.copilot/         Copilot only
     │   ├── agents/*.agent.md                                     write_copilot_agents
-    │   ├── commands/ rules/                                      copy_copilot_components
+    │   ├── rules/                                                copy_copilot_components
     │   └── hooks/hooks.json                                      write_copilot_hooks
     └── com.openai/agents/*.toml    Codex (not yet: #18988)       write_codex_agents
 
@@ -26,10 +27,13 @@ goes into each agent copy is `agent_render`'s; this module owns the files.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from ruamel.yaml import YAML
 
 from . import agent_render, markdown_links, workspace
 from .workspace import Log
@@ -38,6 +42,7 @@ __all__ = [
     "AGENT_PLUGINS_MCP_SCHEMA",
     "AGENT_PLUGINS_SCHEMA",
     "CODEX_NAMESPACE",
+    "CODEX_SKILL_POLICY",
     "COPILOT_NAMESPACE",
     "LAYOUT",
     "AgentFile",
@@ -48,14 +53,17 @@ __all__ = [
     "codex_hooks_path",
     "copilot_hooks",
     "declared_hooks",
+    "prompt_skill_name",
     "read_agents",
     "read_claude_manifest",
+    "render_prompt_skill",
     "rewrite_claude_agent_tool_names",
     "write_agent_copies",
     "write_codex_manifest",
     "write_copilot_hooks",
     "write_harness_components",
     "write_json",
+    "write_prompt_skills",
 ]
 
 # The shape of what the packer writes into a bundle beside the package's own
@@ -67,7 +75,8 @@ __all__ = [
 #   0  tags cut before the layout was recorded
 #   1  root Agent Plugins manifest and mcp.json, com.github.copilot/ and
 #      com.openai/ copies, one licence expression across every manifest
-#   2  the root manifest declares the bundle's hooks for Codex
+#   2  the root manifest declares the bundle's hooks for Codex; each prompt is
+#      also a user-invoked skill, and com.github.copilot/commands/ is gone
 LAYOUT = 2
 
 AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
@@ -470,17 +479,123 @@ def write_codex_agents(
     write_agent_copies(agents, target, log=log)
 
 
+# --- Prompts as skills -----------------------------------------------------
+
+# A skill name as the Agent Skills spec allows it, which is also its directory.
+_SKILL_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+_SKILL_NAME_MAX = 64
+# Frontmatter a prompt carries that a skill copy keeps; every other key (`agent`,
+# Claude's `skills` preload) has no skill equivalent.
+_PROMPT_KEYS_KEPT = ("description", "argument-hint", "license", "metadata")
+# Codex's per-skill sidecar: implicit invocation off, so the skill is left out of
+# the model's catalogue and runs only when the user names it
+# (openai/codex `skills/src/metadata.rs`, `ext/skills/src/provider/host.rs`).
+CODEX_SKILL_POLICY = "policy:\n  allow_implicit_invocation: false\n"
+
+
+def _split_frontmatter(text: str, label: str) -> tuple[dict[str, Any], str]:
+    normalised = text.replace("\r\n", "\n")
+    if not normalised.startswith("---\n"):
+        raise LayoutError(f"{label}: no frontmatter")
+    front, sep, body = normalised[4:].partition("\n---\n")
+    if not sep:
+        raise LayoutError(f"{label}: frontmatter is not closed")
+    meta = YAML(typ="safe").load(front) or {}
+    if not isinstance(meta, dict):
+        raise LayoutError(f"{label}: frontmatter is not a YAML mapping")
+    return meta, body
+
+
+def prompt_skill_name(path: Path, meta: Mapping[str, Any]) -> str:
+    """The skill a prompt becomes: its `name`, else its file stem."""
+    name = str(meta.get("name") or path.name.removesuffix(".md").removesuffix(".prompt"))
+    if not _SKILL_NAME.match(name) or len(name) > _SKILL_NAME_MAX:
+        raise LayoutError(
+            f"{path.name}: prompt name {name!r} is not a valid skill name "
+            "(lowercase letters, digits and single hyphens, at most 64 characters)"
+        )
+    return name
+
+
+def render_prompt_skill(meta: Mapping[str, Any], body: str, *, name: str) -> str:
+    """A prompt as a skill only the user invokes.
+
+    `disable-model-invocation: true` keeps it out of the model's skill listing
+    where the harness honours the key (Claude Code, Copilot CLI, VS Code, Pi);
+    Codex reads the `agents/openai.yaml` sidecar instead. `$ARGUMENTS` stays as
+    written: Claude substitutes it in a skill too, and elsewhere it reads as the
+    placeholder it is, with the user's text in the same message.
+    """
+    lines = ["---", f"name: {name}"]
+    for key in _PROMPT_KEYS_KEPT:
+        if key not in meta:
+            continue
+        value = meta[key]
+        if isinstance(value, str):
+            lines.append(f"{key}: {json.dumps(value, ensure_ascii=False)}")
+        else:
+            lines.append(f"{key}: {json.dumps(value, ensure_ascii=False, sort_keys=True)}")
+        if key == "description":
+            lines.append("disable-model-invocation: true")
+    if "description" not in meta:
+        raise LayoutError(f"prompt {name!r} has no description, which a skill requires")
+    lines.append("---")
+    return "\n".join(lines) + "\n" + body
+
+
+def write_prompt_skills(bundle_dir: Path, *, log: Log = print) -> None:
+    """Write each packed command (a source prompt) as a user-invoked skill.
+
+    Codex under a root Agent Plugins manifest loads only `./skills` and
+    `./mcp.json`, and VS Code reads no prompt files from a plugin, so a prompt
+    reaches them only as a skill. Claude Code keeps APM's `commands/`: given a
+    command and a skill of one name it lists one entry and runs the command
+    (observed on 2.1.346). A prompt named like a skill the bundle already
+    carries stops the pack, since one would shadow the other.
+    """
+    source_dir = bundle_dir / "commands"
+    if not source_dir.is_dir():
+        return
+    skills_dir = bundle_dir / "skills"
+    written: list[str] = []
+    for path in sorted(source_dir.glob("*.md")):
+        label = f"{bundle_dir.name}: commands/{path.name}"
+        meta, body = _split_frontmatter(path.read_text(encoding="utf-8"), label)
+        name = prompt_skill_name(path, meta)
+        target_dir = skills_dir / name
+        if target_dir.exists():
+            raise LayoutError(
+                f"{bundle_dir.name}: prompt {name!r} and skill {name!r} share a name; "
+                "the prompt is also packed as a skill, so rename one"
+            )
+        target_dir.mkdir(parents=True)
+        _write_relinked(
+            render_prompt_skill(meta, body, name=name),
+            source_dir=source_dir,
+            target=target_dir / "SKILL.md",
+            rewrites_links=True,
+        )
+        sidecar = target_dir / "agents" / "openai.yaml"
+        sidecar.parent.mkdir()
+        sidecar.write_text(CODEX_SKILL_POLICY, encoding="utf-8", newline="\n")
+        written.append(name)
+    if written:
+        log(f"       skills (from prompts, user-invoked): {', '.join(written)}")
+
+
 # --- Copilot commands, rules and hooks -------------------------------------
 
 
 def copy_copilot_components(bundle_dir: Path) -> None:
-    """Copy commands and instructions where Copilot's Agent Plugins mode reads them.
+    """Copy instructions where Copilot's Agent Plugins mode reads rules.
 
     Copilot CLI 1.0.117 did not load rules from a plugin when probed, though
     its reference documents the location; they are shipped there regardless,
-    so they work the day it does.
+    so they work the day it does. Commands are not copied: each prompt reaches
+    Copilot as the user-invoked skill `write_prompt_skills` writes, and a
+    second copy under `com.github.copilot/commands/` would list it twice.
     """
-    for source_name, copilot_name in (("commands", "commands"), ("instructions", "rules")):
+    for source_name, copilot_name in (("instructions", "rules"),):
         source_dir = bundle_dir / source_name
         if not source_dir.is_dir():
             continue
@@ -598,6 +713,7 @@ def write_harness_components(
     """
     base = set_license(bundle_dir, license_expression)
     agents = read_agents(bundle_dir / "agents")
+    write_prompt_skills(bundle_dir, log=log)  # before the manifests, which list skills
     write_codex_manifest(bundle_dir, base, category=category)
     write_agent_plugin_manifest(
         bundle_dir, base, category=category, license_expression=license_expression
