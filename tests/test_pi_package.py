@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from typing import Any
@@ -539,6 +540,48 @@ class BehaviourTest(unittest.TestCase):
         )
         self.assertEqual(out["results"][1], {"llmctl-demo-instructions": "Be brief."})
         self.assertEqual(out["notifications"], [])
+
+    def test_compact_context_does_not_reach_the_next_session(self) -> None:
+        hooks = {"SessionStart": [{"matcher": "compact", "hooks": [hook("c", {"stdout": "old"})]}]}
+        out = self.drive(
+            [
+                {"event": "session_start", "payload": {"reason": "startup"}},
+                {"event": "session_compact", "payload": {}},
+                {"event": "before_agent_start", "payload": {}},
+                {"event": "session_start", "payload": {"reason": "new"}},
+                {"event": "before_agent_start", "payload": {}},
+            ],
+            hooks=hooks,
+        )
+        self.assertEqual(out["results"][2], {"llmctl-demo-session-context": "old"})
+        self.assertEqual(out["results"][4], {})
+
+    def test_a_timeout_returns_at_once_and_stops_the_hooks_children(self) -> None:
+        marker = self.root / "survived"
+        # The shell's background child holds the pipes open after the shell is killed.
+        command = f'(sleep 2; touch "{marker}") & sleep 5'
+        hooks = {
+            "PreToolUse": [
+                {
+                    "matcher": "Bash",
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": command,
+                            "timeout": 0.2,
+                            "onFailure": "block",
+                        }
+                    ],
+                }
+            ]
+        }
+        started = time.monotonic()
+        out = self.drive([self.call("bash", {"command": "x"})], hooks=hooks)
+        elapsed = time.monotonic() - started
+        self.assertTrue(out["results"][0]["block"])
+        self.assertLess(elapsed, 1.5)
+        time.sleep(2.5)
+        self.assertFalse(marker.exists())
 
     def test_servers_register_and_skipped_ones_are_shown(self) -> None:
         make_bundle(self.marketplace / "plugins", servers=DEMO_SERVERS)
