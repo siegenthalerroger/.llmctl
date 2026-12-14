@@ -287,8 +287,9 @@ def pi_hooks(
 
 def pi_mcp_servers(
     servers: Mapping[str, Mapping[str, Any]], *, bundle: str, log: Log = print
-) -> tuple[dict[str, dict[str, Any]], list[str]]:
-    """A packed `.mcp.json`'s servers as `pi.registerMcpServer` configs, and notes for the user.
+) -> tuple[dict[str, dict[str, Any]], list[str], dict[str, str]]:
+    """A packed `.mcp.json`'s servers as `pi.registerMcpServer` configs, notes for the user,
+    and each registered name's source name.
 
     `apm pack` drops every `env` and `headers` block, so no credential reaches
     a bundle; one that does is passed on as written, `${VAR}` references
@@ -299,6 +300,7 @@ def pi_mcp_servers(
     """
     registered: dict[str, dict[str, Any]] = {}
     notes: list[str] = []
+    sources: dict[str, str] = {}
     for name, config in servers.items():
         kind = config.get("type") or ("stdio" if "command" in config else "http")
         if kind == "sse":
@@ -323,7 +325,8 @@ def pi_mcp_servers(
         if dropped := sorted(set(config) - MCP_KEYS):
             log(f"       pi: {bundle}: MCP server {name}: {', '.join(dropped)} not carried")
         registered[pi_name] = {key: config[key] for key in sorted(MCP_KEYS) if key in config}
-    return registered, notes
+        sources[pi_name] = name
+    return registered, notes, sources
 
 
 def _declared_hooks(bundle_dir: Path) -> dict[str, Any]:
@@ -347,7 +350,7 @@ def extension_data(
     mcp = bundle_dir / ".mcp.json"
     packed = json.loads(mcp.read_text(encoding="utf-8")) if mcp.is_file() else {}
     servers = (packed or {}).get("mcpServers") or {}
-    registered, notes = pi_mcp_servers(servers, bundle=bundle_dir.name, log=log)
+    registered, notes, sources = pi_mcp_servers(servers, bundle=bundle_dir.name, log=log)
     hooks, skipped = pi_hooks(_declared_hooks(bundle_dir), bundle=bundle_dir.name, log=log)
     if not (instructions or registered or notes or any(hooks.values())):
         return None
@@ -356,6 +359,8 @@ def extension_data(
         "root": f"plugins/{bundle_dir.name}",
         "instructions": instructions,
         "mcpServers": registered,
+        # Pi name -> the name the package declares, for tools that match them back.
+        "mcpSourceNames": sources,
         "notes": notes,
         "hooks": hooks,
         "skippedHooks": skipped,

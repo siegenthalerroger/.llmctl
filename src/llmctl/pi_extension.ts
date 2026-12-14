@@ -31,6 +31,8 @@ interface Plugin {
 	root: string;
 	instructions: string;
 	mcpServers: Record<string, Record<string, unknown>>;
+	// Registered name -> the name the package declares (they differ when Pi's rules rename one).
+	mcpSourceNames: Record<string, string>;
 	notes: string[];
 	hooks: { PreToolUse: Hook[]; PostToolUse: Hook[]; SessionStart: Hook[] };
 	// Hooks whose source declares them not for Pi (`x-llmctl-skip`), kept for the record.
