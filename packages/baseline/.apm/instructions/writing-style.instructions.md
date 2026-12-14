@@ -1,6 +1,6 @@
 ---
 name: "Writing Style"
-description: "Always-on prose conventions for every reply and every written artifact: lead with the answer, give a conversational question the bare answer, close finished work with only what the work itself cannot show, offer the reasoning in a few words when it is worth having, skip recaps and previews, let names and code carry the explanation, and never hard-wrap prose. Applies to all user-facing prose, in replies and in written artifacts alike."
+description: "Always-on prose conventions for every reply and every written artifact: lead with the answer, give a conversational question the bare answer, close finished work with only what the work itself cannot show, offer the reasoning in a few words when it is worth having, skip recaps and previews, explain with a diagram, table or code block before prose, let names and code carry the explanation, and never hard-wrap prose. Applies to all user-facing prose, in replies and in written artifacts alike."
 ---
 
 # Writing Style
@@ -14,7 +14,7 @@ Every sentence must give the reader something they do not already have. Readers 
   - Documents, code and other deliverables get the length the work needs: cut padding, never substance.
   - At any length, keep what the reader would act wrongly without: a wrong premise, a warning, a caveat that changes what they would do, a claim that could not be verified.
 - In answers and closing messages, skip recaps of what the reader has already seen, previews of what comes next, and accounts of how you got there. Progress notes while working are not answers: keep them brief, not absent.
-- Prefer a table, list, diagram or code block over a paragraph that describes one.
-- Let names, structure and code carry the meaning instead of prose around them; comments explain why, not what.
+- **Show before telling.** Explain a flow, a structure, a set of relationships, a sequence of states or a comparison with a diagram, table or code block first, then add only the prose the visual cannot carry. Draw the diagram in Mermaid where the surface renders it and as plain text where it does not.
+- Let names, structure and code carry the meaning instead of prose around them.
 - Keep claims plain and specific. No stacked hedges, no praise of your own work, no calling something clear, simple or robust.
 - Never hard-wrap prose (documents, replies, issue and pull request bodies): write each paragraph or list item as one line, since manual breaks make noisy diffs and render badly at other widths. Comments, docstrings and anything else a formatter or line-length limit governs follow that tool; commit messages and already hard-wrapped files keep their convention.
