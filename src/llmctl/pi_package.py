@@ -25,8 +25,10 @@ installed on the consumer's side.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
+import subprocess
 from collections.abc import Mapping, Sequence
 from importlib import resources
 from pathlib import Path
@@ -50,7 +52,9 @@ __all__ = [
     "EXTENSIONS_DIR",
     "ROOT_ENTRIES",
     "SKIP_KEY",
+    "check_delivery",
     "extension_data",
+    "node_command",
     "pi_hooks",
     "pi_mcp_servers",
     "render_extension",
@@ -66,6 +70,9 @@ EXTENSIONS_DIR: Final = Path("pi") / "extensions"
 ROOT_ENTRIES: Final = frozenset({"package.json", AGENTS_DIR.parts[0]})
 
 TEMPLATE: Final = "pi_extension.ts"
+# Loads a generated extension against a stand-in for Pi's ExtensionAPI and
+# fires Pi's events at it; check_delivery and the tests drive it.
+HARNESS: Final = "pi_extension_harness.mjs"
 PLACEHOLDER: Final = "__PLUGIN__"
 
 
@@ -415,3 +422,89 @@ def write_pi_extensions(
     if paths:
         log(f"       pi/extensions: {', '.join(Path(path).name for path in paths)}")
     return paths
+
+
+# --- Checking what a generated extension delivers ------------------------------
+
+
+def node_command() -> list[str] | None:
+    """A Node that runs TypeScript by stripping its types, or None.
+
+    Node 22.18 strips types by default; 22.6 to 22.17 need the flag.
+    """
+    node = shutil.which("node")
+    if not node:
+        return None
+    try:
+        out = subprocess.run([node, "--version"], capture_output=True, text=True, check=True)
+        major, minor = (int(part) for part in out.stdout.strip().lstrip("v").split(".")[:2])
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        return None
+    if (major, minor) >= (22, 18):
+        return [node]
+    if (major, minor) >= (22, 6):
+        return [node, "--experimental-strip-types"]
+    return None
+
+
+def drive_extension(
+    node: list[str], extension: Path, scenario: Mapping[str, Any], scratch: Path
+) -> dict[str, Any]:
+    """Run HARNESS on `extension` with `scenario`; its JSON report."""
+    harness = resources.files("llmctl").joinpath(HARNESS)
+    scenario_file = scratch / "pi-scenario.json"
+    scenario_file.write_text(json.dumps(scenario), encoding="utf-8")
+    with resources.as_file(harness) as harness_path:
+        result = subprocess.run(
+            [*node, str(harness_path), str(extension), str(scenario_file)],
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**os.environ, "NODE_NO_WARNINGS": "1"},
+        )
+    if result.returncode != 0:
+        raise LayoutError(f"{extension.name}: the harness failed: {result.stderr.strip()[:300]}")
+    return json.loads(result.stdout)
+
+
+def check_delivery(
+    marketplace: Path,
+    plugin: str,
+    *,
+    expected: Sequence[str],
+    node: list[str],
+    scratch: Path,
+) -> list[str]:
+    """Start a session with one plugin's generated extension and check its system prompt.
+
+    The extension runs the plugin's real SessionStart hooks, so this covers the
+    extension and the hooks together. Every text in `expected` (an always-on
+    body, a line of the path-scoped index) must appear exactly once across the
+    sections the extension adds. Returns the problems, empty when there are none.
+    """
+    extension = marketplace / EXTENSIONS_DIR / f"{plugin}.ts"
+    if not extension.is_file():
+        return [f"{plugin}: no Pi extension was generated"] if expected else []
+    cwd = scratch / "pi-session"
+    cwd.mkdir(parents=True, exist_ok=True)
+    report = drive_extension(
+        node,
+        extension,
+        {
+            "cwd": str(cwd),
+            "steps": [
+                {"event": "session_start", "payload": {"reason": "startup"}},
+                {"event": "before_agent_start", "payload": {}},
+            ],
+        },
+        scratch,
+    )
+    sections = report["results"][1]
+    prompt = "\n\n".join(sections.values())
+    problems = [
+        f"{plugin}: {count} copies in the Pi system prompt of: {text.splitlines()[0][:80]}"
+        for text in expected
+        if (count := prompt.count(text)) != 1
+    ]
+    problems += [f"{plugin}: {note['message']}" for note in report["notifications"]]
+    return problems

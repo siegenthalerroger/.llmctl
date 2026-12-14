@@ -778,6 +778,29 @@ def always_on_text(bundle_dir: Path) -> str:
     return "\n\n".join(bodies)
 
 
+def pi_delivery_expected(bundle_dir: Path) -> list[str]:
+    """What a Pi session with the bundle's extension must carry exactly once.
+
+    Each always-on body, which the extension adds; and, when the bundle runs a
+    SessionStart hook, each path-scoped instruction's index line, which
+    baseline's always-on hook adds there (`- <description>`).
+    """
+    files = sorted((bundle_dir / "instructions").glob("*.instructions.md"))
+    texts = [f.read_text(encoding="utf-8") for f in files]
+    expected = [b for t in texts if (b := always_on_body(t))]
+    hooks = bundle_dir / "hooks.json"
+    if hooks.is_file() and "SessionStart" in (json.loads(hooks.read_text()).get("hooks") or {}):
+        for text in texts:
+            frontmatter = check_frontmatter.extract(text)
+            if (
+                frontmatter
+                and check_frontmatter.field(frontmatter, "applyTo") is not None
+                and (description := check_frontmatter.field(frontmatter, "description"))
+            ):
+                expected.append(f"- {description}")
+    return expected
+
+
 def write_always_on_instructions(marketplace: Path, bundles: Sequence[str]) -> None:
     """Collect each bundle's always-on instructions for surfaces that load no plugin.
 
