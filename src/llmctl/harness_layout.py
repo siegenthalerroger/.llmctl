@@ -11,6 +11,7 @@ Plugins spec section 8). What a bundle holds, who reads it and what writes it:
     ├── plugin.json                 Copilot CLI, current Codex    write_agent_plugin_manifest
     ├── .mcp.json                   Claude, Codex                 APM
     ├── mcp.json                    Agent Plugins clients         write_agent_plugin_mcp
+    ├── hooks.json hooks/scripts/   Claude, Codex (via plugin.json) APM
     ├── agents/ skills/ commands/ instructions/                   APM (Claude layout)
     ├── com.github.copilot/         Copilot only
     │   ├── agents/*.agent.md                                     write_copilot_agents
@@ -44,7 +45,9 @@ __all__ = [
     "LayoutError",
     "McpServerOwners",
     "agent_plugin_server",
+    "codex_hooks_path",
     "copilot_hooks",
+    "declared_hooks",
     "read_agents",
     "read_claude_manifest",
     "rewrite_claude_agent_tool_names",
@@ -64,7 +67,8 @@ __all__ = [
 #   0  tags cut before the layout was recorded
 #   1  root Agent Plugins manifest and mcp.json, com.github.copilot/ and
 #      com.openai/ copies, one licence expression across every manifest
-LAYOUT = 1
+#   2  the root manifest declares the bundle's hooks for Codex
+LAYOUT = 2
 
 AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 AGENT_PLUGINS_MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
@@ -185,6 +189,9 @@ def write_agent_plugin_manifest(
 ) -> None:
     """Write the root Agent Plugins 1.0.0 manifest Copilot CLI and Codex prefer.
 
+    Codex takes from it only what `extensions.com.openai` names beyond skills
+    and MCP, so the bundle's hooks are declared there too.
+
     1.0.0, not 1.1.0: Codex recognises only 1.0.0 and rejects a plugin that
     declares a version it does not support. The licence is the bundle's full
     expression, the same one `add_licenses` writes into its apm.yml: APM
@@ -193,9 +200,26 @@ def write_agent_plugin_manifest(
     """
     manifest: dict[str, Any] = {"$schema": AGENT_PLUGINS_SCHEMA, **_manifest_identity(base)}
     manifest["license"] = license_expression
-    interface = _interface_block(base, bundle_dir, category, lists_commands=False)
-    manifest["extensions"] = {CODEX_NAMESPACE: {"interface": interface}}
+    codex: dict[str, Any] = {
+        "interface": _interface_block(base, bundle_dir, category, lists_commands=False)
+    }
+    if (hooks := declared_hooks(bundle_dir, base)) is not None:
+        codex["hooks"] = codex_hooks_path(bundle_dir, hooks)
+    manifest["extensions"] = {CODEX_NAMESPACE: codex}
     write_json(bundle_dir / "plugin.json", manifest)
+
+
+def codex_hooks_path(bundle_dir: Path, hooks: Path) -> str:
+    """`hooks` as the `./`-relative path Codex requires of a manifest path.
+
+    Under a root Agent Plugins manifest Codex loads plugin hooks only from
+    `extensions.com.openai.hooks`, and ignores a path not starting with `./`.
+    It reads the Claude-format file APM packs unchanged: the same event map, and
+    it exports `CLAUDE_PLUGIN_ROOT` (and `PLUGIN_ROOT`) to the hook's shell
+    (openai/codex `plugin-materialization/src/agent_plugin_manifest.rs`,
+    `hooks/src/engine/discovery.rs`).
+    """
+    return "./" + hooks.relative_to(bundle_dir.resolve()).as_posix()
 
 
 # --- MCP -------------------------------------------------------------------
@@ -517,20 +541,21 @@ def copilot_hooks(claude_hooks: Mapping[str, Any]) -> dict[str, Any]:
     return {"version": 1, "hooks": events}
 
 
-def write_copilot_hooks(bundle_dir: Path, base: Mapping[str, Any]) -> None:
-    """Write the hooks the Claude manifest `base` declares where Copilot reads them.
+def declared_hooks(bundle_dir: Path, base: Mapping[str, Any]) -> Path | None:
+    """The hooks file the Claude manifest `base` declares, or None when it declares none.
 
     APM declares packed hooks as one path inside the bundle. An inline object or
     a list of paths, which Claude Code also accepts, is refused rather than
-    left out of the Copilot plugin unnoticed.
+    left out of the other harnesses' copies unnoticed.
     """
     declared = base.get("hooks")
     if declared is None:
-        return
+        return None
     if not isinstance(declared, str):
         raise LayoutError(
             f"{bundle_dir.name}: the Claude manifest declares hooks as "
-            f"{type(declared).__name__}; only a path to a hooks file can be copied to Copilot"
+            f"{type(declared).__name__}; only a path to a hooks file can be carried to "
+            "the other harnesses"
         )
     source = (bundle_dir / declared).resolve()
     if not source.is_relative_to(bundle_dir.resolve()):
@@ -541,6 +566,14 @@ def write_copilot_hooks(bundle_dir: Path, base: Mapping[str, Any]) -> None:
         raise LayoutError(
             f"{bundle_dir.name}: the Claude manifest declares missing hooks {declared}"
         )
+    return source
+
+
+def write_copilot_hooks(bundle_dir: Path, base: Mapping[str, Any]) -> None:
+    """Write the hooks the Claude manifest `base` declares where Copilot reads them."""
+    source = declared_hooks(bundle_dir, base)
+    if source is None:
+        return
     with source.open(encoding="utf-8") as handle:
         hooks = copilot_hooks(json.load(handle))
     write_json(bundle_dir / COPILOT_NAMESPACE / "hooks" / "hooks.json", hooks)

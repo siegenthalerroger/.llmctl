@@ -21,8 +21,10 @@ Where it runs:
   not resolve is looked up there under the plugin root.
 - Copilot CLI via a plugin: the bundle declares the hook in its own format
   under `com.github.copilot/hooks/`; not yet checked in a live session.
-- Codex via a plugin: not loaded yet. Codex reads plugin hooks from the root
-  manifest's `extensions.com.openai.hooks`, which the bundle does not declare.
+- Codex via a plugin: the bundle's root manifest declares this hook under
+  `extensions.com.openai.hooks`, the only place Codex reads it from there; it
+  runs once trusted in `/hooks`, again after every plugin update. Codex exports
+  `CLAUDE_PLUGIN_ROOT` to it and sends `hook_event_name`.
 - claude.ai, ChatGPT and cloud agents run no hooks; the marketplace's
   ALWAYS_ON_INSTRUCTIONS.md covers them.
 

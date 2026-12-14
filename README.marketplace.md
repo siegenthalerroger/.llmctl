@@ -103,6 +103,8 @@ codex plugin list
 
 Start a new Codex session after installation. Within a session, `/plugins` opens the plugin browser.
 
+`llmctl-baseline` adds its [always-on instructions](#always-on-instructions) with a session-start hook, and Codex runs a plugin's hook only after you approve it. Open `/hooks`, choose **Session start**, select the `llmctl-baseline` hook marked *new* and trust it, then start a new session. Codex asks again after every update of the plugin, because the approval covers the plugin's exact files; until you approve it, the hook does not run and nothing else changes.
+
 ### Claude Code
 
 Install [Claude Code](https://code.claude.com/docs/en/setup), then run:
@@ -223,7 +225,7 @@ They run in Claude Code and need `python3` on your PATH (`mermaid-check` also ne
 
 ## Always-on instructions
 
-`llmctl-baseline` carries always-on instructions: its writing and working style. No plugin host loads instruction files from a plugin, so the plugin adds them to each session with a session-start hook instead. Claude Code runs that hook. GitHub Copilot CLI and Codex have not been checked yet, and Claude on the web, desktop chat and mobile, ChatGPT and Copilot Chat on github.com run no plugin hooks. Where the hook does not run, copy the plugin's section from [ALWAYS_ON_INSTRUCTIONS.md](ALWAYS_ON_INSTRUCTIONS.md) into your personal settings:
+`llmctl-baseline` carries always-on instructions: its writing and working style. No plugin host loads instruction files from a plugin, so the plugin adds them to each session with a session-start hook instead. Claude Code runs that hook. Codex runs it once you have trusted it in `/hooks` ([Codex CLI](#codex-cli)). GitHub Copilot CLI has not been checked yet, and Claude on the web, desktop chat and mobile, ChatGPT and Copilot Chat on github.com run no plugin hooks. Where the hook does not run, copy the plugin's section from [ALWAYS_ON_INSTRUCTIONS.md](ALWAYS_ON_INSTRUCTIONS.md) into your personal settings:
 
 | Where you work | Paste into |
 | --- | --- |
