@@ -1,6 +1,6 @@
 ---
 name: "meta-steering"
-description: "Authoring guide for the steering files an agent harness reads: skills (SKILL.md), agents (*.agent.md), instructions (*.instructions.md, applyTo and paths) and prompts (*.prompt.md) — frontmatter per harness, description shape, discovery budgets and provenance. Use before creating or editing any of those, before writing a description or path scoping, and when deciding which customization type a new rule belongs in; field names and budgets are version-specific per harness. Not for hooks, MCP servers or plugin bundles — use meta-harness."
+description: "Authoring guide for skills, agents, instructions and prompts: frontmatter, description shape, discovery budgets, provenance. Use before creating or editing any of those. Not for hooks, MCP servers or plugin bundles — use meta-harness."
 metadata:
   provenance:
     authoritativeSpec:

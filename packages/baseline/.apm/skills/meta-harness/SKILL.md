@@ -1,6 +1,6 @@
 ---
 name: "meta-harness"
-description: "Authoring guide for the config an agent harness executes or installs: lifecycle hooks (*.hook.json; PreToolUse, PostToolUse, SessionStart), MCP servers (apm.yml dependencies.mcp; stdio, http and sse transports; ${VAR} secrets) and plugin bundles (plugin.json, marketplaces, apm pack). Use before adding or editing any of those, when deciding whether a rule must become deterministic rather than prose, and before bundling skills for another harness; hook events, MCP config files and discovery budgets differ per harness and version. Not for skills, agents, instructions or prompts — use meta-steering."
+description: "Authoring guide for hooks (*.hook.json), MCP servers (apm.yml) and plugin bundles (plugin.json, marketplaces). Use before adding or editing any of those. Not for skills, agents, instructions or prompts — use meta-steering."
 metadata:
   provenance:
     authoritativeSpec:
