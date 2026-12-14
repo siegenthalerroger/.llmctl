@@ -6,6 +6,9 @@ Reads, and changes nothing unless --update-codex-roles is given:
     Copilot CLI and Pi have installed, from each harness's own records
   - pasted always-on instructions and copied Codex role files, by the
     `llmctl-always-on` / `llmctl-role` markers each copy carries
+  - leftovers: cached versions, plugin data and settings entries a harness
+    kept for plugins it no longer has, and skills, agents or commands outside
+    the plugins that share a name with one an installed plugin carries
   - the manual steps each installed harness still needs
 
 The latest versions come from the marketplace on GitHub (one read-only GET per
@@ -545,6 +548,161 @@ def manual_steps(report: Dict[str, Any]) -> List[str]:
     return steps
 
 
+# --- Leftovers and stray copies ---------------------------------------------------------
+
+
+def _claude_root(home: Path) -> Path:
+    return Path(os.environ.get("CLAUDE_CODE_PLUGIN_CACHE_DIR", home / ".claude" / "plugins"))
+
+
+def _dirs(path: Path) -> List[Path]:
+    return sorted(d for d in path.iterdir() if d.is_dir()) if path.is_dir() else []
+
+
+def _problem(what: str, where: Path, fix: str) -> Dict[str, str]:
+    return {"what": what, "where": str(where), "fix": fix}
+
+
+def leftover_installs(home: Path, market: str, harnesses: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Cached versions, data and settings a harness kept for plugins it no longer has installed."""
+    found = []
+    root = _claude_root(home)
+    claude = harnesses["Claude Code"]["installs"]
+    in_use = {Path(r["path"]).resolve() for r in claude if r.get("path")}
+    installed = {r["plugin"] for r in claude}
+    for plugin_dir in _dirs(root / "cache" / market):
+        for version in _dirs(plugin_dir):
+            if version.resolve() not in in_use:
+                found.append(_problem(
+                    f"Claude Code: cached {plugin_dir.name} {version.name}, which no install uses",
+                    version,
+                    "an open session may still use it; delete it once none does",
+                ))
+    for data in _dirs(root / "data"):
+        suffix = "-" + re.sub(r"[^A-Za-z0-9_-]", "-", market)
+        if data.name.endswith(suffix) and data.name[: -len(suffix)] not in installed:
+            found.append(_problem(
+                f"Claude Code: plugin data for {data.name[: -len(suffix)]}, which is not installed",
+                data,
+                "delete it unless you mean to reinstall that plugin",
+            ))
+    settings = read_json(home / ".claude" / "settings.json") or {}
+    for key in settings.get("enabledPlugins") or {}:
+        plugin, _, owner = key.partition("@")
+        if owner == market and plugin not in installed:
+            found.append(_problem(
+                f"Claude Code: settings enable {key}, which is not installed",
+                home / ".claude" / "settings.json",
+                f"remove the entry, or run `claude plugin install {key}`",
+            ))
+
+    codex = codex_home(home)
+    codex_installed = {r["plugin"] for r in harnesses["Codex"]["installs"]}
+    for plugin_dir in _dirs(codex / "plugins" / "cache" / market):
+        versions = sorted((d.name for d in _dirs(plugin_dir)), key=version_key)
+        for old in versions[:-1]:
+            found.append(_problem(
+                f"Codex: cached {plugin_dir.name} {old}, older than the installed {versions[-1]}",
+                plugin_dir / old,
+                "delete it",
+            ))
+    try:
+        config = (codex / "config.toml").read_text(encoding="utf-8")
+    except OSError:
+        config = ""
+    for plugin in re.findall(r'^\[plugins\."([^"@]+)@' + re.escape(market) + r'"\]', config, re.M):
+        if plugin not in codex_installed:
+            found.append(_problem(
+                f"Codex: config.toml configures {plugin}@{market}, which is not installed",
+                codex / "config.toml",
+                f"remove the section, or run `codex plugin add {plugin}@{market}`",
+            ))
+
+    copilot = home / ".copilot"
+    copilot_installed = {r["plugin"] for r in harnesses["Copilot CLI"]["installs"]}
+    for plugin_dir in _dirs(copilot / "installed-plugins" / market):
+        if plugin_dir.name not in copilot_installed:
+            found.append(_problem(
+                f"Copilot CLI: files of {plugin_dir.name}, which config.json does not list as installed",
+                plugin_dir,
+                "delete the directory, or reinstall the plugin",
+            ))
+    for key in (read_json(copilot / "settings.json") or {}).get("enabledPlugins") or {}:
+        plugin, _, owner = key.partition("@")
+        if owner == market and plugin not in copilot_installed:
+            found.append(_problem(
+                f"Copilot CLI: settings enable {key}, which is not installed",
+                copilot / "settings.json",
+                f"remove the entry, or run `copilot plugin install {key}`",
+            ))
+    return found
+
+
+def _components(harnesses: Dict[str, Any]) -> Dict[str, Dict[str, str]]:
+    """kind -> name -> plugin, for every skill, agent and command of an installed bundle."""
+    names: Dict[str, Dict[str, str]] = {"skill": {}, "agent": {}, "command": {}}
+    for data in harnesses.values():
+        for row in data["installs"]:
+            bundle = Path(row.get("path") or "")
+            for d in _dirs(bundle / "skills"):
+                names["skill"].setdefault(d.name, row["plugin"])
+            for f in sorted((bundle / "agents").glob("*.agent.md")):
+                names["agent"].setdefault(f.name.removesuffix(".agent.md"), row["plugin"])
+            for f in sorted((bundle / "commands").glob("*.md")):
+                names["command"].setdefault(f.stem, row["plugin"])
+    return names
+
+
+def stray_copies(home: Path, cwd: Path, harnesses: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Skills, agents and commands outside the plugins with the name of one an installed plugin carries.
+
+    Usually a copy from `apm install` or by hand; beside the plugin it shadows or
+    duplicates the plugin's own, and it does not update with it.
+    """
+    names = _components(harnesses)
+    places = [
+        ("skill", home / ".claude" / "skills", "{}"),
+        ("agent", home / ".claude" / "agents", "{}.md"),
+        ("command", home / ".claude" / "commands", "{}.md"),
+        ("skill", cwd / ".claude" / "skills", "{}"),
+        ("agent", cwd / ".claude" / "agents", "{}.md"),
+        ("command", cwd / ".claude" / "commands", "{}.md"),
+        ("skill", home / ".agents" / "skills", "{}"),
+        ("skill", cwd / ".agents" / "skills", "{}"),
+        ("skill", home / ".copilot" / "skills", "{}"),
+        ("agent", home / ".copilot" / "agents", "{}.agent.md"),
+        ("skill", cwd / ".github" / "skills", "{}"),
+        ("agent", cwd / ".github" / "agents", "{}.agent.md"),
+        ("skill", home / ".pi" / "agent" / "skills", "{}"),
+        ("command", home / ".pi" / "agent" / "prompts", "{}.md"),
+    ]
+    found = []
+    for kind, directory, pattern in places:
+        for name, plugin in sorted(names[kind].items()):
+            path = directory / pattern.format(name)
+            if path.exists():
+                found.append(_problem(
+                    f"a {kind} named {name} outside the plugins, beside {plugin}'s own",
+                    path,
+                    "if it is a copy of llmctl's (from `apm install` or by hand), remove it: "
+                    "it shadows or duplicates the plugin's and does not update with it",
+                ))
+    return found
+
+
+def orphan_roles(roles: List[Dict[str, str]], harnesses: Dict[str, Any]) -> List[Dict[str, str]]:
+    codex = {r["plugin"] for r in harnesses["Codex"]["installs"]}
+    return [
+        _problem(
+            f"Codex role {r['stem']} from {r['plugin']}, which Codex does not have installed",
+            Path(r["file"]),
+            "keep it if you use it on its own; otherwise delete it",
+        )
+        for r in roles
+        if codex and r["plugin"] not in codex
+    ]
+
+
 def build_report(args: argparse.Namespace) -> Dict[str, Any]:
     home, cwd = Path(args.home).expanduser(), Path(args.cwd)
     latest, notes = find_latest(args, home)
@@ -585,6 +743,11 @@ def build_report(args: argparse.Namespace) -> Dict[str, Any]:
         "roles": roles,
     }
     report["manual_steps"] = manual_steps(report)
+    report["problems"] = (
+        leftover_installs(home, market, harnesses)
+        + stray_copies(home, cwd, harnesses)
+        + orphan_roles(roles, harnesses)
+    )
     return report
 
 
@@ -610,6 +773,8 @@ def render(report: Dict[str, Any]) -> str:
     if not report["roles"]:
         out.append("  no marked role file in .codex/agents/ here or in CODEX_HOME/agents/")
     out += [f"  {r['file']}: {r['plugin']} {r['version']} (latest {r['latest']}: {r['state']})" for r in report["roles"]]
+    out.append("\nLeftovers and stray copies")
+    out += [f"  - {p['what']}: {p['where']} ({p['fix']})" for p in report["problems"]] or ["  none found"]
     out.append("\nManual steps")
     out += [f"  - {s}" for s in report["manual_steps"]] or ["  none"]
     return "\n".join(out) + "\n"
