@@ -1,6 +1,6 @@
 ---
 name: "install-doctor"
-description: "Checks the llmctl marketplace plugins installed on this machine against the latest published versions on every assistant that installed them, finds outdated pasted always-on instructions, copied Codex role files and llmctl content left in the wrong places, and lists the manual setup steps still open. Use when asked whether the llmctl plugins are current or need updating, after updating them, when a skill, agent or always-on rule from them seems missing or shows up twice, or after removing them. Not for authoring or packing plugins — use meta-harness."
+description: "Checks installed llmctl plugins against the latest published versions and reports stale or misplaced llmctl files. Use when asked whether the plugins are current, or when their skills or rules seem missing or duplicated. Not for packing plugins — use meta-harness."
 argument-hint: "[--offline] [--update-codex-roles]"
 metadata:
   provenance:
