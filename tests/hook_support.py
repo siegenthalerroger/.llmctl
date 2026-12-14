@@ -34,12 +34,16 @@ def load(package: str, name: str) -> ModuleType:
 
 
 def run(
-    package: str, name: str, payload: dict | str, env: dict[str, str] | None = None
+    package: str,
+    name: str,
+    payload: dict | str,
+    env: dict[str, str] | None = None,
+    args: tuple[str, ...] = (),
 ) -> subprocess.CompletedProcess[str]:
     """Run a hook script as a harness would: payload on stdin, answer on stdout/stderr."""
     stdin = payload if isinstance(payload, str) else json.dumps(payload)
     return subprocess.run(
-        [sys.executable, str(script_path(package, name))],
+        [sys.executable, str(script_path(package, name)), *args],
         input=stdin,
         capture_output=True,
         text=True,

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|apply_patch|create|edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/.apm/hooks/scripts/ruff-format.py\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}
