@@ -21,6 +21,7 @@
       "agents": [
         "./pi/agents"
       ]
-    }
+    },
+    "changelogPath": ""
   }
 }
