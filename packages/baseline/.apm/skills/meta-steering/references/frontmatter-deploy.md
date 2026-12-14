@@ -142,9 +142,21 @@ APM will not translate a key per target (microsoft/apm #3324 for `model`, #2483 
 | Harness | Reads | Output path |
 |---|---|---|
 | Claude Code, Desktop, Cowork | `.claude-plugin/plugin.json` | APM's layout (`agents/`, `skills/`, `commands/`, `hooks/`); agents naming a bundled MCP server also get its plugin tool name (below) |
-| Copilot CLI and app | root `plugin.json` (Agent Plugins 1.0.0, preferred over `.claude-plugin/`), `mcp.json` | `com.github.copilot/agents/<stem>.agent.md`; `commands/` and `rules/` (copies); `hooks/hooks.json`, APM's packed hooks in Copilot's format, the only place Copilot reads a bundle's hooks once it declares the Agent Plugins schema |
+| Copilot CLI and app | root `plugin.json` (Agent Plugins 1.0.0, preferred over `.claude-plugin/`), `mcp.json` | `com.github.copilot/agents/<stem>.agent.md`; `rules/` (copies); prompts as skills (below); `hooks/hooks.json`, APM's packed hooks in Copilot's format, the only place Copilot reads a bundle's hooks once it declares the Agent Plugins schema |
 | Codex | the same root manifest (its `interface` and `hooks` under `extensions.com.openai`), else `.codex-plugin/plugin.json` | Skills and MCP as packed; APM's packed Claude-format `hooks.json`, declared to Codex by `extensions.com.openai.hooks`, which Codex reads unchanged; `com.openai/agents/<stem>.toml`, which no Codex build reads: plugins cannot carry agents yet (openai/codex#18988, #18308). Until then a user copies a role file into `.codex/agents/` |
 | Pi | the marketplace root's `package.json` | Every bundle's skills and commands, by glob; `pi/agents/<stem>.md` for pi-subagents |
+
+**Prompts become skills for the harnesses without a command path.** Codex under a root Agent Plugins manifest loads only `./skills` and `./mcp.json`, and VS Code reads no prompt files from a plugin, so the packer writes each packed command as `skills/<name>/SKILL.md` too: `name`, `description`, `argument-hint`, `license` and `metadata` kept, `disable-model-invocation: true` added, `agent` and `skills` dropped, links rewritten, and `$ARGUMENTS` left as written. Codex ignores that key, so the skill also gets an `agents/openai.yaml` with `policy.allow_implicit_invocation: false`, which leaves it out of the model's catalogue (openai/codex `skills/src/metadata.rs`, `ext/skills/src/provider/host.rs`). The copy reaches every harness that reads `skills/`:
+
+| Harness | Gets | Duplicate? |
+|---|---|---|
+| Claude Code | APM's `commands/<name>.md` and the skill | No: given a command and a skill of one name in a plugin, Claude Code 2.1.346 lists one `/<plugin>:<name>` and runs the command (probed with `--plugin-dir`), so `commands/` stays |
+| Copilot CLI and app | the skill; `com.github.copilot/commands/` is no longer written | No. Skills are slash-invocable with arguments and `disable-model-invocation` is honoured (changelog); not run live |
+| Codex | the skill, hidden from the model; the user invokes it by name | No |
+| VS Code | the skill | No |
+| Pi | the prompt template from `commands/` and the skill (`/skill:<name>`) | **Yes**, until the Pi package excludes the generated skills |
+
+A prompt whose name is a skill's name in the same bundle stops the pack, since one would shadow the other.
 
 Claude Code ignores the Copilot, Codex and Pi paths: root `plugin.json`, `mcp.json`, `com.github.copilot/`, `com.openai/` and `package.json` left `claude plugin validate` passing and the session's agents, skills, commands and MCP servers unchanged (observed 2.1.346).
 
