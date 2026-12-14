@@ -1,0 +1,17 @@
+{
+  "name": "llmctl-demo",
+  "version": "2026.12.1",
+  "description": "Demo bundle for the golden pack test.",
+  "license": "Apache-2.0 AND CC-BY-SA-4.0 AND MIT",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "llmctl Demo",
+    "shortDescription": "Demo bundle for the golden pack test.",
+    "longDescription": "Demo bundle for the golden pack test.",
+    "developerName": "",
+    "category": "Development",
+    "capabilities": [
+      "Skills"
+    ]
+  }
+}
