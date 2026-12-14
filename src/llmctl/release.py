@@ -19,9 +19,9 @@ from pathlib import Path
 
 import typer
 
+from . import bundle_inputs, pack_marketplace, release_notes, workspace
 from . import commits as commitlib
 from . import github as githublib
-from . import pack_marketplace, release_notes, workspace
 from . import versions as versionlib
 from .workspace import Log, Package, WorkspaceError, git
 
@@ -33,7 +33,7 @@ def refuse_dirty(marketplace: Path, allowed: bool, show: int = 12) -> None:
     rides along and is pushed under the new version. A CI checkout is clean and
     this never fires; a working checkout is where a half-finished edit gets
     published. The workspace needs no such check: it is never committed, and the
-    pack exports from HEAD.
+    plan and the pack read every input from HEAD.
     """
     soiled = workspace.dirty(marketplace)
     if not soiled:
@@ -79,9 +79,33 @@ def tag_plan(ws: Path, package: Package, tag: str) -> versionlib.Plan:
     commits = commitlib.log(
         ws, f"{previous}..{tag}" if previous else tag, f"packages/{package.directory}"
     )
+    changes = None
+    if previous and not commits:
+        changes = versionlib.server_changes_forcing_rerelease(
+            ws,
+            _package_at(ws, package, tag),
+            previous,
+            servers_at=lambda ref: bundle_inputs.mcp_servers_at(ws, ref),
+        )
+    # A tag that exists was released for some reason; without commits or a
+    # server change it was a forced one.
+    reason = versionlib.reason_for(commits, changes, forced=True) or versionlib.Forced()
     return versionlib.Plan(
-        package.directory, package.name, previous, versionlib.version_of(tag), commits, [], False
+        directory=package.directory,
+        name=package.name,
+        previous=previous,
+        next=versionlib.version_of(tag),
+        reason=reason,
+        mismatches=[],
     )
+
+
+def _package_at(ws: Path, package: Package, tag: str) -> Package:
+    """`package` as committed at its own `tag`, so its agents are the released ones."""
+    for found in workspace.packages(ws, ref=tag):
+        if found.name == package.name:
+            return found
+    raise WorkspaceError(f"{tag}: no package named {package.name} at that tag")
 
 
 def commit_of(ws: Path, tag: str) -> str:
@@ -220,7 +244,7 @@ def release(
 ) -> None:
     # The same code `apm run versions` prints from, so a preview cannot disagree
     # with what gets published.
-    plans, skips = versionlib.plan(ws, only=only, force=force, version=version)
+    plans, skips = versionlib.plan(ws, ref="HEAD", only=only, force=force, version=version)
     versionlib.report(plans, skips)
 
     client = githublib.GitHub(token) if token else None
@@ -233,7 +257,7 @@ def release(
     if not plans:
         print("\nnothing to release")
         if client and not (dry_run or no_push):
-            ensure_releases(ws, workspace.select(ws, list(only)), client)
+            ensure_releases(ws, workspace.select(ws, list(only), ref="HEAD"), client)
         return
 
     owner, repo_name = workspace.remote_slug(ws) if client else ("", "")
@@ -251,11 +275,13 @@ def release(
     refuse_dirty(marketplace, allow_dirty)
     refuse_taken_tags(ws, plans)
 
-    versions = pack_marketplace.version_map(ws, plans)
+    scratch = ws / "build"
     try:
-        pack_marketplace.pack_all(
-            ws, marketplace, versions, {p.name for p in plans}, scratch=ws / "build", source="HEAD"
-        )
+        with pack_marketplace.pack_root(ws, "HEAD", scratch) as root:
+            versions = pack_marketplace.version_map(ws, root, plans)
+            pack_marketplace.pack_all(
+                root, marketplace, versions, {p.name for p in plans}, scratch=scratch
+            )
     except pack_marketplace.PackError as exc:
         raise pack_marketplace.PackError(f"{exc}\nNothing was committed or tagged.") from exc
 
@@ -298,7 +324,7 @@ def release(
         released = {plan.name for plan in plans}
         ensure_releases(
             ws,
-            [p for p in workspace.packages(ws) if p.name in released],
+            [p for p in workspace.packages(ws, ref="HEAD") if p.name in released],
             client,
             prepared={f"{p.name}@{p.next}": notes[p.name] for p in plans},
         )

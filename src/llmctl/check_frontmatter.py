@@ -28,8 +28,8 @@ from typing import Literal, NamedTuple
 
 import typer
 
+from . import agent_render, workspace
 from . import provenance as prov
-from . import workspace
 
 Kind = Literal["skill", "agent", "prompt", "instruction"]
 
@@ -193,6 +193,19 @@ def description_rules(
     return errors, warnings, multiline
 
 
+def agent_rules(text: str, *, stem: str) -> agent_render.Findings:
+    """What packing this agent would refuse or warn about (`agent_render.lint`).
+
+    Unlike the rest of this module these need parsed values, so the file is
+    parsed the way the packer parses it.
+    """
+    try:
+        agent = agent_render.parse_agent(text, stem=stem)
+    except agent_render.RenderError as error:
+        return agent_render.Findings((str(error),))
+    return agent_render.lint(agent)
+
+
 def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[str]]:
     """Every rule, over one file's text -> (errors, warnings)."""
     errors: list[str] = []
@@ -220,6 +233,11 @@ def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[s
     found, noted, multiline = description_rules(frontmatter, description, kind)
     errors.extend(found)
     warnings.extend(noted)
+
+    if kind == "agent":
+        findings = agent_rules(text, stem=agent_render.agent_stem(Path(path)))
+        errors.extend(findings.errors)
+        warnings.extend(findings.warnings)
 
     if kind == "skill":
         if not multiline:

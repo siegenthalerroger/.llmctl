@@ -22,6 +22,8 @@ metadata:
       - "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/create-custom-agents-for-cli"
       - "https://learn.chatgpt.com/docs/agent-configuration/subagents"
       - "https://developers.openai.com/api/docs/guides/agents/orchestration"
+      - "https://github.com/github/copilot-cli/blob/main/changelog.md"
+      - "https://github.com/nicobailon/pi-subagents/blob/main/docs/agents.md"
       # Instructions — *.instructions.md, AGENTS.md, CLAUDE.md
       - "https://agents.md/"
       - "https://code.claude.com/docs/en/memory"
@@ -126,7 +128,7 @@ Keys under `metadata.*` are this repository's conventions, except `metadata.shor
 
 **Author against the harness specs, not against the deployer.** APM filters or reshapes frontmatter per target before the harness reads it, so classify every key per target: case 1 **honoured** (author it), case 2 **ignored or stripped** (author it anyway and restate its intent in the body; a dropped-keys warning is not a licence to delete) or case 3 **destructive** (omit it only with an observed failure recorded and a tracker linked). A key valid on no target is not a key; put the intent in the body. The type × target matrix, the Copilot CLI authoring baseline and APM's caveats are in [frontmatter-deploy.md](./references/frontmatter-deploy.md).
 
-- **`tools:` on a dual-deployed agent** is the one case 3 on record. Omit it unless every entry is a Claude Code tool name that Copilot documents as an alias (`Read`, `Edit`, `Grep`, `Bash`, …); MCP tool names diverge between the two. Scope Claude with `disallowedTools:` instead. See [agent-guide.md](./references/agent-guide.md#tools-field).
+- **`tools:` on a dual-deployed agent** is the one case 3 on record. Omit it unless every entry is a Claude Code tool name that Copilot documents as an alias (`Read`, `Edit`, `Grep`, `Bash`, …) or an MCP tool (`mcp__server__tool`), which the packer renders per harness. Scope Claude with `disallowedTools:` instead: Claude's `tools:` drops every tool it does not list. See [agent-guide.md](./references/agent-guide.md#tools-field).
 - **`applyTo` is load-bearing** on a scoped instruction: APM builds Claude's `paths` from `applyTo` alone. Write both, kept aligned.
 
 ## 5) Anti-patterns across all four types

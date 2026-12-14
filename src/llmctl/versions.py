@@ -1,43 +1,100 @@
 """What each package's next version would be, and why. Writes nothing.
 
 A package is planned when `packages/<dir>/` has commits since its last
-`<name>@<version>` tag; the version is `YYYY.M.N`, counting that package's
-releases within the UTC month. release.py imports `plan()` rather than keeping a
-second copy, so the preview cannot disagree with what is published.
-The scheme is in CONTRIBUTING.md#releasing.
+`<name>@<version>` tag, or when its bundle's agent copies would go stale
+(`McpServerChanges.EXPLANATION`). The version is `YYYY.M.N`, counting that
+package's releases within the UTC month. Packages, their agents, their servers
+and the catalogue are read from one snapshot: HEAD for a release, which is what
+it exports, or the worktree for a local pack. release.py imports `plan()`
+rather than keeping a second copy, so the preview cannot disagree with what is
+published. The scheme is in CONTRIBUTING.md#releasing.
 """
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import NamedTuple, TextIO
+from typing import ClassVar, NamedTuple, TextIO, assert_never
 
 import typer
 
 from . import commits as commitlib
 from . import workspace
-from .workspace import Log, WorkspaceError, git
+from .bundle_inputs import McpServers, agent_copies_depend_on_servers, mcp_servers_at
+from .workspace import Log, Package, WorkspaceError, git
 
 CALVER_RE = re.compile(r"^(?P<y>\d{4})\.(?P<m>\d{1,2})\.(?P<n>\d+)$")
 
 
-# `mismatches` is [(subject, scope)] -- commits whose scope names a package
-# other than the one whose paths they touched.
-class Plan(NamedTuple):
-    """A package that will be released, and the commits that earned it."""
+@dataclass(frozen=True, slots=True)
+class Commits:
+    """Released because commits touched the package since its last tag."""
+
+    commits: tuple[commitlib.Commit, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class McpServerChanges:
+    """Released with no commit of its own, because the servers its agent copies name changed."""
+
+    EXPLANATION: ClassVar[str] = (
+        "its restricted agents' Claude, Copilot and Codex copies name the marketplace's MCP "
+        "servers and the plugins that bundle them, so its bundle is re-packed when those change"
+    )
+
+    added: McpServers
+    removed: McpServers
+
+    def labels(self) -> list[str]:
+        """`+server (plugin ID)` for each server added, then `-server (plugin ID)` per removal."""
+        return [f"+{s.server} ({s.plugin_id})" for s in sorted(self.added)] + [
+            f"-{s.server} ({s.plugin_id})" for s in sorted(self.removed)
+        ]
+
+
+@dataclass(frozen=True, slots=True)
+class Forced:
+    """Released with neither, because `--force` or `--version` asked for it."""
+
+
+Reason = Commits | McpServerChanges | Forced
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Plan:
+    """A package that will be released, and why.
+
+    `mismatches` is [(subject, scope)]: commits whose scope names a package
+    other than the one whose paths they touched.
+    """
 
     directory: str
     name: str
     previous: str | None
     next: str
-    commits: list[commitlib.Commit]
+    reason: Reason
     mismatches: list[tuple[str, str]]
-    forced: bool
+
+    @property
+    def commits(self) -> tuple[commitlib.Commit, ...]:
+        return self.reason.commits if isinstance(self.reason, Commits) else ()
+
+
+def reason_for(
+    history: Sequence[commitlib.Commit], changes: McpServerChanges | None, *, forced: bool
+) -> Reason | None:
+    """Why a package is released, the strongest reason first; None when it is not."""
+    if history:
+        return Commits(tuple(history))
+    if changes is not None:
+        return changes
+    return Forced() if forced else None
 
 
 class Skip(NamedTuple):
@@ -89,18 +146,41 @@ def check_forced(repo: Path | str, name: str, previous: str | None, version: str
         )
 
 
+def server_changes_forcing_rerelease(
+    repo: Path | str,
+    package: Package,
+    previous: str,
+    *,
+    servers_at: Callable[[str | None], McpServers],
+) -> McpServerChanges | None:
+    """The MCP server changes from `previous` to where `package` was read that re-release it.
+
+    None when the servers did not change or no agent copy in `package` names
+    them. `servers_at` looks the servers up by ref (None: the worktree).
+    """
+    before, after = servers_at(previous), servers_at(package.ref)
+    if before == after or not agent_copies_depend_on_servers(repo, package):
+        return None
+    return McpServerChanges(added=after - before, removed=before - after)
+
+
 def plan(
     repo: Path | str,
     *,
+    ref: str | None,
     only: Sequence[str] = (),
     force: bool = False,
     version: str | None = None,
     fetch: bool = True,
     log: Log = print,
 ) -> tuple[list[Plan], list[Skip]]:
-    """(plans, skips) for every package, in discovery order."""
+    """(plans, skips) for every package, in discovery order.
+
+    Packages, agents, servers and the catalogue are read at `ref`, or from the
+    worktree when it is None: the snapshot the caller then packs.
+    """
     repo = Path(repo)
-    packages = workspace.select(repo, list(only))
+    packages = workspace.select(repo, list(only), ref=ref)
     if (force or version) and not only:
         raise WorkspaceError("--force/--version need --package to say which")
     if version and len(packages) != 1:
@@ -109,13 +189,18 @@ def plan(
     if fetch:
         workspace.fetch_tags(repo, log=log)
 
+    servers_at = functools.cache(functools.partial(mcp_servers_at, repo))
     plans, skips = [], []
     for package in packages:
         tag = last_tag(repo, package.name)
         history = commitlib.log(
             repo, f"{tag}..HEAD" if tag else "", f"packages/{package.directory}"
         )
-        if not history and not (force or version):
+        changes = None
+        if tag and not history:
+            changes = server_changes_forcing_rerelease(repo, package, tag, servers_at=servers_at)
+        reason = reason_for(history, changes, forced=force or bool(version))
+        if reason is None:
             skips.append(Skip(package.directory, package.name, tag, version_of(tag)))
             continue
         if version:
@@ -130,18 +215,36 @@ def plan(
             if parsed and parsed.scope and parsed.scope != package.directory
         ]
         plans.append(
-            Plan(package.directory, package.name, tag, target, history, mismatches, not history)
+            Plan(
+                directory=package.directory,
+                name=package.name,
+                previous=tag,
+                next=target,
+                reason=reason,
+                mismatches=mismatches,
+            )
         )
     return plans, skips
+
+
+def _reason_label(reason: Reason) -> str:
+    match reason:
+        case Commits(commits):
+            return f"{len(commits)} commit(s)"
+        case McpServerChanges():
+            return "MCP servers changed"
+        case Forced():
+            return "forced"
+        case _:
+            assert_never(reason)
 
 
 def line(p: Plan) -> str:
     """The one-line summary, shared so release.py and this CLI cannot diverge."""
     previous = version_of(p.previous) or "unreleased"
-    forced = ", forced" if p.forced else ""
     return (
         f"[release] {p.name:<18} {previous} -> {p.next:<10} "
-        f"({len(p.commits)} commit(s) since {p.previous or 'the start'}{forced})"
+        f"({_reason_label(p.reason)} since {p.previous or 'the start'})"
     )
 
 
@@ -156,8 +259,20 @@ def report(plans: Sequence[Plan], skips: Sequence[Skip], out: TextIO | None = No
                 f"packages/{p.directory}: {subject[:60]}",
                 file=out,
             )
+        if isinstance(p.reason, McpServerChanges):
+            labels = ", ".join(p.reason.labels())
+            print(f"          ~ MCP servers: {labels}", file=out)
     for s in skips:
         print(f"[skip]    {s.name:<18} no commits since {s.tag or 'the start'}", file=out)
+
+
+def _changes_json(reason: Reason) -> dict[str, list[dict[str, str]]] | None:
+    if not isinstance(reason, McpServerChanges):
+        return None
+    return {
+        side: [pair._asdict() for pair in sorted(pairs)]
+        for side, pairs in (("added", reason.added), ("removed", reason.removed))
+    }
 
 
 def as_json(plans: Sequence[Plan], skips: Sequence[Skip]) -> dict:
@@ -170,7 +285,8 @@ def as_json(plans: Sequence[Plan], skips: Sequence[Skip]) -> dict:
                 "next": p.next,
                 "commits": len(p.commits),
                 "shas": [c.sha for c in p.commits],
-                "forced": p.forced,
+                "forced": isinstance(p.reason, Forced),
+                "mcp_server_changes": _changes_json(p.reason),
                 "scope_mismatches": [{"subject": s, "scope": c} for s, c in p.mismatches],
             }
             for p in plans
@@ -200,7 +316,12 @@ def main(
     """Show what each package's next calendar version would be, and why."""
     try:
         plans, skips = plan(
-            repo.resolve(), only=package, force=force, version=version or None, fetch=not no_fetch
+            repo.resolve(),
+            ref="HEAD",
+            only=package,
+            force=force,
+            version=version or None,
+            fetch=not no_fetch,
         )
     except WorkspaceError as exc:
         raise workspace.die(exc) from None

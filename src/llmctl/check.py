@@ -168,7 +168,7 @@ def gate_lockfiles(ctx: Context) -> Outcome:
                     package.directory, ", ".join(floating)
                 )
             )
-        lock = workspace.read_lock(package.path / "apm.lock.yaml")
+        lock = workspace.read_lock(package.worktree_path / "apm.lock.yaml")
         if lock is None:
             problems.append(
                 f"{package.directory}: no apm.lock.yaml -- packing installs from it, so "
@@ -205,7 +205,6 @@ def gate_pack(ctx: Context) -> Outcome:
                 versions,
                 set(versions),
                 scratch=Path(tmp) / "scratch",
-                source="worktree",
                 log=lambda *_: None,
             )
         except pack_marketplace.PackError as exc:

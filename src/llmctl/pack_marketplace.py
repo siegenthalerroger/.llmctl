@@ -7,12 +7,17 @@ across a `..` boundary:
 
   1. per package  export packages/<dir> to scratch, stamp the version, install
                   and prove the committed lockfile is what was materialised,
-                  `apm pack` into <marketplace>/plugins/<name>-<version>/
+                  `apm pack` into <marketplace>/plugins/<name>-<version>/,
+                  then write the other harnesses' copies beside APM's Claude
+                  layout: the root Agent Plugins manifest, mcp.json, the
+                  Copilot agents, commands, rules and hooks, and the Codex
+                  manifest and roles (`harness_layout.write_harness_components`)
   2. marketplace  emit apm.yml from apm.marketplace.yml plus one entry per
                   package's apm.yml, copy the other `*.marketplace.*`
                   sources, delete everything that is not expected output,
                   collect the bundles' always-on instructions into
-                  ALWAYS_ON_INSTRUCTIONS.md, `apm pack`, regenerate the notices
+                  ALWAYS_ON_INSTRUCTIONS.md, write the Pi package (package.json
+                  and pi/agents/), `apm pack`, regenerate the notices
 
 Nothing there is authored: `sync()` deletes whatever the two phases did not
 produce, which is what lets a release commit the whole tree with `git add -A`.
@@ -21,6 +26,7 @@ See CONTRIBUTING.md#packaging-model.
 
 from __future__ import annotations
 
+import copy
 import io
 import json
 import os
@@ -29,16 +35,17 @@ import shutil
 import subprocess
 import sys
 import tarfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Literal, NamedTuple, assert_never
 
 import typer
 
-from . import check_frontmatter, gen_notices, provenance, workspace
+from . import check_frontmatter, gen_notices, harness_layout, pi_package, provenance, workspace
 from . import versions as versionlib
-from .workspace import Log, WorkspaceError
+from .workspace import Catalogue, Log, WorkspaceError
 
 # What a marketplace tree may contain at the top level. Anything else is
 # deleted by sync(): the repo holds generated output and nothing authored.
@@ -56,6 +63,7 @@ TOP_LEVEL = frozenset(
         "ALWAYS_ON_INSTRUCTIONS.md",
         "plugins",
     }
+    | pi_package.ROOT_ENTRIES
 )
 
 # Authored in the workspace, copied verbatim. apm.yml is emitted, not copied.
@@ -64,12 +72,19 @@ MARKETPLACE_SOURCES = {
     "LICENSE.marketplace": "LICENSE",
     ".gitignore.marketplace": ".gitignore",
 }
-CATALOGUE = "apm.marketplace.yml"
+CATALOGUE = workspace.CATALOGUE
+# Where a pack's inputs come from: HEAD (a release) or the worktree (a preview).
+PackSource = Literal["HEAD", "worktree"]
+# The HEAD export under `scratch`; the dot keeps it apart from per-package exports.
+SNAPSHOT_DIR = ".HEAD"
 # What each generated catalogue entry carries from the package's apm.yml.
 # `source` and `version` are filled in by the packer.
 ENTRY_KEYS = ("name", "description", "category")
 
-WORKTREE_IGNORE = shutil.ignore_patterns(
+# What a package copy leaves out: install output and caches. A HEAD export
+# holds them only if a package commits one, and then a release leaves it out
+# exactly as the worktree preview does.
+PACKAGE_COPY_IGNORE = shutil.ignore_patterns(
     *workspace.INSTALL_OUTPUT, "build", ".vscode", "__pycache__"
 )
 
@@ -175,32 +190,55 @@ def pack_json(args: list[str], cwd: Path | str) -> dict:
 # --- One package -----------------------------------------------------------
 
 
-def export_package(ws: Path, directory: str, dest: Path, source: str) -> None:
-    """Copy packages/<directory> to `dest` from HEAD or from the worktree."""
+def export_tree(ws: Path, ref: str, dest: Path) -> None:
+    """Extract the whole tree committed at `ref` into `dest`, replacing it."""
     if dest.exists():
         shutil.rmtree(dest)
-    if source == "HEAD":
-        result = subprocess.run(
-            ["git", "archive", "--format=tar", f"HEAD:packages/{directory}"],
-            cwd=str(ws),
-            capture_output=True,
-            check=False,
+    result = subprocess.run(
+        ["git", "archive", "--format=tar", ref], cwd=str(ws), capture_output=True, check=False
+    )
+    if result.returncode != 0:
+        raise PackError(
+            "git archive failed for {}\n{}".format(ref, result.stderr.decode("utf-8", "replace"))
         )
-        if result.returncode != 0:
-            raise PackError(
-                "git archive failed for packages/{}\n{}".format(
-                    directory, result.stderr.decode("utf-8", "replace")
-                )
-            )
-        dest.mkdir(parents=True)
-        with tarfile.open(fileobj=io.BytesIO(result.stdout)) as archive:
-            # `git archive` of this repo's own HEAD, so the members are the
-            # committed tree; `data` still refuses anything outside it.
-            archive.extractall(dest, filter="data")
-    elif source == "worktree":
-        shutil.copytree(ws / "packages" / directory, dest, ignore=WORKTREE_IGNORE)
-    else:
-        raise ValueError(f"source must be HEAD or worktree, not {source!r}")
+    dest.mkdir(parents=True)
+    with tarfile.open(fileobj=io.BytesIO(result.stdout)) as archive:
+        # `git archive` of this repo's own commit, so the members are the
+        # committed tree; `data` still refuses anything outside it.
+        archive.extractall(dest, filter="data")
+
+
+@contextmanager
+def pack_root(ws: Path, source: PackSource, scratch: Path) -> Iterator[Path]:
+    """The tree a pack reads every input from: `ws` itself, or HEAD exported whole.
+
+    A release packs HEAD, so the catalogue, the licence texts and map, the
+    marketplace files and every package come from that one commit, and nothing
+    uncommitted reaches the marketplace. The export is removed afterwards.
+    Everything a pack reads, versions included, is read from the tree this
+    yields, so this is the one place that knows which of the two it is.
+    """
+    match source:
+        case "worktree":
+            yield ws
+            return
+        case "HEAD":
+            pass
+        case _:
+            assert_never(source)
+    snapshot = scratch / SNAPSHOT_DIR
+    export_tree(ws, source, snapshot)
+    try:
+        yield snapshot
+    finally:
+        shutil.rmtree(snapshot, ignore_errors=True)
+
+
+def export_package(root: Path, directory: str, dest: Path) -> None:
+    """Copy packages/<directory> from the pack root to `dest`, less `PACKAGE_COPY_IGNORE`."""
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(root / "packages" / directory, dest, ignore=PACKAGE_COPY_IGNORE)
 
 
 def stamp_version(manifest: Path, version: str) -> None:
@@ -214,8 +252,8 @@ def relocate_manifest(bundle_dir: Path) -> bool:
 
     `apm pack` writes plugin.json at the bundle root; Claude Code, Desktop and
     Cowork all reject that layout with "requires .claude-plugin/plugin.json or
-    a top-level SKILL.md". `apm install` reads either location, so the manifest
-    is moved rather than duplicated.
+    a top-level SKILL.md". The root is then free for the Agent Plugins manifest
+    that Copilot and Codex read (see write_agent_plugin_manifest).
     """
     root = bundle_dir / "plugin.json"
     nested = bundle_dir / ".claude-plugin"
@@ -246,79 +284,9 @@ def apply_display_name(bundle_dir: Path, display_name: str | None) -> None:
     """Set `displayName` in the Claude manifest, which the Codex one derives from."""
     if display_name is None:
         return
-    path = bundle_dir / ".claude-plugin" / "plugin.json"
-    with path.open(encoding="utf-8") as handle:
-        manifest = json.load(handle)
+    manifest = harness_layout.read_claude_manifest(bundle_dir)
     manifest["displayName"] = display_name
-    with path.open("w", encoding="utf-8") as handle:
-        json.dump(manifest, handle, indent=2)
-        handle.write("\n")
-
-
-def write_codex_manifest(bundle_dir: Path, category: str) -> None:
-    """Write the Codex sibling of the packed `.claude-plugin/plugin.json`.
-
-    Codex reads `.codex-plugin/plugin.json`; it does not fall back to the
-    Claude manifest, and a marketplace entry carrying only a name and a source
-    path is deliberately non-installable rather than treated as stand-in
-    metadata (openai/codex#28789). Derived from the manifest APM just generated
-    rather than from apm.yml a second time, so the two cannot end up describing
-    the same bundle differently.
-    """
-    with (bundle_dir / ".claude-plugin" / "plugin.json").open(encoding="utf-8") as handle:
-        base = json.load(handle)
-
-    manifest = {}
-    for key in (
-        "name",
-        "version",
-        "description",
-        "author",
-        "homepage",
-        "repository",
-        "license",
-        "keywords",
-    ):
-        if key in base:
-            manifest[key] = base[key]
-
-    capabilities = []
-    for directory, capability in (
-        ("skills", "Skills"),
-        ("agents", "Agents"),
-        ("commands", "Commands"),
-        ("instructions", "Instructions"),
-    ):
-        if (bundle_dir / directory).is_dir():
-            capabilities.append(capability)
-    # Both are supplements to Codex's default discovery, not replacements, and
-    # a path that does not resolve is a validation error -- so declare each
-    # only when the bundle actually has it.
-    if (bundle_dir / "skills").is_dir():
-        manifest["skills"] = "./skills/"
-    if (bundle_dir / ".mcp.json").is_file():
-        manifest["mcpServers"] = "./.mcp.json"
-        capabilities.append("MCP")
-
-    author = base.get("author") or {}
-    manifest["interface"] = {
-        "displayName": base.get("displayName") or base.get("name", ""),
-        # One authored description, so the subtitle and the details page say
-        # the same thing rather than one of them being invented here.
-        "shortDescription": base.get("description", ""),
-        "longDescription": base.get("description", ""),
-        "developerName": author.get("name", "") if isinstance(author, dict) else author,
-        "category": category,
-        "capabilities": capabilities,
-    }
-    if "homepage" in base:
-        manifest["interface"]["websiteURL"] = base["homepage"]
-
-    target = bundle_dir / ".codex-plugin"
-    target.mkdir(exist_ok=True)
-    with Path(target / "plugin.json").open("w", encoding="utf-8") as handle:
-        json.dump(manifest, handle, indent=2)
-        handle.write("\n")
+    harness_layout.write_json(bundle_dir / ".claude-plugin" / "plugin.json", manifest)
 
 
 def strip_vendor_cruft(bundle_dir: Path) -> list[str]:
@@ -558,21 +526,26 @@ def audit_export(export: Path, name: str, log: Log) -> None:
     log("       audit: clean")
 
 
-@dataclass(frozen=True)
+def bundle_dir_name(name: str, version: str) -> str:
+    """The directory under `plugins/` a package's bundle is packed into."""
+    return f"{name}-{version}"
+
+
+@dataclass(frozen=True, kw_only=True)
 class Packer:
     """The parts of a pack run that are the same for every package."""
 
-    ws: Path
+    root: Path  # `pack_root`: the worktree, or the HEAD export
     plugins_dir: Path
     dep_map: dict
     scratch: Path
-    source: str
+    owners: harness_layout.McpServerOwners
     log: Callable = print
 
     def pack(self, package: workspace.Package, version: str, category: str) -> Path:
         """Export, stamp, install, audit, pack and finish one bundle."""
         export = self.scratch / package.directory
-        export_package(self.ws, package.directory, export, self.source)
+        export_package(self.root, package.directory, export)
         stamp_version(export / "apm.yml", version)
         display_name = display_name_of(export / "apm.yml")
         if not (export / "apm.lock.yaml").is_file():
@@ -582,7 +555,7 @@ class Packer:
                 "(update.py produces it) before packing"
             )
 
-        bundle_dir = self.plugins_dir / (f"{package.name}-{version}")
+        bundle_dir = self.plugins_dir / bundle_dir_name(package.name, version)
         if bundle_dir.exists():
             shutil.rmtree(bundle_dir)
         self.plugins_dir.mkdir(parents=True, exist_ok=True)
@@ -601,22 +574,31 @@ class Packer:
         if not relocate_manifest(bundle_dir):
             raise PackError(f"{package.name}: packed bundle has no plugin.json")
         apply_display_name(bundle_dir, display_name)
-        write_codex_manifest(bundle_dir, category)
         carried = add_licenses(
-            self.ws,
+            self.root,
             bundle_dir,
             package.name,
             version,
             bundle_dep_licenses(bundle_dir, self.dep_map),
         )
         self.log("       licences: {}".format(", ".join(carried)))
+        try:
+            harness_layout.write_harness_components(
+                bundle_dir,
+                category=category,
+                license_expression=" AND ".join(carried),
+                owners=self.owners,
+                log=self.log,
+            )
+        except harness_layout.LayoutError as error:
+            raise PackError(str(error)) from error
         return bundle_dir
 
 
 # --- The marketplace tree --------------------------------------------------
 
 
-def read_catalogue(ws: Path) -> Any:
+def read_catalogue(ws: Path) -> Catalogue:
     path = ws / CATALOGUE
     if not path.is_file():
         raise PackError(f"no {CATALOGUE} in {ws} -- the marketplace catalogue is authored there")
@@ -650,14 +632,17 @@ def catalogue_entries(packages: Sequence[workspace.Package]) -> list[dict[str, s
 
 
 def emit_catalogue(
-    ws: Path, marketplace: Path, entries: Sequence[dict[str, str]], versions: dict[str, str]
+    catalogue: Catalogue,
+    marketplace: Path,
+    entries: Sequence[dict[str, str]],
+    versions: dict[str, str],
 ) -> None:
     """Write <marketplace>/apm.yml: apm.marketplace.yml plus one entry per package."""
-    data = read_catalogue(ws)
+    data = copy.deepcopy(catalogue)
     data["marketplace"]["packages"] = [
         {
             "name": entry["name"],
-            "source": "./plugins/{}-{}".format(entry["name"], versions[entry["name"]]),
+            "source": f"./plugins/{bundle_dir_name(entry['name'], versions[entry['name']])}",
             "version": versions[entry["name"]],
             "description": entry["description"],
             "category": entry["category"],
@@ -751,49 +736,70 @@ def sync(marketplace: Path, expected_bundles: set[str]) -> list[str]:
     return removed
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PackInputs:
+    """What every bundle of one pack is rendered against, all read from one root."""
+
+    packages: list[workspace.Package]
+    catalogue: Catalogue
+    marketplace_name: str
+    owners: harness_layout.McpServerOwners
+
+
+def read_pack_inputs(root: Path) -> PackInputs:
+    """The packages, catalogue, marketplace name and MCP server owners under `root`."""
+    packages = workspace.packages(root)
+    catalogue = read_catalogue(root)
+    try:
+        name = workspace.marketplace_name(catalogue)
+        owners = harness_layout.McpServerOwners.from_packages(packages, name)
+    except (harness_layout.LayoutError, WorkspaceError) as error:
+        raise PackError(str(error)) from error
+    return PackInputs(packages=packages, catalogue=catalogue, marketplace_name=name, owners=owners)
+
+
 def pack_all(
-    ws: Path,
+    root: Path,
     marketplace: Path,
     versions: dict[str, str],
     repack: set[str],
     *,
     scratch: Path,
-    source: str,
     log: Log = print,
 ) -> PackReport:
-    """Bring `marketplace` to the state `versions` describes.
+    """Bring `marketplace` to the state `versions` describes, from the tree at `root`.
 
+    `root` is what `pack_root` yields: every input is read from it.
     `versions` maps every package name to the version its bundle must carry;
     `repack` names the ones to pack afresh. A package outside `repack` whose
     bundle is missing is packed anyway -- that is what heals a marketplace whose
     push failed after the workspace was tagged.
     """
-    ws, marketplace, scratch = Path(ws), Path(marketplace), Path(scratch)
-    packages = workspace.packages(ws)
-    read_catalogue(ws)
-    entries = catalogue_entries(packages)
+    root, marketplace, scratch = Path(root), Path(marketplace), Path(scratch)
+    inputs = read_pack_inputs(root)
+    entries = catalogue_entries(inputs.packages)
     categories = {entry["name"]: entry["category"] for entry in entries}
 
-    missing = {p.name for p in packages} - set(versions)
+    missing = {p.name for p in inputs.packages} - set(versions)
     if missing:
         raise PackError("no version for {}".format(", ".join(sorted(missing))))
 
     # Workspace data, not tooling data: a private repo declares its own
     # upstreams, and holds none of this code. Absent means none.
     packer = Packer(
-        ws,
-        marketplace / "plugins",
-        gen_notices.read_license_map(ws / "dependency-licenses.yml"),
-        scratch,
-        source,
-        log,
+        root=root,
+        plugins_dir=marketplace / "plugins",
+        dep_map=gen_notices.read_license_map(root / "dependency-licenses.yml"),
+        scratch=scratch,
+        owners=inputs.owners,
+        log=log,
     )
     marketplace.mkdir(parents=True, exist_ok=True)
 
     packed, kept = [], []
-    for package in packages:
+    for package in inputs.packages:
         version = versions[package.name]
-        bundle = f"{package.name}-{version}"
+        bundle = bundle_dir_name(package.name, version)
         if package.name not in repack and (packer.plugins_dir / bundle).is_dir():
             kept.append(bundle)
             continue
@@ -801,14 +807,22 @@ def pack_all(
         packer.pack(package, version, categories[package.name])
         packed.append(bundle)
 
-    emit_catalogue(ws, marketplace, entries, versions)
-    copy_marketplace_files(ws, marketplace)
-    removed = sync(marketplace, {f"{n}-{v}" for n, v in versions.items()})
+    emit_catalogue(inputs.catalogue, marketplace, entries, versions)
+    copy_marketplace_files(root, marketplace)
+    bundles = [bundle_dir_name(n, v) for n, v in versions.items()]
+    removed = sync(marketplace, set(bundles))
     for entry in removed:
         log(f"[sync] removed {entry}")
-    write_always_on_instructions(marketplace, [f"{n}-{v}" for n, v in versions.items()])
+    write_always_on_instructions(marketplace, bundles)
+    try:
+        pi_package.write_pi_agents(marketplace, bundles, log=log)
+    except harness_layout.LayoutError as error:
+        raise PackError(str(error)) from error
+    pi_package.write_pi_package(
+        marketplace, inputs.catalogue, name=inputs.marketplace_name, versions=versions
+    )
     run(["apm", "pack"], marketplace)
-    gen_notices.write(ws, marketplace)
+    gen_notices.write(root, marketplace)
     log(
         f"[done] {len(packed)} bundle(s) packed, {len(kept)} kept, both "
         f"marketplace manifests in {marketplace}"
@@ -816,18 +830,19 @@ def pack_all(
     return PackReport(packed, kept, removed, versions)
 
 
-def version_map(ws: Path, plans: Sequence[versionlib.Plan]) -> dict[str, str]:
+def version_map(ws: Path, root: Path, plans: Sequence[versionlib.Plan]) -> dict[str, str]:
     """Every package's version after a release, whether or not it is in it.
 
     The marketplace holds one bundle per package and a catalogue naming all of
     them, so a release of one package still has to say what version the other
     four are at: the tag each already carries. Derived from every package rather
     than from the plan, because a plan narrowed by --package knows nothing about
-    the rest.
+    the rest. The packages are the ones under `root`, the tree the pack reads;
+    their tags are `ws`'s.
     """
     planned = {p.name: p.next for p in plans}
     versions = {}
-    for package in workspace.packages(ws):
+    for package in workspace.packages(root):
         if package.name in planned:
             versions[package.name] = planned[package.name]
             continue
@@ -863,19 +878,21 @@ def main(
         sys.stderr.write(f"{marketplace} is not a git checkout -- pass the marketplace clone\n")
         raise typer.Exit(1)
     try:
-        plans, _ = versionlib.plan(ws, only=(), force=False, fetch=True)
-        versions = version_map(ws, plans)
-        repack = set(versions) if all_ else {p.name for p in plans}
-        if package:
-            repack = {p.name for p in workspace.select(ws, package)}
-        if dry_run:
-            for name in sorted(versions):
-                print(
-                    "[{}] {} {}".format("pack" if name in repack else "keep", name, versions[name])
-                )
-            print("\n[dry-run] no files written")
-            return
-        pack_all(ws, marketplace, versions, repack, scratch=ws / "build", source="worktree")
+        # A local pack reads the worktree throughout: the plan, the versions and the content.
+        plans, _ = versionlib.plan(ws, ref=None, fetch=True)
+        scratch = ws / "build"
+        with pack_root(ws, "worktree", scratch) as root:
+            versions = version_map(ws, root, plans)
+            repack = set(versions) if all_ else {p.name for p in plans}
+            if package:
+                repack = {p.name for p in workspace.select(ws, package)}
+            if dry_run:
+                for name in sorted(versions):
+                    state = "pack" if name in repack else "keep"
+                    print(f"[{state}] {name} {versions[name]}")
+                print("\n[dry-run] no files written")
+                return
+            pack_all(root, marketplace, versions, repack, scratch=scratch)
     except (PackError, WorkspaceError) as exc:
         raise workspace.die(exc) from None
 
