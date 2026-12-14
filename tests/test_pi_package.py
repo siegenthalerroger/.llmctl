@@ -658,8 +658,8 @@ class BaselineDeliveryTest(unittest.TestCase):
     def test_each_always_on_body_and_index_line_arrives_exactly_once(self) -> None:
         bodies = [t for t in self.expected if not t.startswith("- ")]
         index = [t for t in self.expected if t.startswith("- ")]
-        # Writing and working style; documentation, meta and troubleshooting.
-        self.assertEqual((len(bodies), len(index)), (2, 3))
+        # Code, writing and working style; documentation, meta and troubleshooting.
+        self.assertEqual((len(bodies), len(index)), (3, 3))
         self.assertEqual(self.check(), [])
 
     def test_a_hook_that_repeats_a_body_is_caught(self) -> None:

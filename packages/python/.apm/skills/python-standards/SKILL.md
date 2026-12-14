@@ -128,12 +128,12 @@ Pick the model from the workload, and do not mix models inside one boundary.
 
 See [runtime.md](./references/runtime.md#concurrency) for ✅/❌ examples.
 
-## 10. Comments, docstrings and naming
+## 10. Naming, comments and docstrings
 
-- **Docstrings on public modules, classes and functions**: a one-line imperative summary, then `Args`/`Returns`/`Raises` only where the signature does not already say it. Never restate the types — the annotations carry them.
-- **Comments explain *why*.** A comment that paraphrases the line below it is noise that will drift out of date. Comment the workaround, the constraint, the non-obvious ordering, the rejected alternative.
-- **No commented-out code and no `TODO` without an owner or issue.**
 - **Names carry units and intent**: `timeout_seconds`, not `timeout`; `is_expired`, not `flag`; `user_ids`, not `data`. No abbreviations beyond the universally known ones.
+- **Docstrings on public modules, classes and functions**: a one-line imperative summary, then `Args`/`Returns`/`Raises` only where the signature does not already say it. Never restate the types — the annotations carry them.
+- **Comments explain *why*, after naming has done its part.** A comment that paraphrases code is fixed by a rename or an extracted, named function, not kept. Comment the workaround, the constraint, the non-obvious ordering, the rejected alternative.
+- **No commented-out code and no `TODO` without an owner or issue.**
 
 ## 11. Security defaults
 
@@ -165,7 +165,7 @@ Before calling Python work finished:
 - [ ] `subprocess` calls pass a list and `check=True`; no `shell=True` on interpolated input
 - [ ] Module logger used; no `print` in importable code; no logging configuration in a library
 - [ ] Concurrency model matches the workload; no blocking calls inside coroutines; every task awaited
-- [ ] Docstrings explain intent, comments explain why; no commented-out code
+- [ ] Names state intent; docstrings explain intent, comments explain only why; no commented-out code
 - [ ] No secrets, no `eval`/`exec`/`pickle` on untrusted input, no string-built queries
 - [ ] Formatter and linter are whatever the repo already uses; ruff if it has none (see §14)
 
