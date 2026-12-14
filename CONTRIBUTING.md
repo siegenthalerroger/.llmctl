@@ -224,7 +224,7 @@ The `tooling` gate is `uv lock --check`, `ruff format --check`, `ruff check`, `t
 
 A push to `main` runs those same gates inside `release.yml`, immediately before publishing what they passed on, so `checks.yml` does not duplicate it.
 
-A gate declares what it needs, and the runner decides what a missing need means: no `--since` skips the commit gate and says so, a missing `claude` CLI skips bundle validation and says so, a missing `apm` fails the pack gate outright. Skipped is never silent and never green-by-omission.
+A gate declares what it needs, and the runner decides what a missing need means: no `--since` skips the commit gate and says so, a missing `claude` CLI skips bundle validation and says so, a Node older than 22.6 skips the Pi delivery check (each plugin's generated extension and its SessionStart hooks must put every always-on text into a Pi session exactly once) and says so, a missing `apm` fails the pack gate outright. Skipped is never silent and never green-by-omission.
 
 Both workflows here, and the private workspace's two, are thin: the shared steps live in composite actions under [.github/actions/](.github/actions/), referenced by path here and as `siegenthalerroger/.llmctl/.github/actions/<name>@main` from the private workspace. This repository is public, so that needs no checkout there and no cross-repository Actions permission.
 
