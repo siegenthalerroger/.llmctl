@@ -112,6 +112,12 @@ class BundleTest(unittest.TestCase):
         self.assertEqual(interface["displayName"], "Demo")
         self.assertEqual(interface["capabilities"], ["Skills", "MCP"])
 
+    def test_every_manifest_carries_the_bundles_licence_expression(self) -> None:
+        out = self.pack()
+        for manifest in ("plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
+            with self.subTest(manifest=manifest):
+                self.assertEqual(load(out / manifest)["license"], "Apache-2.0 AND MIT")
+
     def test_legacy_codex_manifest_still_advertises_commands(self) -> None:
         out = self.pack()
         interface = load(out / ".codex-plugin" / "plugin.json")["interface"]

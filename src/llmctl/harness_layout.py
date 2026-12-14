@@ -88,6 +88,20 @@ def read_claude_manifest(bundle_dir: Path) -> dict[str, Any]:
         return json.load(handle)
 
 
+def set_license(bundle_dir: Path, license_expression: str) -> dict[str, Any]:
+    """Give the Claude manifest the bundle's full licence expression, and return it.
+
+    APM copies the package's own `license` (the repo defaults), which says
+    nothing of a vendored Apache-2.0 skill. Every other manifest derives its
+    identity from this one, so setting it here makes all of them agree with
+    the bundle's apm.yml.
+    """
+    manifest = read_claude_manifest(bundle_dir)
+    manifest["license"] = license_expression
+    write_json(bundle_dir / ".claude-plugin" / "plugin.json", manifest)
+    return manifest
+
+
 def _manifest_identity(base: Mapping[str, Any]) -> dict[str, Any]:
     return {key: base[key] for key in IDENTITY_KEYS if key in base}
 
@@ -537,7 +551,7 @@ def write_harness_components(
     rendered from APM's files as packed even though the Claude rewrite edits
     them in place.
     """
-    base = read_claude_manifest(bundle_dir)
+    base = set_license(bundle_dir, license_expression)
     agents = read_agents(bundle_dir / "agents")
     write_codex_manifest(bundle_dir, base, category=category)
     write_agent_plugin_manifest(
