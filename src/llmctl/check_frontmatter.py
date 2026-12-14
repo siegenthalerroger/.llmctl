@@ -244,7 +244,8 @@ def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[s
     name = field(frontmatter, "name")
     description = field(frontmatter, "description")
 
-    if not name:
+    # A prompt is named after its file on every target, so it carries no `name`.
+    if not name and kind != "prompt":
         errors.append("frontmatter is missing a non-empty `name`")
     if not description:
         errors.append("frontmatter is missing a non-empty `description`")
