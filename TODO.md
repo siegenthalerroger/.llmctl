@@ -257,6 +257,16 @@ Cost and non-determinism mean this is unlikely to belong on every PR; assume a m
 
 All three are "prompt + assertions, judged by a model" — none requires a bespoke harness, which lowers the bar for **5a** considerably.
 
+### First-party tooling — inputs to 5a, not the decision
+
+Found in the December 2026 review and deliberately not adopted yet: the harness in **5a** should stay vendor-neutral, and each of these binds to one harness or one method.
+
+| Tool / method | Source | What it offers | Limit |
+| --- | --- | --- | --- |
+| **`claude plugin eval`** | [Claude Code plugin evals](https://code.claude.com/docs/en/plugin-evals) | `evals/<case>/prompt.md` plus graders per plugin; a free `tool_used: Skill` grader for activation; a no-plugin baseline arm; three runs per case; exits 1 below `--threshold`; MCP mocks | Claude Code only. Unrun here — every fact is from the docs page |
+| **Trigger-eval method** | [Agent Skills — optimizing descriptions](https://github.com/agentskills/agentskills/blob/main/docs/skill-creation/optimizing-descriptions.mdx), [evaluating skills](https://github.com/agentskills/agentskills/blob/main/docs/skill-creation/evaluating-skills.mdx) | About 20 queries per skill — half should-trigger, half near-miss negatives — three runs each, a 60/40 train/validation split, pick the description by validation score | A method, not a runner |
+| **Other runners** | promptfoo's `skill-used` assertion, skillgrade | Would cover harnesses `claude plugin eval` cannot | Named in search results only; neither was read |
+
 ### Tasks
 
 - [ ] **5a — Choose the eval harness and scoring model** (runner, judge vs deterministic assertions, how a run is pinned to a model version and a repo revision). Decide before writing fixtures — it dictates their format.
@@ -265,6 +275,8 @@ All three are "prompt + assertions, judged by a model" — none requires a bespo
 - [ ] **5d — Fold the skill-as-TDD method into the `meta-*` skills** once 5a exists. [obra/superpowers `writing-skills`](https://github.com/obra/superpowers/blob/main/skills/writing-skills/SKILL.md) treats authoring as test-driven: write the pressure scenario, run it against a *fresh subagent* to establish the failing baseline, write the skill, re-run until the agent complies, then refactor to close the loopholes it rationalised through — with [`testing-skills-with-subagents.md`](https://github.com/obra/superpowers/blob/main/skills/writing-skills/testing-skills-with-subagents.md) as the procedure. That closes the gap in [meta-steering](packages/baseline/.apm/skills/meta-steering/SKILL.md), which specifies structure and description rules but has no way to show a skill actually changes behaviour. Extend across its per-type references (agents, prompts, instructions) and to `meta-harness` (hooks) where the same subagent-pressure method applies. Blocked on 5a: the method needs a harness to run the drills. Record as `metadata.provenance.adaptedFrom`.
 - [ ] **5e — Extend evals to third-party / integrated content.** Cover the pinned APM dependencies in `packages/*/apm.yml` and `adaptedFrom` content so an upstream update can be scored before adoption, and so vendored adaptations can be compared against their upstream original. Gated on 5a–5b proving out.
 - [ ] **5f — Cover the always-on instructions across model families.** They load into every session on every family, together and beside each product's own prompt, so their fixtures are behaviour probes rather than per-skill tasks: a one-line factual question, one resting on a false premise, a pushback turn against a correct answer, an ambiguous request, and a finished agentic task (does the closing message leave out what the diff shows while keeping decisions, gaps and what needs the user). Run each probe several times with all always-on files loaded, against the same probes with them off, on Claude, GPT and Gemini models. Results feed [section 7](#7--always-on-instructions-product-notes-and-per-model-variants) and the cross-family checks in [meta-steering](packages/baseline/.apm/skills/meta-steering/references/instructions.md#always-on-instructions-across-model-families).
+- [ ] **5g — Activation (trigger) evals per skill.** One should-trigger and one near-miss case per skill at minimum, the near-miss chosen from a sibling with overlapping scope (`tf-standards` / `terraform-skill`, `python-standards` / `modern-python`, the three `helm-*` skills, `dataviz` / `colour`). This is the measurement the description convention has never had: the move from the capitalised `ALWAYS invoke … Do not …` shape to a plain directive was made in December 2026 on the vendors' written guidance, not on measured activation rates, so the first run doubles as its check — a skill that under-triggers afterwards gets stronger wording back for that skill alone. Blocked on 5a.
+- [ ] **5h — Keep-or-delete rule.** Once 5b runs, a skill that does not beat the no-skill baseline on at least one fixture is deleted rather than polished; write that into `meta-steering` and `meta-review-steering`. Blocked on 5b.
 
 ---
 
