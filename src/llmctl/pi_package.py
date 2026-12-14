@@ -49,10 +49,12 @@ __all__ = [
     "AGENTS_DIR",
     "EXTENSIONS_DIR",
     "ROOT_ENTRIES",
+    "SKIP_KEY",
     "extension_data",
     "pi_hooks",
     "pi_mcp_servers",
     "render_extension",
+    "skip_reason",
     "write_pi_agents",
     "write_pi_extensions",
     "write_pi_package",
@@ -154,6 +156,9 @@ HOOK_EVENTS: Final = {
 # the hook in Claude Code's UI. Anything else (`if`, `async`, `once`, `shell`,
 # ...) changes when or how the hook runs, and stops the pack.
 HOOK_KEYS: Final = frozenset({"type", "command", "args", "timeout", "onFailure", "statusMessage"})
+# The key a hook handler sets in its source to stay out of a harness's copy:
+# {"pi": "<why>"}. APM packs it unchanged, and Claude Code ignores it.
+SKIP_KEY: Final = "x-llmctl-skip"
 # Claude Code's SessionStart sources, which its matcher selects from.
 SESSION_SOURCES: Final = frozenset({"startup", "resume", "clear", "compact", "fork"})
 # Claude Code's default for a command hook, in seconds.
@@ -219,29 +224,61 @@ def _pi_hook(event: str, matcher: str, hook: Mapping[str, Any], where: str) -> d
     return translated
 
 
-def pi_hooks(claude_hooks: Mapping[str, Any], *, bundle: str) -> dict[str, list[dict[str, Any]]]:
+def skip_reason(hook: Mapping[str, Any], where: str) -> str | None:
+    """Why the hook's source says it is not for Pi, or None when it does not say so.
+
+    `SKIP_KEY` maps a harness to the reason the hook is left out there; only
+    the `pi` entry is read today. The reason has to be written out, so leaving
+    a hook out is a statement in its source rather than a silent default.
+    """
+    declared = hook.get(SKIP_KEY)
+    if declared is None:
+        return None
+    if not isinstance(declared, Mapping) or not all(
+        isinstance(reason, str) and reason.strip() for reason in declared.values()
+    ):
+        raise LayoutError(f'{where}: {SKIP_KEY} must map a harness to a reason, as {{"pi": "why"}}')
+    reason = declared.get("pi")
+    return reason.strip() if reason else None
+
+
+def pi_hooks(
+    claude_hooks: Mapping[str, Any], *, bundle: str, log: Log = print
+) -> tuple[dict[str, list[dict[str, Any]]], list[dict[str, str]]]:
     """APM's packed Claude-format hooks.json as the hooks the extension runs.
 
-    What carries, and what Pi does with it, is in pi_extension.ts. A hook that
-    cannot be run as Claude Code would run it raises LayoutError, which stops
-    the pack, rather than reaching Pi consumers without the check it exists for.
+    Returns the hooks by event, and the hooks left out because their source
+    declares them not for Pi (`SKIP_KEY`), with the reason. What carries, and
+    what Pi does with it, is in pi_extension.ts. Any other hook that cannot be
+    run as Claude Code would run it raises LayoutError, which stops the pack,
+    rather than reaching Pi consumers without the check it exists for.
     """
     translated: dict[str, list[dict[str, Any]]] = {event: [] for event in HOOK_EVENTS}
+    skipped: list[dict[str, str]] = []
     for event, groups in (claude_hooks.get("hooks") or {}).items():
         where = f"{bundle}: {event}"
-        if event not in HOOK_EVENTS:
-            raise LayoutError(
-                f"{where} hook has no Pi event to run on; the extension runs "
-                f"{', '.join(HOOK_EVENTS)} hooks only"
-            )
         for group in groups or []:
             if extra := sorted(set(group) - {"matcher", "hooks"}):
                 raise LayoutError(f"{where}: a hook group sets {', '.join(extra)}")
             matcher = str(group.get("matcher") or "")
-            translated[event] += [
-                _pi_hook(event, matcher, hook, where) for hook in group.get("hooks") or []
-            ]
-    return translated
+            for hook in group.get("hooks") or []:
+                if (reason := skip_reason(hook, where)) is not None:
+                    command = str(hook.get("command", hook.get("type", "")))
+                    skipped.append({"event": event, "command": command, "reason": reason})
+                    log(f"       pi: {where} hook `{command}` left out: {reason}")
+                    continue
+                if event not in HOOK_EVENTS:
+                    raise LayoutError(
+                        f"{where} hook has no Pi event to run on; the extension runs "
+                        f"{', '.join(HOOK_EVENTS)} hooks only. If the hook is not meant "
+                        f'for Pi, say so in its source with {SKIP_KEY}: {{"pi": "<why>"}}'
+                    )
+                translated[event].append(
+                    _pi_hook(
+                        event, matcher, {k: v for k, v in hook.items() if k != SKIP_KEY}, where
+                    )
+                )
+    return translated, skipped
 
 
 def pi_mcp_servers(
@@ -307,7 +344,7 @@ def extension_data(
     packed = json.loads(mcp.read_text(encoding="utf-8")) if mcp.is_file() else {}
     servers = (packed or {}).get("mcpServers") or {}
     registered, notes = pi_mcp_servers(servers, bundle=bundle_dir.name, log=log)
-    hooks = pi_hooks(_declared_hooks(bundle_dir), bundle=bundle_dir.name)
+    hooks, skipped = pi_hooks(_declared_hooks(bundle_dir), bundle=bundle_dir.name, log=log)
     if not (instructions or registered or notes or any(hooks.values())):
         return None
     return {
@@ -317,6 +354,7 @@ def extension_data(
         "mcpServers": registered,
         "notes": notes,
         "hooks": hooks,
+        "skippedHooks": skipped,
     }
 
 
