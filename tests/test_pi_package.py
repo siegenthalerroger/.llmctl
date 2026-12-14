@@ -324,6 +324,7 @@ class BehaviourTest(unittest.TestCase):
         hooks: dict | None = None,
         instructions: dict[str, str] | None = None,
         confirm: bool = False,
+        aborted: bool = False,
     ) -> dict:
         bundle = make_bundle(
             self.marketplace / "plugins", hooks=hooks or {}, instructions=instructions
@@ -338,7 +339,9 @@ class BehaviourTest(unittest.TestCase):
         scenario = write(
             self.root,
             "scenario.json",
-            json.dumps({"cwd": str(self.cwd), "confirm": confirm, "steps": steps}),
+            json.dumps(
+                {"cwd": str(self.cwd), "confirm": confirm, "aborted": aborted, "steps": steps}
+            ),
         )
         result = subprocess.run(
             [
@@ -586,6 +589,30 @@ class BehaviourTest(unittest.TestCase):
         self.assertTrue(out["results"][0]["block"])
         self.assertLess(elapsed, 1.5)
         time.sleep(2.5)
+        self.assertFalse(marker.exists())
+
+    def test_an_already_aborted_call_runs_no_hook(self) -> None:
+        marker = self.root / "ran"
+        hooks = {
+            "PreToolUse": [
+                {
+                    "matcher": "Bash",
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": f'sleep 1; touch "{marker}"',
+                            "timeout": 10,
+                            "onFailure": "block",
+                        }
+                    ],
+                }
+            ]
+        }
+        started = time.monotonic()
+        out = self.drive([self.call("bash", {"command": "x"})], hooks=hooks, aborted=True)
+        self.assertLess(time.monotonic() - started, 0.9)
+        self.assertTrue(out["results"][0]["block"])
+        time.sleep(1.2)
         self.assertFalse(marker.exists())
 
     def test_servers_register_and_skipped_ones_are_shown(self) -> None:

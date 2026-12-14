@@ -134,6 +134,11 @@ function common(ctx: ExtensionContext, event: string): Json {
 }
 
 function run(hook: Hook, payload: Json, ctx: ExtensionContext): Promise<Outcome> {
+	// An abort that came before this call has no event left to deliver: fail
+	// the hook as an abort would, without starting it.
+	if (ctx.signal?.aborted) {
+		return Promise.resolve({ code: -1, stdout: "", stderr: "aborted before it started", failed: true });
+	}
 	return new Promise((settle) => {
 		let settled = false;
 		let failed = false;

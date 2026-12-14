@@ -33,7 +33,8 @@ const pi = {
 const ctx = {
 	cwd: scenario.cwd,
 	hasUI: true,
-	signal: undefined,
+	// `"aborted": true` in the scenario hands handlers a signal aborted before they run.
+	signal: scenario.aborted ? AbortSignal.abort() : undefined,
 	ui: {
 		notify(message, level) {
 			notifications.push({ message, level });
