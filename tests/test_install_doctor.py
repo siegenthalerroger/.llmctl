@@ -1,0 +1,190 @@
+"""The install-doctor script: what it reads per harness, and the markers it shares with the packer.
+
+The script ships inside the baseline bundle and runs on a consumer's machine, so it
+cannot import llmctl; these tests hold its copy of the marker logic to the packer's.
+The harness records are the shapes observed on Claude Code 2.1.346, Codex 0.177.4,
+Copilot CLI 1.0.125 and Pi 1.10.0.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import ModuleType
+
+from llmctl import install_markers
+
+from .support import ROOT, write
+
+SCRIPT = ROOT / "packages/baseline/.apm/skills/install-doctor/scripts/doctor.py"
+MARKET = "llmctl-marketplace"
+ROLE_TOML = 'name = "plan"\ndescription = "Plans."\ndeveloper_instructions = """Plan."""\n'
+
+
+def load() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("install_doctor", SCRIPT)
+    if spec is None or spec.loader is None:
+        raise ImportError(SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+doctor = load()
+
+
+def published(root: Path, *, baseline: str = "2026.12.2", style: str = "Be brief.") -> Path:
+    """A marketplace tree with the files the doctor reads."""
+    catalogue = {"name": MARKET, "plugins": [{"name": "llmctl-baseline", "version": baseline}]}
+    write(root, ".claude-plugin/marketplace.json", json.dumps(catalogue))
+    block = install_markers.always_on_block("llmctl-baseline", baseline, style)
+    write(root, "ALWAYS_ON_INSTRUCTIONS.md", f"# Always-on\n\n```markdown\n{block}\n```\n")
+    role = install_markers.role_file(
+        "llmctl-baseline", baseline, "plan", ROLE_TOML, "cp x .codex/agents/"
+    )
+    write(root, "codex/agents/plan.toml", role)
+    return root
+
+
+def args(home: Path, source: Path, cwd: Path, **extra: object) -> object:
+    parser_defaults = {
+        "source": str(source),
+        "offline": False,
+        "marketplace": MARKET,
+        "home": str(home),
+        "cwd": str(cwd),
+        "json": False,
+        "update_codex_roles": False,
+    }
+    return type("Args", (), {**parser_defaults, **extra})()
+
+
+class MarkerAgreementTest(unittest.TestCase):
+    def test_hashes_agree_with_the_packer(self) -> None:
+        for text in ("a\r\nb  \n\n", "\n\nx", ""):
+            self.assertEqual(doctor.content_hash(text), install_markers.content_hash(text))
+
+    def test_a_pasted_block_reads_as_current_until_it_changes(self) -> None:
+        block = install_markers.always_on_block("llmctl-baseline", "1", "Rule one.\nRule two.")
+        (found,) = doctor.check_always_on(f"mine\n\n{block}\n\nmore", None)
+        self.assertEqual(found["state"], "current")
+        (edited,) = doctor.check_always_on(block.replace("Rule two.", "Rule 2."), None)
+        self.assertEqual(edited["state"], "edited")
+
+    def test_a_block_cut_short_is_reported(self) -> None:
+        block = install_markers.always_on_block("llmctl-baseline", "1", "Rule.")
+        (found,) = doctor.check_always_on(block.rsplit("<!--", 1)[0], None)
+        self.assertEqual(found["state"], "end marker missing")
+
+    def test_a_role_file_parses_back_to_its_marker(self) -> None:
+        text = install_markers.role_file("p", "1", "plan", ROLE_TOML, "cp a b")
+        match = doctor.ROLE_RE.match(text)
+        self.assertEqual((match["plugin"], match["stem"]), ("p", "plan"))
+        self.assertEqual(text[match.end() :], ROLE_TOML)
+
+
+class DoctorTest(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.home, self.cwd = tmp / "home", tmp / "repo"
+        self.cwd.mkdir()
+        self.source = published(tmp / "market", baseline="2026.12.3", style="Be briefer.")
+
+    def install_everywhere(self, version: str = "2026.12.2") -> None:
+        home, key = self.home, f"llmctl-baseline@{MARKET}"
+        record = {"scope": "user", "version": version}
+        write(
+            home, ".claude/plugins/installed_plugins.json", json.dumps({"plugins": {key: [record]}})
+        )
+        write(home, ".claude/plugins/known_marketplaces.json", json.dumps({MARKET: {}}))
+        write(home, ".claude/settings.json", json.dumps({"enabledPlugins": {key: True}}))
+        write(home, f".codex/plugins/cache/{MARKET}/llmctl-baseline/{version}/x", "")
+        write(home, ".codex/config.toml", f'[plugins."{key}"]\nenabled = false\n')
+        copilot = {
+            "installedPlugins": [
+                {"name": "llmctl-baseline", "marketplace": MARKET, "version": version}
+            ]
+        }
+        write(home, ".copilot/config.json", "// managed\n" + json.dumps(copilot))
+        write(home, ".pi/agent/settings.json", json.dumps({"packages": ["git:github.com/o/r"]}))
+
+    def report(self, **extra: object) -> dict:
+        return doctor.build_report(args(self.home, self.source, self.cwd, **extra))
+
+    def test_versions_are_read_from_every_harness_and_compared(self) -> None:
+        self.install_everywhere()
+        report = self.report()
+        rows = {name: data["installs"] for name, data in report["harnesses"].items()}
+        for harness in ("Claude Code", "Codex", "Copilot CLI"):
+            (row,) = rows[harness]
+            self.assertEqual((row["version"], row["latest"]), ("2026.12.2", "2026.12.3"))
+            self.assertEqual(row["state"], "update available")
+        self.assertFalse(rows["Codex"][0]["enabled"])
+        self.assertEqual(rows["Pi"], [])
+
+    def test_an_outdated_paste_and_role_are_found_and_the_role_updated(self) -> None:
+        old = install_markers.always_on_block("llmctl-baseline", "2026.12.2", "Be brief.")
+        write(self.home, ".claude/CLAUDE.md", f"# Mine\n\n{old}\n")
+        role = install_markers.role_file("llmctl-baseline", "2026.12.2", "plan", "old = 1\n", "cp")
+        path = write(self.cwd, ".codex/agents/plan.toml", role)
+        report = self.report(update_codex_roles=True)
+        (paste,) = report["always_on"]["Claude Code (~/.claude/CLAUDE.md)"]
+        self.assertEqual((paste["state"], paste["latest"]), ("outdated", "2026.12.3"))
+        (row,) = report["roles"]
+        self.assertEqual(row["state"], "updated now")
+        self.assertEqual(
+            path.read_text(encoding="utf-8"),
+            (self.source / "codex/agents/plan.toml").read_text(encoding="utf-8"),
+        )
+
+    def test_an_edited_role_is_never_overwritten(self) -> None:
+        role = install_markers.role_file("llmctl-baseline", "2026.12.2", "plan", "old = 1\n", "cp")
+        path = write(self.cwd, ".codex/agents/plan.toml", role + "mine = 2\n")
+        (row,) = self.report(update_codex_roles=True)["roles"]
+        self.assertEqual(row["state"], "edited and outdated")
+        self.assertIn("mine = 2", path.read_text(encoding="utf-8"))
+
+    def test_manual_steps_follow_what_is_installed(self) -> None:
+        self.assertEqual(self.report()["manual_steps"], [])
+        self.install_everywhere()
+        steps = "\n".join(self.report()["manual_steps"])
+        self.assertIn("auto-update is off", steps)
+        self.assertIn("~/.codex/AGENTS.md", steps)
+        self.assertIn("copilot-instructions.md", steps)
+
+    def test_the_text_report_renders(self) -> None:
+        self.install_everywhere()
+        text = doctor.render(self.report())
+        self.assertIn(
+            "Claude Code: llmctl-baseline 2026.12.2 (latest 2026.12.3: update available)", text
+        )
+
+
+class CodexRolesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        write(self.root, "plugins/a-1.0/com.openai/agents/plan.toml", ROLE_TOML)
+        write(self.root, "codex/agents/gone.toml", "stale")
+
+    def test_roles_get_a_stable_marked_copy_and_stale_ones_go(self) -> None:
+        stems = install_markers.write_codex_roles(self.root, ["a-1.0"], MARKET)
+        self.assertEqual(stems, ["plan"])
+        text = (self.root / "codex/agents/plan.toml").read_text(encoding="utf-8")
+        match = doctor.ROLE_RE.match(text)
+        self.assertEqual((match["plugin"], match["version"]), ("a", "1.0"))
+        self.assertIn(f"~/.codex/.tmp/marketplaces/{MARKET}/codex/agents/plan.toml", text)
+        self.assertFalse((self.root / "codex/agents/gone.toml").exists())
+
+    def test_two_plugins_with_one_role_name_fail(self) -> None:
+        write(self.root, "plugins/b-1.0/com.openai/agents/plan.toml", ROLE_TOML)
+        with self.assertRaisesRegex(ValueError, "both a and b"):
+            install_markers.write_codex_roles(self.root, ["a-1.0", "b-1.0"], MARKET)
+
+
+if __name__ == "__main__":
+    unittest.main()
