@@ -12,9 +12,6 @@ The latest versions come from the marketplace on GitHub (one read-only GET per
 file), or from a local clone with --source PATH, or, offline, from the clones
 the harnesses keep. Nothing about this machine is sent anywhere.
 
-With --usage it instead reports which installed skills were used how often,
-from the log the baseline plugin's opt-in skill-usage hook writes.
-
 Standard library only, Python 3.9+.
 """
 
@@ -29,7 +26,6 @@ import re
 import sys
 import urllib.error
 import urllib.request
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -619,94 +615,6 @@ def render(report: Dict[str, Any]) -> str:
     return "\n".join(out) + "\n"
 
 
-# --- Skill usage ---------------------------------------------------------------------
-
-
-def usage_log_path() -> Path:
-    """Must agree with the skill-usage hook's log_path()."""
-    override = os.environ.get("LLMCTL_SKILL_LOG")
-    if override:
-        return Path(override).expanduser()
-    state = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
-    return Path(state) / "llmctl" / "skill-usage.jsonl"
-
-
-def installed_skills(home: Path, market: str) -> Dict[str, List[str]]:
-    """Plugin -> skill names, for this marketplace's plugins Claude Code has installed."""
-    skills: Dict[str, List[str]] = {}
-    for row in claude_installs(home, market)[0]:
-        root = Path(row.get("path") or "")
-        names = sorted(d.parent.name for d in root.glob("skills/*/SKILL.md"))
-        if names:
-            skills[row["plugin"]] = sorted(set(skills.get(row["plugin"], []) + names))
-    return skills
-
-
-def usage_report(log: Path, skills: Dict[str, List[str]], days: int, rare: int) -> Dict[str, Any]:
-    since = datetime.now(timezone.utc) - timedelta(days=days)
-    counts: Dict[Tuple[str, str], int] = {}
-    last: Dict[Tuple[str, str], str] = {}
-    first_seen = None
-    try:
-        lines = log.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        lines = []
-    for line in lines:
-        try:
-            row = json.loads(line)
-            when = datetime.strptime(row["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-        except (ValueError, KeyError, TypeError):
-            continue
-        first_seen = min(first_seen or when, when)
-        if when < since:
-            continue
-        key = (str(row.get("plugin") or ""), str(row.get("skill") or ""))
-        counts[key] = counts.get(key, 0) + 1
-        last[key] = max(last.get(key, ""), row["ts"])
-    plugins = sorted(set(skills) | {p for p, _ in counts if p in skills})
-    rows = []
-    for plugin in plugins:
-        for skill in skills.get(plugin, []):
-            n = counts.get((plugin, skill), 0)
-            rows.append(
-                {
-                    "plugin": plugin,
-                    "skill": skill,
-                    "uses": n,
-                    "last": last.get((plugin, skill)),
-                    "flag": "never" if n == 0 else ("rare" if n < rare else ""),
-                }
-            )
-    return {
-        "log": str(log),
-        "enabled": log.is_file(),
-        "days": days,
-        "logging_since": first_seen.strftime("%Y-%m-%d") if first_seen else None,
-        "rows": sorted(rows, key=lambda r: (r["uses"], r["plugin"], r["skill"])),
-    }
-
-
-def render_usage(report: Dict[str, Any]) -> str:
-    if not report["enabled"]:
-        return (
-            f"Skill-usage logging is off: {report['log']} does not exist.\n"
-            "Turn it on (Claude Code only) by creating that file, for example:\n"
-            "  mkdir -p ~/.local/state/llmctl && touch ~/.local/state/llmctl/skill-usage.jsonl\n"
-        )
-    out = [
-        f"Skill use over the last {report['days']} days, from {report['log']}",
-        f"(logging since {report['logging_since'] or 'no entry yet'}; a skill logged for less "
-        "than the period may read as unused)",
-    ]
-    if not report["rows"]:
-        out.append("No installed plugin skills found for this marketplace in Claude Code.")
-    for row in report["rows"]:
-        flag = f"  [{row['flag']}]" if row["flag"] else ""
-        when = f", last {row['last'][:10]}" if row["last"] else ""
-        out.append(f"  {row['plugin']}:{row['skill']}  {row['uses']} use(s){when}{flag}")
-    return "\n".join(out) + "\n"
-
-
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--source", help="Marketplace directory or raw URL prefix to compare with.")
@@ -720,18 +628,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         action="store_true",
         help="Overwrite outdated, unedited marked role files with the published ones.",
     )
-    parser.add_argument("--usage", action="store_true", help="Report skill use from the opt-in log.")
-    parser.add_argument("--days", type=int, default=30, help="With --usage: the period, in days.")
-    parser.add_argument("--rare", type=int, default=3, help="With --usage: fewer uses than this is rare.")
     args = parser.parse_args(argv)
-    if args.usage:
-        home = Path(args.home).expanduser()
-        args.offline = True  # the marketplace name is all it needs; local clones have it
-        latest, _ = find_latest(args, home)
-        market = latest.name if latest and latest.name else args.marketplace
-        usage = usage_report(usage_log_path(), installed_skills(home, market), args.days, args.rare)
-        sys.stdout.write(json.dumps(usage, indent=2) + "\n" if args.json else render_usage(usage))
-        return 0
     report = build_report(args)
     sys.stdout.write(json.dumps(report, indent=2) + "\n" if args.json else render(report))
     return 0

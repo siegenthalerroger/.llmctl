@@ -1,7 +1,7 @@
 ---
 name: "install-doctor"
-description: "Checks the llmctl marketplace plugins installed on this machine against the latest published versions on every assistant that installed them, finds outdated pasted always-on instructions and copied Codex role files, and lists the manual setup steps still open; with opt-in logging, also reports which installed skills went unused. Use when asked whether the llmctl plugins are current or need updating, after updating them, when a skill, agent or always-on rule from them seems missing, or before pruning skills. Not for authoring or packing plugins — use meta-harness."
-argument-hint: "[--offline] [--update-codex-roles] [--usage --days N]"
+description: "Checks the llmctl marketplace plugins installed on this machine against the latest published versions on every assistant that installed them, finds outdated pasted always-on instructions and copied Codex role files, and lists the manual setup steps still open. Use when asked whether the llmctl plugins are current or need updating, after updating them, or when a skill, agent or always-on rule from them seems missing. Not for authoring or packing plugins — use meta-harness."
+argument-hint: "[--offline] [--update-codex-roles]"
 metadata:
   provenance:
     authoritativeSpec:
@@ -29,15 +29,6 @@ python3 <this skill's directory>/scripts/doctor.py
 - `--update-codex-roles` overwrites outdated role files that carry the `llmctl-role` marker and were not edited. Ask the user before passing it.
 
 Relay the report grouped as the script prints it, then the manual steps as a short list. Do not run the update commands it names unless the user asks.
-
-## Skill usage
-
-`python3 <this skill's directory>/scripts/doctor.py --usage --days 30` lists every skill of this marketplace's plugins installed in Claude Code with its use count and last use over the period, unused and rarely used ones first. It reads the log the baseline plugin's skill-usage hook writes, one line per use: time, skill, plugin, session id and whether the model or the user invoked it, nothing else.
-
-- **Logging is off until the log file exists.** If the report says so, tell the user how to turn it on: `mkdir -p ~/.local/state/llmctl && touch ~/.local/state/llmctl/skill-usage.jsonl`. Deleting the file turns it off. Do not create it without being asked.
-- **Only Claude Code writes the log.** Copilot CLI's skill tool has another name and Codex loads no plugin hooks, so their use is not counted; say so when the user works there.
-- **A short log reads as disuse.** The report says when logging began; treat a skill as unused only over a period the log fully covers.
-- Claude Code also has `/skill-doctor` (opened under `/plugin`, **Stats**), which shows each skill's context cost and how often it is used, from Claude Code's own records.
 
 ## Where no script can run
 
