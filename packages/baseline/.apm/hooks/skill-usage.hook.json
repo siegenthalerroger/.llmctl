@@ -8,7 +8,10 @@
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/.apm/hooks/scripts/skill-usage-log.py\"",
             "timeout": 5,
-            "async": true
+            "async": true,
+            "x-llmctl-skip": {
+              "pi": "Pi has no Skill tool; Pi loads a skill by reading SKILL.md"
+            }
           }
         ]
       }
@@ -21,7 +24,10 @@
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/.apm/hooks/scripts/skill-usage-log.py\"",
             "timeout": 5,
-            "async": true
+            "async": true,
+            "x-llmctl-skip": {
+              "pi": "Pi has no UserPromptExpansion event"
+            }
           }
         ]
       }
