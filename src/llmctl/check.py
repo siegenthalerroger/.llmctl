@@ -8,6 +8,7 @@ one means, and what a skip means, is in CONTRIBUTING.md#continuous-integration.
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import tempfile
@@ -21,6 +22,7 @@ from . import (
     check_references,
     gen_notices,
     pack_marketplace,
+    pi_package,
     workspace,
 )
 from . import commits as commitlib
@@ -262,6 +264,25 @@ def gate_pack(ctx: Context) -> Outcome:
             notes.append(f"{len(packages)} bundle(s) validated")
         else:
             notes.append("claude CLI absent; bundles not validated")
+
+        # What a Pi session gets from each plugin's generated extension, with
+        # the plugin's real SessionStart hooks run: every always-on text once.
+        if node := pi_package.node_command():
+            problems = []
+            for bundle in sorted((marketplace / "plugins").iterdir()):
+                name = json.loads((bundle / ".claude-plugin" / "plugin.json").read_text())["name"]
+                problems += pi_package.check_delivery(
+                    marketplace,
+                    name,
+                    expected=pack_marketplace.pi_delivery_expected(bundle),
+                    node=node,
+                    scratch=Path(tmp),
+                )
+            if problems:
+                return fail("Pi delivery: {}".format("; ".join(problems))[:300], errors=problems)
+            notes.append("Pi delivery checked")
+        else:
+            notes.append("no Node 22.6 or later; Pi delivery not checked")
 
         text = (marketplace / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
         missing = gen_notices.unrecorded(text)

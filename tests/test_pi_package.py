@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -28,7 +28,6 @@ from llmctl import pi_package
 from .support import ROOT, write
 
 GOLDEN = Path(__file__).parent / "golden"
-HARNESS = Path(__file__).parent / "pi_extension_harness.mjs"
 ALWAYS_ON_SCRIPT = ROOT / "packages/baseline/.apm/hooks/scripts/always-on-instructions.py"
 BUNDLE = "llmctl-demo-2026.12.1"
 PY = sys.executable
@@ -298,16 +297,11 @@ class McpTranslationTest(unittest.TestCase):
             self.assertFalse((marketplace / pi_package.EXTENSIONS_DIR).exists())
 
 
-def node_strips_types() -> bool:
-    node = shutil.which("node")
-    if not node:
-        return False
-    version = subprocess.run([node, "--version"], capture_output=True, text=True, check=False)
-    major, minor = (int(part) for part in version.stdout.strip().lstrip("v").split(".")[:2])
-    return (major, minor) >= (22, 18)
+# Empty where no Node can run the generated TypeScript; those tests skip.
+NODE: list[str] = pi_package.node_command() or []
 
 
-@unittest.skipUnless(node_strips_types(), "needs Node 22.18 or later")
+@unittest.skipUnless(NODE, "needs Node 22.6 or later")
 class BehaviourTest(unittest.TestCase):
     """The generated extension, loaded and driven through Pi's events."""
 
@@ -336,27 +330,12 @@ class BehaviourTest(unittest.TestCase):
             instructions={bundle.name: pm.always_on_text(bundle)},
             log=lambda _: None,
         )
-        scenario = write(
+        return pi_package.drive_extension(
+            NODE,
+            self.marketplace / "pi/extensions/llmctl-demo.ts",
+            {"cwd": str(self.cwd), "confirm": confirm, "aborted": aborted, "steps": steps},
             self.root,
-            "scenario.json",
-            json.dumps(
-                {"cwd": str(self.cwd), "confirm": confirm, "aborted": aborted, "steps": steps}
-            ),
         )
-        result = subprocess.run(
-            [
-                "node",
-                str(HARNESS),
-                str(self.marketplace / "pi/extensions/llmctl-demo.ts"),
-                scenario,
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-            env={**os.environ, "NODE_NO_WARNINGS": "1"},
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        return json.loads(result.stdout)
 
     def payload(self, name: str) -> dict:
         return json.loads((self.bundle / "hooks" / f"payload-{name}.json").read_text())
@@ -530,7 +509,7 @@ class BehaviourTest(unittest.TestCase):
         )
         self.assertEqual(out["results"][1], {})
 
-    def test_the_always_on_hook_stays_silent_beside_the_instructions(self) -> None:
+    def test_the_always_on_hook_adds_no_second_copy_of_the_bodies(self) -> None:
         command = (
             f'"{PY}" "${{CLAUDE_PLUGIN_ROOT}}/hooks/scripts/always-on.py" '
             '"${CLAUDE_PLUGIN_ROOT}/instructions/style.instructions.md"'
@@ -624,3 +603,69 @@ class BehaviourTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+BASELINE = ROOT / "packages/baseline/.apm"
+
+
+def pack_baseline_like_apm(plugins: Path) -> Path:
+    """The baseline bundle's instructions and always-on hook, laid out as `apm pack` writes them.
+
+    APM copies `.apm/instructions/` and the hook scripts into the bundle and
+    rewrites `${CLAUDE_PLUGIN_ROOT}/.apm/` paths in hooks.json to the bundle
+    root. The pack gate runs the same check on a real pack.
+    """
+    out = plugins / "llmctl-baseline-2026.12.1"
+    shutil.copytree(BASELINE / "instructions", out / "instructions")
+    shutil.copytree(BASELINE / "hooks/scripts", out / "hooks/scripts")
+    source = (BASELINE / "hooks/always-on-instructions.hook.json").read_text(encoding="utf-8")
+    write(
+        out, "hooks.json", source.replace("${CLAUDE_PLUGIN_ROOT}/.apm/", "${CLAUDE_PLUGIN_ROOT}/")
+    )
+    manifest = {"name": "llmctl-baseline", "version": "2026.12.1", "hooks": "./hooks.json"}
+    write(out, ".claude-plugin/plugin.json", json.dumps(manifest))
+    return out
+
+
+@unittest.skipUnless(NODE, "needs Node 22.6 or later")
+class BaselineDeliveryTest(unittest.TestCase):
+    """Baseline's always-on text in a Pi session: the extension plus the real always-on hook."""
+
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.marketplace = self.root / "marketplace"
+        self.bundle = pack_baseline_like_apm(self.marketplace / "plugins")
+
+    def check(self) -> list[str]:
+        pi_package.write_pi_extensions(
+            self.marketplace,
+            [self.bundle.name],
+            instructions={self.bundle.name: pm.always_on_text(self.bundle)},
+            log=lambda _: None,
+        )
+        return pi_package.check_delivery(
+            self.marketplace,
+            "llmctl-baseline",
+            expected=self.expected,
+            node=NODE,
+            scratch=self.root,
+        )
+
+    @property
+    def expected(self) -> list[str]:
+        return pm.pi_delivery_expected(self.bundle)
+
+    def test_each_always_on_body_and_index_line_arrives_exactly_once(self) -> None:
+        bodies = [t for t in self.expected if not t.startswith("- ")]
+        index = [t for t in self.expected if t.startswith("- ")]
+        # Writing and working style; documentation, meta and troubleshooting.
+        self.assertEqual((len(bodies), len(index)), (2, 3))
+        self.assertEqual(self.check(), [])
+
+    def test_a_hook_that_repeats_a_body_is_caught(self) -> None:
+        hooks = json.loads((self.bundle / "hooks.json").read_text(encoding="utf-8"))
+        body = self.expected[0]
+        echo = {"type": "command", "command": f"{shlex.quote(PY)} -c 'print({body!r})'"}
+        hooks["hooks"]["SessionStart"].append({"hooks": [echo]})
+        write(self.bundle, "hooks.json", json.dumps(hooks))
+        self.assertEqual(len(self.check()), 1)
