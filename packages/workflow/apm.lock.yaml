@@ -1,5 +1,6 @@
-lockfile_version: '1'
-apm_version: 0.28.0
+lockfile_version: '4'
+apm_version: 0.40.3
+manifest_targets: []
 dependencies:
 - repo_url: mattpocock/skills
   name: resolving-merge-conflicts
@@ -12,12 +13,18 @@ dependencies:
   package_type: claude_skill
   deployed_files:
   - .claude/skills/resolving-merge-conflicts
+  - .claude/skills/resolving-merge-conflicts/LICENSE
   - .claude/skills/resolving-merge-conflicts/SKILL.md
   - .claude/skills/resolving-merge-conflicts/agents/openai.yaml
   deployed_file_hashes:
+    .claude/skills/resolving-merge-conflicts/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/resolving-merge-conflicts/SKILL.md: sha256:c7c9ba81362a786aac05d2223123bf1bd2f8a99c3243a72882ede9c68bedfb24
     .claude/skills/resolving-merge-conflicts/agents/openai.yaml: sha256:a1f4f96838f2ed6282eb28abbbf99029cb8fadce552baf53da90a025b8bffddf
-  content_hash: sha256:bfafce942f3d1264eb6bb931cd39b66cf8889f08072ba6264b5b111b141d2354
+  content_hash: sha256:6fad601b045dc799bd58b529bb238f999119b0dfd3e4fe963dde570f4cd824b2
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - repo_url: mattpocock/skills
   name: tdd
   host: github.com
@@ -29,16 +36,22 @@ dependencies:
   package_type: claude_skill
   deployed_files:
   - .claude/skills/tdd
+  - .claude/skills/tdd/LICENSE
   - .claude/skills/tdd/SKILL.md
   - .claude/skills/tdd/agents/openai.yaml
   - .claude/skills/tdd/mocking.md
   - .claude/skills/tdd/tests.md
   deployed_file_hashes:
+    .claude/skills/tdd/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/tdd/SKILL.md: sha256:5363bb2775679fe9311fbb67947f95359169c6e7f1fac77c0f25e190bca6cf2f
     .claude/skills/tdd/agents/openai.yaml: sha256:ea6f01cf1b8c06a4b0f5b649d74b1b8ce8685e72af1b38d70d877693e092af0b
     .claude/skills/tdd/mocking.md: sha256:3ceb807fdf4a47d6a93d4d9a891e5ba6d362a6247bd08adc451feebfc17361ef
     .claude/skills/tdd/tests.md: sha256:859f9e592c188fda4fc7277dd180e4ce9c7a2e13f6efe1f6f29eccc9d28c106a
-  content_hash: sha256:f8a22902156d595540b198ee06c0ca793a67935eeb9b681df5dbdf0e193b286e
+  content_hash: sha256:bd055af4a049622ce7e9c21ad73c4669a26797088fc236623f8629825a97cf5f
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - repo_url: obra/superpowers
   name: receiving-code-review
   host: github.com
@@ -50,10 +63,16 @@ dependencies:
   package_type: claude_skill
   deployed_files:
   - .claude/skills/receiving-code-review
+  - .claude/skills/receiving-code-review/LICENSE
   - .claude/skills/receiving-code-review/SKILL.md
   deployed_file_hashes:
+    .claude/skills/receiving-code-review/LICENSE: sha256:a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400
     .claude/skills/receiving-code-review/SKILL.md: sha256:091df1629510af1b92fc4abd6f96732ebedb4cb2c0f3457e8f2740b0504a2438
-  content_hash: sha256:59361179fc9225173e0c145ffd9bafbf9fdbf8b43ce3dc308497a0b4f83a6063
+  content_hash: sha256:1d0d60ec64d5413fa57ec19fc6d334b60107e8b73fc3782138eb1884a80240e5
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400
 - repo_url: obra/superpowers
   name: using-git-worktrees
   host: github.com
@@ -65,10 +84,16 @@ dependencies:
   package_type: claude_skill
   deployed_files:
   - .claude/skills/using-git-worktrees
+  - .claude/skills/using-git-worktrees/LICENSE
   - .claude/skills/using-git-worktrees/SKILL.md
   deployed_file_hashes:
+    .claude/skills/using-git-worktrees/LICENSE: sha256:a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400
     .claude/skills/using-git-worktrees/SKILL.md: sha256:8cfb86f121269e8f7f12361e6795c4f6738828340e28964c9229d365666c9edd
-  content_hash: sha256:48c8a1040e378e0cb7208107294e3afa9067b9370c3f33b49a443eb6b7528b0d
+  content_hash: sha256:fc34ee551c9a5bfea120500399170b4f4a147f5e599c2ab658dd1410f5007304
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400
 - repo_url: rshade/agent-skills
   name: lint-fix
   host: github.com
@@ -80,14 +105,20 @@ dependencies:
   package_type: claude_skill
   deployed_files:
   - .claude/skills/lint-fix
+  - .claude/skills/lint-fix/LICENSE
   - .claude/skills/lint-fix/SKILL.md
   - .claude/skills/lint-fix/references/fix-protocol.md
   - .claude/skills/lint-fix/references/tool-detection.md
   deployed_file_hashes:
+    .claude/skills/lint-fix/LICENSE: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
     .claude/skills/lint-fix/SKILL.md: sha256:bd7f86143dbf4ec5eaa27de51633cf67a9e204d0a276bf11f52ef91c2cbd3a44
     .claude/skills/lint-fix/references/fix-protocol.md: sha256:e8bdaae655da27144c3e8fa3d810908569a0d3659790d279c95d0468e511cea7
     .claude/skills/lint-fix/references/tool-detection.md: sha256:1b427e480ad48b955c564bca5a5c3ea0f5b923e893f057b1c22a356820beea1a
-  content_hash: sha256:64d79ed7216a9c4de210564db7f4cedd35e184e229c0c4e28b7411d8bebba782
+  content_hash: sha256:49f838a98253202acf8050a96db71b5a81440c7d78bb4903de51260147d273e7
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
 deployments:
 - kind: project-relative
   target: claude
@@ -97,7 +128,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:4bd5198d079db0f54a15eb806be09187964eefd23bab8867a16a4999a800d1d3
+  content_hash: sha256:07a3c63e2cb597b3dfba288ab5b8287db58a5157f2c6acb885b271870c28195f
 - kind: project-relative
   target: claude
   value: .claude/skills/lint-fix
@@ -107,6 +138,15 @@ deployments:
   - rshade/agent-skills/skills/lint-fix
   active_owner: rshade/agent-skills/skills/lint-fix
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/lint-fix/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - rshade/agent-skills/skills/lint-fix
+  active_owner: rshade/agent-skills/skills/lint-fix
+  content_hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
 - kind: project-relative
   target: claude
   value: .claude/skills/lint-fix/SKILL.md
@@ -145,6 +185,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/receiving-code-review/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - obra/superpowers/skills/receiving-code-review
+  active_owner: obra/superpowers/skills/receiving-code-review
+  content_hash: sha256:a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400
+- kind: project-relative
+  target: claude
   value: .claude/skills/receiving-code-review/SKILL.md
   runtime: null
   scope: project
@@ -161,6 +210,15 @@ deployments:
   - mattpocock/skills/skills/engineering/resolving-merge-conflicts
   active_owner: mattpocock/skills/skills/engineering/resolving-merge-conflicts
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/resolving-merge-conflicts/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills/skills/engineering/resolving-merge-conflicts
+  active_owner: mattpocock/skills/skills/engineering/resolving-merge-conflicts
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: claude
   value: .claude/skills/resolving-merge-conflicts/SKILL.md
@@ -188,6 +246,15 @@ deployments:
   - mattpocock/skills/skills/engineering/tdd
   active_owner: mattpocock/skills/skills/engineering/tdd
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/tdd/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills/skills/engineering/tdd
+  active_owner: mattpocock/skills/skills/engineering/tdd
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: claude
   value: .claude/skills/tdd/SKILL.md
@@ -235,6 +302,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/using-git-worktrees/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - obra/superpowers/skills/using-git-worktrees
+  active_owner: obra/superpowers/skills/using-git-worktrees
+  content_hash: sha256:a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400
+- kind: project-relative
+  target: claude
   value: .claude/skills/using-git-worktrees/SKILL.md
   runtime: null
   scope: project
@@ -242,7 +318,29 @@ deployments:
   - obra/superpowers/skills/using-git-worktrees
   active_owner: obra/superpowers/skills/using-git-worktrees
   content_hash: sha256:8cfb86f121269e8f7f12361e6795c4f6738828340e28964c9229d365666c9edd
+- kind: uri
+  target: mcp
+  value: context7
+  runtime: claude
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:8a440d21705f35c8f5649f118d17f786e08d589fb2dd888f5de5aa503233afbf
+mcp_servers:
+- context7
+mcp_configs:
+  context7:
+    name: context7
+    transport: http
+    registry: false
+    headers:
+      CONTEXT7_API_KEY: ${CONTEXT7_API_KEY}
+    url: https://mcp.context7.com/mcp
+mcp_target_servers:
+  claude:
+  - context7
 local_deployed_files:
 - .claude/agents/code-reviewer.md
 local_deployed_file_hashes:
-  .claude/agents/code-reviewer.md: sha256:4bd5198d079db0f54a15eb806be09187964eefd23bab8867a16a4999a800d1d3
+  .claude/agents/code-reviewer.md: sha256:07a3c63e2cb597b3dfba288ab5b8287db58a5157f2c6acb885b271870c28195f

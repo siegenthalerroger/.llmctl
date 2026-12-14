@@ -92,19 +92,19 @@ Reach for tier 4 to *discover* tiers 1–3, never to establish a fact. When a bl
 
 ## Tool Policy
 
-Match the question to the closest-fitting source, not to the most convenient one. Available servers vary by environment — probe what is present, then pick by category:
+Match the question to the closest-fitting source, not to the most convenient one. Connected research tools vary by environment (library documentation, scholarly databases such as PubMed or arXiv, registries, search) — probe what is present, then pick by category:
 
 | Need | Reach for | Never |
 | --- | --- | --- |
-| Library, framework, or SDK behaviour | A documentation server (context7) or the vendor's own docs server | A tutorial's account of the API |
-| Infrastructure providers, modules, resource schemas | The OpenTofu/Terraform registry server | A copied HCL snippet |
-| Releases, tags, commits, issues, real usage of an API | The GitHub server | A post's claim about what shipped |
-| Discovering what exists at all | A dedicated web-search server (ddg-search, brave-search) | Guessing URLs |
+| Library, framework, or SDK behaviour | A connected library-documentation tool or the vendor's own docs | A tutorial's account of the API |
+| Infrastructure providers, modules, resource schemas | A connected infrastructure-registry tool | A copied HCL snippet |
+| Releases, tags, commits, issues, real usage of an API | The GitHub tools | A post's claim about what shipped |
+| Discovering what exists at all | A dedicated web-search tool | Guessing URLs |
 | A specific page you already have a URL for | The fetch tool | Re-searching for it |
-| PDFs, specs, office documents | A conversion tool (markitdown, pdf-reader) | Reading the search snippet |
+| PDFs, specs, office documents | A document-conversion tool | Reading the search snippet |
 | How this workspace already does it | Codebase search | Assuming it matches upstream defaults |
 
-When a dedicated server and generic web search both cover a need, use the dedicated server — it returns the maintained version of the answer.
+When a dedicated tool and generic web search both cover a need, use the dedicated tool — it returns the maintained version of the answer.
 
 ## Search Strategy
 

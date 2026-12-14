@@ -32,7 +32,8 @@ dependencies:
       ref: 523374dee72d67c7b2b5f858ea0094ffda49c3ac
       skills: ["*"]
 
-  # Universal dev MCPs, kept in the global baseline.
+  # Universal MCPs, kept in the global baseline. `github` is used in non-code work too;
+  # `context7` is a library-documentation server and lives in `workflow`.
   mcp:
     # shuymn/gh-mcp `gh` CLI extension: wraps the official github-mcp-server binary and reuses your `gh` login — no PAT needed.
     # Optional env: GITHUB_TOOLSETS, GITHUB_READ_ONLY, GITHUB_DYNAMIC_TOOLSETS.
@@ -41,9 +42,3 @@ dependencies:
       transport: stdio
       command: gh
       args: ["mcp"]
-    - name: context7
-      registry: false
-      transport: http
-      url: https://mcp.context7.com/mcp
-      headers:
-        CONTEXT7_API_KEY: "${CONTEXT7_API_KEY}"
