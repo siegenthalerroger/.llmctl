@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from llmctl import pack_marketplace
+from llmctl import pack_marketplace, workspace
 
 from .support import write
 
@@ -92,3 +92,41 @@ class AuditTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+README = """\
+# Marketplace
+
+## Pick your plugins
+
+| Plugin | What it helps with |
+| --- | --- |
+| `llmctl-a` | A |
+| `llmctl-b` | B |
+
+## Before you start
+
+| `not-a-plugin` | ignored outside the section |
+"""
+
+
+class ReadmePluginTableTest(unittest.TestCase):
+    def test_a_table_matching_the_catalogue_passes(self) -> None:
+        pack_marketplace.check_readme_plugin_table(README, ["llmctl-a", "llmctl-b"])
+
+    def test_a_package_missing_from_the_table_fails(self) -> None:
+        with self.assertRaisesRegex(pack_marketplace.PackError, "missing llmctl-c"):
+            pack_marketplace.check_readme_plugin_table(README, ["llmctl-a", "llmctl-b", "llmctl-c"])
+
+    def test_a_row_for_no_package_fails(self) -> None:
+        with self.assertRaisesRegex(pack_marketplace.PackError, "not in the catalogue: llmctl-b"):
+            pack_marketplace.check_readme_plugin_table(README, ["llmctl-a"])
+
+    def test_a_readme_without_the_section_is_not_checked(self) -> None:
+        pack_marketplace.check_readme_plugin_table("# Marketplace\n", ["llmctl-a"])
+
+    def test_this_repositorys_readme_lists_every_package(self) -> None:
+        repo = Path(__file__).resolve().parents[1]
+        names = [package.name for package in workspace.packages(repo)]
+        text = (repo / pack_marketplace.README_SOURCE).read_text(encoding="utf-8")
+        pack_marketplace.check_readme_plugin_table(text, names)
