@@ -175,7 +175,7 @@ Explore has no shell or search tool there, so it can only read files it is point
 
 ## Always-on instructions
 
-Some plugins carry always-on instructions, such as `llmctl-baseline`'s writing and working style. No plugin host loads instruction files, and hosts that support plugins don't apply them from these bundles yet. To use them, copy the section for each plugin you installed from [ALWAYS_ON_INSTRUCTIONS.md](ALWAYS_ON_INSTRUCTIONS.md) into your personal settings:
+`llmctl-baseline` carries always-on instructions: its writing and working style. No plugin host loads instruction files from a plugin, so the plugin adds them to each session with a session-start hook instead. Claude Code runs that hook. GitHub Copilot CLI and Codex have not been checked yet, and Claude on the web, desktop chat and mobile, ChatGPT and Copilot Chat on github.com run no plugin hooks. Where the hook does not run, copy the plugin's section from [ALWAYS_ON_INSTRUCTIONS.md](ALWAYS_ON_INSTRUCTIONS.md) into your personal settings:
 
 | Where you work | Paste into |
 | --- | --- |
