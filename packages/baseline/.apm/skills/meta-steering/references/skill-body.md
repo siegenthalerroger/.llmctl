@@ -47,7 +47,7 @@ Coherent-but-irrelevant content measurably hurts more than incoherent filler —
 
 ### Author Reactively
 
-Don't pre-empt every conceivable mistake or append a gotcha after every wrong result. Diagnose observed failures, then correct, clarify or consolidate existing guidance before adding a rule. Recurring mistakes can justify a durable gotcha; established requirements and evidenced serious hazards should be documented without waiting for recurrence.
+Don't pre-empt every conceivable mistake or append a gotcha after every wrong result. Diagnose observed failures, then correct, clarify or consolidate existing guidance before adding a rule. This is deliberately stricter than the Agent Skills project's [best practices](https://agentskills.io/skill-creation/best-practices), which say to add each correction to a gotchas section: a rule per incident is how a skill fills with cautions whose reason no longer holds. Recurring mistakes can justify a durable gotcha; established requirements and evidenced serious hazards should be documented without waiting for recurrence.
 
 ### Curate Examples, Don't Enumerate
 

@@ -13,7 +13,7 @@ Use sub-agent orchestration for complex workflows split into phases, for domain 
 - **Claude Code:** its own body plus environment details, the delegation message, every CLAUDE.md/AGENTS.md level the main conversation loads (unless `omitClaudeMd: true`), a git status snapshot, and skills named in `skills:`. It never sees the parent's conversation history or auto memory.
 - **Copilot CLI:** a custom agent spawned as a subagent gets no repository instruction files unless it sets `include-custom-instructions: true`.
 - **VS Code:** subagents run in their own context; verify what a given agent inherits in the current release.
-- **Codex:** inherits the parent session's configuration unless the agent file or spawn call overrides it.
+- **Codex:** inherits the parent's sandbox, approvals, provider, MCP servers and skills; the agent file overrides only model settings and the capability switches.
 
 On every runtime, pass the facts the sub-agent needs (paths, IDs, prior decisions, constraints) in the delegation prompt, or restate them in its `.agent.md`.
 

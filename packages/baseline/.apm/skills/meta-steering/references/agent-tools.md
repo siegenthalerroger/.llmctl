@@ -16,7 +16,7 @@ Tool scoping serves security (limits the damage of a wrong action), clarity (the
 |---|---|---|---|
 | All tools | Omit `tools:` | Omit, or `tools: ['*']` | Omit |
 | Read-only | `disallowedTools: Edit, Write, NotebookEdit` + body rule | `tools: ['read', 'search']` | `tools: Read, Grep, Glob` or the denylist |
-| No tools | Not possible on Claude ("would be spawned with zero tools — refusing") | `tools: []` | Not possible |
+| No tools | `tools: []` on Claude (an empty list launches the subagent without tools; the "would be spawned with zero tools" refusal is only for a list whose entries all fail to resolve) | `tools: []` | `tools: []` |
 | MCP server tools | Omit `tools:`; scope servers with `mcpServers` (Claude) / `mcp-servers` (Copilot) | `tools: ['read', 'github/*']` | `tools: Read, mcp__github__<tool>` names |
 
 A `*` anywhere in a Copilot CLI list grants every tool: "`["view", "*"]` grants every tool, not just `view`".
@@ -42,7 +42,7 @@ Copilot's primary aliases are `read`, `edit`, `search`, `execute`, `agent`, `web
 
 ### Claude Code Tool Names
 
-Claude Code's built-in tools use PascalCase names: `Read`, `Glob`, `Grep`, `Edit`, `Write`, `NotebookEdit`, `Bash`, `WebFetch`, `WebSearch`, `TodoWrite`, `Skill`, `Agent`. MCP tools are `mcp__server__tool`. Subagents never receive `AskUserQuestion`, `EnterPlanMode` or `ExitPlanMode` (unless `permissionMode: plan`), whatever `tools` says ([sub-agents docs](https://code.claude.com/docs/en/sub-agents)).
+Claude Code's built-in tools use PascalCase names: `Read`, `Glob`, `Grep`, `Edit`, `Write`, `NotebookEdit`, `Bash`, `WebFetch`, `WebSearch`, `TodoWrite`, `Skill`, `Agent`. MCP tools are `mcp__server__tool`. Subagents never receive `AskUserQuestion`, `EnterPlanMode` or, unless `permissionMode` is `plan`, `ExitPlanMode`, whatever `tools` says; the full list of withheld tools is in [agent-subagent.md](./agent-subagent.md) ([sub-agents docs](https://code.claude.com/docs/en/sub-agents)).
 
 ```yaml
 # Dual-deployed read-only agent: no `tools:`; Claude scoped by the denylist.

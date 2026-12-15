@@ -28,7 +28,7 @@ Instructions for creating effective and maintainable instruction files that defi
 Instruction files contain rules that shape assistant behavior across a codebase: coding and project conventions linters cannot catch, behavioral rules, and domain knowledge that must be present whenever matching work is in scope.
 
 - **Path targeting**: `applyTo` for Copilot, `paths` for Claude Code; under APM `applyTo` generates both (see below)
-- **No target loads an instruction by its `description`**: only VS Code's removed Local harness did. Write `applyTo` for every scoped file
+- **No target loads an instruction by its `description`**: only VS Code's deprecated Local harness does, until its removal ("by February 2027"). Write `applyTo` for every scoped file
 - **Precedence (GitHub)**: personal > repository > organization
 - **Include reasoning**: explain WHY a rule exists so edge cases resolve correctly
 - **Conflict avoidance**: prefer non-overlapping scopes; do not rely on multiple matching files merging predictably
@@ -42,9 +42,9 @@ The complete seven-way table — skill, instruction, prompt, agent, hook, MCP se
 The markdown body is shared; activation fields differ. Per-target validity and survival are owned by [the runtime matrix](./frontmatter-deploy.md#the-matrix).
 
 - **Write both `applyTo` and `paths` with equivalent scope.** Outside APM neither substitutes for the other. Under APM, `applyTo` is the source of both: APM generates Claude's `paths` from `applyTo` alone, overwrites any authored `paths`, and drops every other key. An instruction with `paths` but no `applyTo` deploys with **no frontmatter and becomes always-on** in Claude Code. Keep `paths` anyway: it is the valid key for Claude Code's native `.claude/rules/` and for VS Code's reading of that directory.
-- **`applyTo` syntax**: one string, comma-separated for several globs (`"**/*.ts, **/*.tsx"`). GitHub and the CLI document the comma form; VS Code documents a single glob. Do not write a YAML list. `paths` accepts a list or a comma-separated string.
-- **Claude Code loads a path-scoped rule lazily**, "when Claude reads files matching the pattern". `applyTo: "**"` therefore means "after the first file read", not always-on. The only unconditional Claude rule APM produces is one without `applyTo`, which VS Code and the CLI then do not auto-apply; put always-on Copilot content in `.github/copilot-instructions.md` or `AGENTS.md`.
-- **`excludeAgent`** (`code-review` / `cloud-agent`) is documented by GitHub and on the CLI page; both values exclude non-CLI agents.
+- **`applyTo` syntax**: one string, comma-separated for several globs (`"**/*.ts, **/*.tsx"`). GitHub, the CLI and VS Code all document the comma form (VS Code: "One or more comma-separated glob patterns"). Do not write a YAML list. `paths` accepts a list or a comma-separated string.
+- **Claude Code loads a path-scoped rule lazily**, "when Claude uses the Read, Write, or Edit tool on a matching file", or views one with a Bash command that counts as a read (`cat` or `head` on a single file). `applyTo: "**"` therefore means "after the first file is touched", not always-on. The only unconditional Claude rule APM produces is one without `applyTo`, which VS Code and the CLI then do not auto-apply; put always-on Copilot content in `.github/copilot-instructions.md` or `AGENTS.md`.
+- **`excludeAgent`** (`code-review` / `cloud-agent`) is documented by GitHub and on the CLI page; `code-review` names a non-CLI agent, but the CLI also ignores a file with `excludeAgent: "cloud-agent"`, so that value removes the file from CLI sessions too.
 - **Codex**: instructions are not installed. `apm compile` folds them into `AGENTS.md`, which has no frontmatter; scoping degrades to a "Files matching" heading and directory placement.
 - **Duplicate discovery**: VS Code reads both `.github/instructions/` and `.claude/rules/`; Claude Code and the CLI also read `AGENTS.md`. Expect the same rule to arrive twice in a dual deploy.
 
@@ -125,7 +125,7 @@ Glob scoping (`applyTo` / `paths`) is one axis. The other is **file placement**:
 - Keep the root file thin and make it the **index** — it is auto-loaded into every session and each line is budget never reclaimed
 - Push depth into scoped files; they load on demand and can afford detail the root cannot
 - Create a scoped file only where a directory's conventions actually differ (different language, test runner, or boundaries). An empty scoped file is pure overhead
-- **State precedence explicitly** in the root file's scope index — which child covers what, and which wins on conflict. Harness merge behaviour differs (Codex resolves by proximity to the working directory; others do not), so never leave precedence implicit
+- **State precedence explicitly** in the root file's scope index — which child covers what, and which wins on conflict. The [AGENTS.md](https://agents.md/) convention is that the file nearest the edited file wins, but harness merge behaviour differs (Codex resolves by proximity to the working directory; others do not), so never leave precedence implicit
 - Where a scoped file intentionally overrides a root rule, say so in the scoped file rather than relying on ordering
 
 ## Bootstrapping a Repository That Has No Instructions
@@ -170,7 +170,7 @@ Model-generation effects (literal scoping, the consistency pass) apply to every 
 
 - Claude Code delivers `CLAUDE.md` "as a user message after the system prompt, not as part of the system prompt itself". Expect it to influence behaviour, not to guarantee it, and reach for a hook whenever something has to happen every single time (see the `meta-harness` skill)
 - Anthropic targets under 200 lines per `CLAUDE.md`; keep always-loaded root files far leaner in practice (<60 lines) by moving procedures and domain facts into on-demand skills or path-scoped instructions
-- Codex: root instruction docs are capped at 32 KiB (`project_doc_max_bytes`); files closer to the working directory override ancestor files
+- Codex: the combined chain of instruction files, global file included, stops at `project_doc_max_bytes` (32 KiB by default); files closer to the working directory override ancestor files
 - Claude Code strips block-level HTML comments from `CLAUDE.md` before injection — use them there for zero-token maintainer notes. Other harnesses do not document this
 
 ### Instruction Structure
@@ -181,10 +181,10 @@ Use markdown structure as a semantic signal: sections group related rules and bu
 
 An instruction without `applyTo` loads into every session, and its text also reaches other model families: Codex and Copilot through the always-on hook, chat products through a paste-in copy. One text has to steer Claude, GPT and Gemini models alike, so it passes these checks on top of the core principles:
 
-- **Name the target, not a change from the default.** "Give the bare answer" lands in the same place on every model; "be more concise" moves each one a different distance from a default that differs by family and swings between versions (GPT-5.6 is terser than GPT-5.5, GPT-6 Astra more detailed, Gemini 3.x terse — [OpenAI](https://developers.openai.com/api/docs/guides/prompt-guidance-gpt-5p6), [Google](https://ai.google.dev/gemini-api/docs/prompting-strategies))
+- **Name the target, not a change from the default.** "Give the bare answer" lands in the same place on every model; "be more concise" moves each one a different distance from a default that differs by family and swings between versions (GPT-5.6 is terser than GPT-5.5, GPT-6 Astra more detailed, Gemini 3.x terse — OpenAI on [GPT-5.6](https://developers.openai.com/api/docs/guides/prompt-guidance-gpt-5p6) and [GPT-6 Astra](https://developers.openai.com/api/docs/guides/latest-model/gpt-6-astra), [Google](https://ai.google.dev/gemini-api/docs/prompting-strategies))
 - **No tension between rules, across files as well as within one.** Always-on files load together with the harness prompt and project files, and no layer reliably wins ([Claude Code](https://code.claude.com/docs/en/memory)). Models resolve a conflict silently, favouring whichever comes later, and priority markers do not fix it ([arXiv 2511.14342](https://arxiv.org/abs/2511.14342), [arXiv 2502.15851](https://arxiv.org/abs/2502.15851)); GPT-5 models spend reasoning trying to reconcile both ([OpenAI](https://developers.openai.com/api/docs/guides/latest-model/gpt-5)). Remove the tension in the wording: scope two rules apart so they cannot fire on the same case
 - **State each rule once, and share a procedure, not a threshold.** Repeating a stop condition such as "ask first" adds up to more stopping than any one copy intends ([OpenAI](https://developers.openai.com/api/docs/guides/prompt-guidance-gpt-5p6)). Judgment calls (when to ask, check, stop or push back) can share one procedure, such as looking before asking and one criterion for stopping, but each keeps its own trigger: what is worth finding out differs per rule, and where the model's own estimate is biased (stale facts, the user's confident premise) the trigger is fixed rather than weighed
-- **Concrete targets and one positive example over adjectives and emphasis.** Concrete length targets are followed more reliably than adjectives; reserve always/never/must for true invariants and give judgment calls a decision rule ([OpenAI](https://developers.openai.com/api/docs/guides/prompt-guidance-gpt-5p6)); capitals and "CRITICAL" make current models overtrigger ([Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices))
+- **Concrete targets and one positive example over adjectives and emphasis.** State the length, structure or required content the task needs, since a broad label is ambiguous; reserve always/never/must for true invariants and give judgment calls a decision rule ([OpenAI](https://developers.openai.com/api/docs/guides/prompt-guidance-gpt-5p6)); capitals and "CRITICAL" make current models overtrigger ([Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices))
 - **Leave thinking alone.** No lines to think harder or less, re-check, or write out the reasoning: reasoning models already verify, prompt text does not reliably change how much they think, "don't think" wording leaks internal tags, and asking for the reasoning in the reply can be refused ([Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-haiku-5-5), [Google](https://ai.google.dev/gemini-api/docs/generate-content/whats-new-gemini-3.5)). A length limit applies to what is written, not what is worked out: "answer only" collapses accuracy on models without a separate thinking channel ([arXiv 2503.01141](https://arxiv.org/abs/2503.01141))
 - **No product names, settings or tool names.** The text must read the same in every harness and chat product
 - **Check behaviour, not just the wording.** Rewording shifts behaviour in ways a read-through misses; Google gates edits to Gemini CLI's brevity instructions on benchmark runs. Before committing a change, run a few probes — a quick question, a pushback turn, a finished agentic task — more than once, on more than one model family
@@ -235,7 +235,7 @@ Write good components. Follow best practices. Keep them clean.
 - [ ] `name` is descriptive
 - [ ] `description` states WHAT then WHEN, front-loaded with trigger terms
 - [ ] `applyTo` (comma-separated string) and `paths` (list) are present, aligned and tested when path-based matching is intended
-- [ ] Anything that must be present before the first file read is not relying on `applyTo: "**"` in Claude Code
+- [ ] Anything that must be present before the first file is read or edited is not relying on `applyTo: "**"` in Claude Code
 - [ ] Optional fields (`license`, `metadata.provenance`) included if applicable
 
 **Content**:
@@ -266,7 +266,7 @@ Write good components. Follow best practices. Keep them clean.
 - [Repository Instructions](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions)
 - [Copilot CLI custom instructions](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions)
 - [Codex AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
-- [APM Instructions and Agents](https://microsoft.github.io/apm/producer/author-primitives/instructions-and-agents/)
+- [APM Instructions and Agents](https://microsoft.github.io/apm/producer/write-primitives/)
 - [Prompt Engineering](https://developers.openai.com/api/docs/guides/prompt-engineering)
 - [Writing a Good CLAUDE.md (HumanLayer)](https://www.humanlayer.dev/blog/writing-a-good-claude-md)
 - [Lessons from 2,500 Repos on Writing AGENTS.md](https://github.blog/ai-and-ml/github-copilot/how-to-write-a-great-agents-md-lessons-from-over-2500-repositories/)
