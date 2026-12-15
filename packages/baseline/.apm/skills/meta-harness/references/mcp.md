@@ -12,7 +12,7 @@ For exhaustive per-tool schemas and the full config matrix, see [mcp-configurati
 - VS Code Copilot: [MCP servers](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
 - Claude Code: [MCP](https://code.claude.com/docs/en/mcp)
 - OpenAI Codex CLI: [MCP](https://learn.chatgpt.com/docs/extend/mcp)
-- APM: [MCP servers guide](https://microsoft.github.io/apm/consumer/install-mcp-servers/), [MCP as a primitive](https://microsoft.github.io/apm/producer/author-primitives/mcp-as-primitive/)
+- APM: [MCP servers guide](https://microsoft.github.io/apm/consumer/install-mcp-servers/), [MCP as a primitive](https://microsoft.github.io/apm/producer/write-primitives/)
 
 ## When to Use MCP
 
@@ -51,7 +51,7 @@ dependencies:
     - io.github.github/github-mcp-server   # registry string reference
 ```
 
-APM resolves the target chain from `--target` → `targets:` in `apm.yml` → filesystem auto-detection, then writes each harness's file with the correct root key and format (see [Cross-Tool Config Surface](#cross-tool-config-surface)).
+APM resolves the target chain from `--target` → `targets:` in `apm.yml` → (for `apm install`) the saved `apm config set target` default → filesystem auto-detection, failing closed when no target is detected, then writes each harness's file with the correct root key and format (see [Cross-Tool Config Surface](#cross-tool-config-surface)).
 
 > [!WARNING]
 > APM MCP support is still maturing, and behavior varies by version, target and scope. Treat MCP wiring as **authored-pending-verification** — install at the scope the package is meant for (`apm install -g` for global packages such as core, project scope otherwise) and inspect the generated per-target files before relying on it (same posture this repo takes for hooks).
@@ -74,7 +74,7 @@ In native VS Code / Claude `mcp.json` the equivalent discriminator is the `type`
 
 One concept, several destinations. APM normalizes the key and format differences — they matter only when reading generated output or configuring a tool by hand. The file-by-file matrix and native examples are in [mcp-configuration.md](./mcp-configuration.md#config-matrix).
 
-The load-bearing trap: **the root key follows the file, not the harness.** `.vscode/mcp.json` uses `servers`; `.mcp.json` (which VS Code also reads), `~/.claude.json` and the Copilot files use `mcpServers`; Codex uses TOML tables.
+The load-bearing trap: **the root key follows the file, not the harness.** `.vscode/mcp.json` (the editor-managed format of VS Code's deprecated Local harness) uses `servers`; `.mcp.json` (which VS Code also reads), `~/.claude.json` and the Copilot files use `mcpServers`; Codex uses TOML tables.
 
 ## Secrets and Environment Variables
 

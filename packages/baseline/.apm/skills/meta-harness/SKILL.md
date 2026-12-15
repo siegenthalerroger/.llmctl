@@ -11,28 +11,37 @@ metadata:
       - "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks"
       - "https://docs.github.com/en/copilot/reference/hooks-reference"
       - "https://learn.chatgpt.com/docs/hooks"
-      - "https://microsoft.github.io/apm/producer/author-primitives/hooks-and-commands/"
+      - "https://microsoft.github.io/apm/producer/write-primitives/"
       # MCP servers — apm.yml dependencies.mcp, per-target mcp.json
       - "https://code.claude.com/docs/en/mcp"
       - "https://code.visualstudio.com/docs/agent-customization/mcp-servers"
+      - "https://code.visualstudio.com/docs/agents/reference/mcp-configuration"
+      - "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers"
       - "https://learn.chatgpt.com/docs/extend/mcp"
       - "https://microsoft.github.io/apm/consumer/install-mcp-servers/"
-      - "https://microsoft.github.io/apm/producer/author-primitives/mcp-as-primitive/"
+      - "https://microsoft.github.io/apm/producer/write-primitives/"
       # Plugins — plugin.json, bundle layout
-      - "https://code.claude.com/docs/en/plugins"
-      - "https://code.claude.com/docs/en/plugins-reference"
+      - "https://code.claude.com/docs/en/plugins/overview"
+      - "https://code.claude.com/docs/en/plugins/manifest-reference"
+      - "https://code.claude.com/docs/en/plugins/components"
       - "https://code.visualstudio.com/docs/agent-customization/agent-plugins"
+      - "https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference"
       - "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference"
+      - "https://docs.github.com/en/copilot/reference/plugin-and-marketplace-reference"
+      - "https://agent-plugins.org/specification"
       - "https://agent-plugins.org/plugin-authors/manifest"
+      - "https://agent-plugins.org/plugin-authors/mcp-servers"
       - "https://learn.chatgpt.com/docs/build-plugins"
       - "https://developers.openai.com/plugins/build/plugins"
       # Packaging and marketplace distribution
-      - "https://code.claude.com/docs/en/plugin-marketplaces"
+      - "https://code.claude.com/docs/en/plugins/create-marketplace"
+      - "https://code.claude.com/docs/en/plugins/marketplace-reference"
+      - "https://code.claude.com/docs/en/plugins/install"
       - "https://claude.com/docs/plugins/platform-support"
       - "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md"
       - "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md"
       - "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md"
-      - "https://microsoft.github.io/apm/producer/pack-a-bundle/"
+      - "https://microsoft.github.io/apm/producer/build-a-plugin/"
       - "https://microsoft.github.io/apm/reference/package-types/"
       - "https://microsoft.github.io/apm/reference/targets-matrix/"
 ---
@@ -111,6 +120,6 @@ Both MCP servers and plugin bundles spend a budget belonging to the consumer, no
 - [hooks.md](./references/hooks.md) · [mcp.md](./references/mcp.md) · [plugins.md](./references/plugins.md) — the per-type guides
 - [mcp-configuration.md](./references/mcp-configuration.md) — full per-tool MCP schema matrix
 - [`meta-steering`](../meta-steering/SKILL.md) — skills, agents, instructions, prompts, and the full type-selection table
-- **Hooks** — [Claude Code](https://code.claude.com/docs/en/hooks) · [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks) · [VS Code](https://code.visualstudio.com/docs/agent-customization/hooks) · [Codex](https://learn.chatgpt.com/docs/hooks) · [APM hooks and commands](https://microsoft.github.io/apm/producer/author-primitives/hooks-and-commands/)
+- **Hooks** — [Claude Code](https://code.claude.com/docs/en/hooks) · [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks) · [VS Code](https://code.visualstudio.com/docs/agent-customization/hooks) · [Codex](https://learn.chatgpt.com/docs/hooks) · [APM hooks and commands](https://microsoft.github.io/apm/producer/write-primitives/)
 - **MCP servers** — [Claude Code](https://code.claude.com/docs/en/mcp) · [VS Code](https://code.visualstudio.com/docs/agent-customization/mcp-servers) · [Codex](https://learn.chatgpt.com/docs/extend/mcp) · [APM MCP guide](https://microsoft.github.io/apm/consumer/install-mcp-servers/)
-- **Plugins and packaging** — [Claude plugins reference](https://code.claude.com/docs/en/plugins-reference) · [Claude marketplaces](https://code.claude.com/docs/en/plugin-marketplaces) · [VS Code agent plugins](https://code.visualstudio.com/docs/agent-customization/agent-plugins) · [APM pack a bundle](https://microsoft.github.io/apm/producer/pack-a-bundle/)
+- **Plugins and packaging** — [Claude plugins reference](https://code.claude.com/docs/en/plugins/manifest-reference) · [Claude marketplaces](https://code.claude.com/docs/en/plugins/create-marketplace) · [VS Code agent plugins](https://code.visualstudio.com/docs/agent-customization/agent-plugins) · [APM pack a bundle](https://microsoft.github.io/apm/producer/build-a-plugin/)

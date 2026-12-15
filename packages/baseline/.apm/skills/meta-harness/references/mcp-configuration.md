@@ -1,6 +1,6 @@
 # MCP Server Configuration Reference
 
-**Contents:** [Config Matrix](#config-matrix) · [APM Source Form (`apm.yml`)](#apm-source-form-apmyml) · [Native Form: VS Code Copilot (`.vscode/mcp.json`)](#native-form-vs-code-copilot-vscodemcpjson) · [Native Form: Claude Code (`.mcp.json` / `~/.claude.json`)](#native-form-claude-code-mcpjson--claudejson) · [Native Form: OpenAI Codex CLI (`.codex/config.toml`)](#native-form-openai-codex-cli-codexconfigtoml) · [Secrets](#secrets) · [Recommended Layout for This Repo](#recommended-layout-for-this-repo)
+**Contents:** [Config Matrix](#config-matrix) · [APM Source Form (`apm.yml`)](#apm-source-form-apmyml) · [Native Form: VS Code editor-managed (`.vscode/mcp.json`)](#native-form-vs-code-editor-managed-vscodemcpjson) · [Native Form: Claude Code (`.mcp.json` / `~/.claude.json`)](#native-form-claude-code-mcpjson--claudejson) · [Native Form: OpenAI Codex CLI (`.codex/config.toml`)](#native-form-openai-codex-cli-codexconfigtoml) · [Secrets](#secrets) · [Recommended Layout for This Repo](#recommended-layout-for-this-repo)
 
 Detailed per-tool schemas for Model Context Protocol (MCP) servers. For the decision criteria, APM-first rule, and authoring checklist, see [mcp.md](./mcp.md).
 
@@ -11,13 +11,13 @@ The same MCP server can be described once in `apm.yml` and deployed to every too
 | Tool | File | Scope | Format | Root key |
 |---|---|---|---|---|
 | **APM** (source of truth) | `apm.yml` | package | YAML | `dependencies.mcp` (list) |
-| **VS Code Copilot** | `.vscode/mcp.json` (project) · profile `mcp.json` (user) | project / user | JSON | `servers` |
-| **VS Code Copilot** (portable) | workspace-root `.mcp.json` | project | JSON | `mcpServers` |
+| **VS Code, editor-managed** (deprecated Local harness; the Copilot harness "doesn't read those files directly", eligible entries are forwarded) | `.vscode/mcp.json` (project) · profile `mcp.json` (user) | project / user | JSON | `servers` |
+| **VS Code Copilot** (native) | workspace-root `.mcp.json` (project) · `~/.copilot/mcp-config.json` or `$COPILOT_HOME/mcp-config.json` (user) | project / user | JSON | `mcpServers` |
 | **Claude Code** | `.mcp.json` (project) · `~/.claude.json` (user) | project / user | JSON | `mcpServers` |
-| **Copilot CLI** | `.mcp.json` (project, shared with Claude Code, as APM writes it) · `~/.copilot/mcp-config.json` (user) | project / user | JSON | `mcpServers` |
+| **Copilot CLI** | `.mcp.json` (project, shared with Claude Code, as APM writes it) and `.github/mcp.json`, both read from the working directory up to the Git root in a trusted folder · `~/.copilot/mcp-config.json` (user). It does not read `.vscode/mcp.json` | project / user | JSON | `mcpServers` |
 | **OpenAI Codex CLI** | `.codex/config.toml` (project) · `~/.codex/config.toml` (user) | project / user | TOML | `[mcp_servers.<name>]` |
 
-Sources: [VS Code MCP](https://code.visualstudio.com/docs/agent-customization/mcp-servers), [Claude Code MCP](https://code.claude.com/docs/en/mcp), [Codex CLI MCP](https://learn.chatgpt.com/docs/extend/mcp), [APM MCP guide](https://microsoft.github.io/apm/consumer/install-mcp-servers/), [APM MCP as a primitive](https://microsoft.github.io/apm/producer/author-primitives/mcp-as-primitive/).
+Sources: [VS Code MCP](https://code.visualstudio.com/docs/agent-customization/mcp-servers), [Claude Code MCP](https://code.claude.com/docs/en/mcp), [Codex CLI MCP](https://learn.chatgpt.com/docs/extend/mcp), [APM MCP guide](https://microsoft.github.io/apm/consumer/install-mcp-servers/), [APM MCP as a primitive](https://microsoft.github.io/apm/producer/write-primitives/).
 
 > **The load-bearing difference — the key follows the file:** `.vscode/mcp.json` and the VS Code profile file use `servers`; every `.mcp.json`, `~/.claude.json` and the Copilot CLI files use `mcpServers`; Codex uses TOML tables `[mcp_servers.<name>]`. A correct config under the wrong key is silently ignored.
 
@@ -61,7 +61,7 @@ Field notes:
 - `transport` is `stdio` | `http` | `sse` | `streamable-http` (`type` is a legacy alias). It is **required** on a self-defined server: APM rejects a `registry: false` entry without it ("requires 'transport'"). Only the `apm install --mcp` CLI flags infer it.
 - Env placeholders use `${VAR}` grammar. Whether the generated file keeps the placeholder or receives the literal value depends on the target — see [Secrets](#secrets).
 
-## Native Form: VS Code Copilot (`.vscode/mcp.json`)
+## Native Form: VS Code editor-managed (`.vscode/mcp.json`)
 
 Root key `servers`. Each server carries a `type` (`stdio` | `http` | `sse`). Supports an `inputs` array for `${input:...}` prompts (VS-Code-specific).
 
@@ -134,7 +134,8 @@ The only acceptable secret form in a tracked file is a placeholder. But the plac
 |---|---|---|
 | `apm.yml` (source) | `${VAR}` | APM on `apm install`, per target — see the list below the table. **Inspect the output.** |
 | Claude Code `.mcp.json` | `${VAR}`, `${VAR:-default}` | Claude Code, from its own process env at launch. Expandable in `command`/`args`/`env`/`url`/`headers`. **Unset + no default → a warning in `claude mcp list` / `/mcp`, and the server loads with the literal `${VAR}` text.** |
-| VS Code `mcp.json` | `${input:ID}` (+ `inputs`/`password`) or `${env:VAR}` | VS Code, at server start. Bare `${VAR}` is not native here. |
+| VS Code `.vscode/mcp.json` (editor-managed) | `${input:ID}` (+ `inputs`/`password`) or `${env:VAR}` | VS Code, at server start. Bare `${VAR}` is not native here, and an entry that needs `${input:…}` or `${command:…}` is not forwarded to a Copilot session. |
+| VS Code portable files (`.mcp.json`, `mcp-config.json`) | `${NAME}`, `${NAME:-default}` | In `command`, `args` and `env` for stdio, in header values for HTTP. The braced form only: a bare `$NAME` is literal text. Editor-only fields (`inputs`, `envFile`, `dev`, `sandboxEnabled`) do not belong in a portable file. |
 | Codex `config.toml` | no placeholder syntax documented; name the variable instead (`bearer_token_env_var`, `env_http_headers`, `env_vars`) | Codex, from its process env at server start. |
 
 What APM 1.0.0 writes from a `${VAR}` placeholder (it never shell-expands one), verified 2026-11-30 on 0.39.2, re-checked for user scope on 0.40.3 on 2026-12-14 and for both scopes on 1.0.0 on 2026-12-19:
