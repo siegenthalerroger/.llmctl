@@ -7,17 +7,22 @@ metadata:
       # Skills — SKILL.md
       - "https://agentskills.io/"
       - "https://agentskills.io/specification"
+      - "https://agentskills.io/skill-creation/optimizing-descriptions"
       - "https://code.claude.com/docs/en/skills"
       - "https://code.visualstudio.com/docs/agent-customization/agent-skills"
+      - "https://code.visualstudio.com/docs/agents/reference/agent-skills-reference"
       - "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills"
       - "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference"
       - "https://learn.chatgpt.com/docs/build-skills"
-      - "https://microsoft.github.io/apm/producer/author-primitives/skills/"
+      - "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md"
+      - "https://microsoft.github.io/apm/producer/write-primitives/"
       # Agents — *.agent.md
       - "https://code.claude.com/docs/en/sub-agents"
       - "https://code.claude.com/docs/en/agent-sdk/subagents"
       - "https://code.claude.com/docs/en/errors"
       - "https://code.visualstudio.com/docs/agent-customization/custom-agents"
+      - "https://code.visualstudio.com/docs/agents/reference/custom-agent-file-reference"
+      - "https://code.visualstudio.com/docs/agents/run/agent-harnesses"
       - "https://docs.github.com/en/copilot/reference/custom-agents-configuration"
       - "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/create-custom-agents-for-cli"
       - "https://learn.chatgpt.com/docs/agent-configuration/subagents"
@@ -28,17 +33,22 @@ metadata:
       - "https://agents.md/"
       - "https://code.claude.com/docs/en/memory"
       - "https://code.visualstudio.com/docs/agent-customization/custom-instructions"
+      - "https://code.visualstudio.com/docs/agents/reference/custom-instructions-reference"
       - "https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions"
       - "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions"
-      - "https://microsoft.github.io/apm/producer/author-primitives/instructions-and-agents/"
+      - "https://learn.chatgpt.com/docs/agent-configuration/agents-md"
+      - "https://microsoft.github.io/apm/producer/write-primitives/"
       # Prompts — *.prompt.md (deployed as slash commands)
-      - "https://code.claude.com/docs/en/slash-commands"
+      - "https://code.claude.com/docs/en/skills"
       - "https://code.visualstudio.com/docs/agent-customization/prompt-files"
+      - "https://code.visualstudio.com/docs/agent-customization/migrate-customizations"
+      - "https://docs.github.com/en/copilot/reference/customization-cheat-sheet"
       - "https://learn.chatgpt.com/docs/custom-prompts"
-      - "https://microsoft.github.io/apm/producer/author-primitives/prompts/"
+      - "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/prompt-templates.md"
+      - "https://microsoft.github.io/apm/producer/write-primitives/"
       # Deploy translation — what APM keeps, drops or reshapes per target
       - "https://microsoft.github.io/apm/reference/targets-matrix/"
-      - "https://microsoft.github.io/apm/concepts/primitives-and-targets/"
+      - "https://microsoft.github.io/apm/concepts/how-apm-works/"
       - "https://github.com/microsoft/apm/blob/0bed940a8fc4319254c7b32b29ef09de7eed03cc/src/apm_cli/integration/command_integrator.py"
       - "https://github.com/microsoft/apm/blob/0bed940a8fc4319254c7b32b29ef09de7eed03cc/src/apm_cli/integration/agent_integrator.py"
       - "https://github.com/microsoft/apm/blob/0bed940a8fc4319254c7b32b29ef09de7eed03cc/src/apm_cli/integration/instruction_integrator.py"
@@ -156,9 +166,9 @@ Keys under `metadata.*` are this repository's conventions, except `metadata.shor
 - [skills.md](./references/skills.md) · [agent-guide.md](./references/agent-guide.md) · [instructions.md](./references/instructions.md) · [prompts.md](./references/prompts.md) — the per-type guides; section 2 routes to the depth files behind each
 - [frontmatter-deploy.md](./references/frontmatter-deploy.md): which keys each harness accepts and which survive APM, per type and target
 - [`meta-harness`](../meta-harness/SKILL.md) — hooks, MCP servers, plugin bundles
-- **Skills** — [Agent Skills spec](https://agentskills.io/) · [Claude Code](https://code.claude.com/docs/en/skills) · [VS Code](https://code.visualstudio.com/docs/agent-customization/agent-skills) · [Codex](https://learn.chatgpt.com/docs/build-skills) · [APM](https://microsoft.github.io/apm/producer/author-primitives/skills/)
-- **Agents** — [Claude Code subagents](https://code.claude.com/docs/en/sub-agents) · [VS Code custom agents](https://code.visualstudio.com/docs/agent-customization/custom-agents) · [Copilot config reference](https://docs.github.com/en/copilot/reference/custom-agents-configuration) · [APM](https://microsoft.github.io/apm/producer/author-primitives/instructions-and-agents/)
+- **Skills** — [Agent Skills spec](https://agentskills.io/) · [Claude Code](https://code.claude.com/docs/en/skills) · [VS Code](https://code.visualstudio.com/docs/agent-customization/agent-skills) · [Codex](https://learn.chatgpt.com/docs/build-skills) · [APM](https://microsoft.github.io/apm/producer/write-primitives/)
+- **Agents** — [Claude Code subagents](https://code.claude.com/docs/en/sub-agents) · [VS Code custom agents](https://code.visualstudio.com/docs/agent-customization/custom-agents) · [Copilot config reference](https://docs.github.com/en/copilot/reference/custom-agents-configuration) · [APM](https://microsoft.github.io/apm/producer/write-primitives/)
 - **Instructions** — [AGENTS.md convention](https://agents.md/) · [Claude Code memory](https://code.claude.com/docs/en/memory) · [VS Code custom instructions](https://code.visualstudio.com/docs/agent-customization/custom-instructions)
-- **Prompts** — [Claude Code slash commands](https://code.claude.com/docs/en/slash-commands) · [VS Code prompt files](https://code.visualstudio.com/docs/agent-customization/prompt-files) · [APM](https://microsoft.github.io/apm/producer/author-primitives/prompts/)
+- **Prompts** — [Claude Code custom commands](https://code.claude.com/docs/en/skills) · [VS Code prompt files](https://code.visualstudio.com/docs/agent-customization/prompt-files) · [APM](https://microsoft.github.io/apm/producer/write-primitives/)
 - [Context Rot research](https://www.trychroma.com/research/context-rot) — why coherent-but-irrelevant content still hurts
 - **Description shape** — [Claude prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) · [skill-creator](https://github.com/anthropics/skills/blob/main/skills/skill-creator/SKILL.md) · [Agent Skills: optimizing descriptions](https://github.com/agentskills/agentskills/blob/main/docs/skill-creation/optimizing-descriptions.mdx) · [OpenAI prompt guidance](https://developers.openai.com/api/docs/guides/prompt-guidance-gpt-5p6) · [superpowers discovery note](https://github.com/obra/superpowers/blob/main/skills/writing-skills/references/discovery.md) · [650-trial activation study](https://scottspence.com/posts/how-to-make-claude-code-skills-activate-reliably)

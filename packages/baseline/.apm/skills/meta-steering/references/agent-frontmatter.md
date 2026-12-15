@@ -55,7 +55,7 @@ When the agent runs as a subagent, include the repository's instruction files (`
 
 **Type:** String. **Required:** No. **Cloud agent; not authored here.**
 
-`"vscode"` or `"github-copilot"`; unset means both. The cloud agent hides an agent whose `target` is `vscode`, and VS Code reads the key only to pick the schema it validates the file against. The Copilot CLI does not read it and the packer drops it. Leave it unset; the frontmatter gate refuses `vscode`, which named the removed Local harness.
+`"vscode"` or `"github-copilot"`; unset means both. The cloud agent hides an agent whose `target` is `vscode`, and VS Code reads the key only to pick the schema it validates the file against. The Copilot CLI does not read it and the packer drops it. Leave it unset; the frontmatter gate refuses `vscode`, which named the deprecated Local harness.
 
 ### Invocation
 
@@ -75,7 +75,7 @@ Use exactly these forms; never write a default value, and never set `disable-mod
 
 The subagents this agent hands work to, by their `name`. No harness reads it: VS Code's Copilot harness rejects it. A non-empty list tells the packer the agent delegates on purpose, so its Copilot copy keeps the `agent` tool group even when editing or the shell is denied ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)). Write it only for that.
 
-`handoffs` and `argument-hint` were agent keys of VS Code's Local harness, which is removed; no other target reads them on an agent, and the frontmatter gate refuses them. Name the agent the user should select next in the body instead.
+`handoffs` and `argument-hint` were agent keys of VS Code's Local harness, which is deprecated and "will be removed by February 2027" ([agent harnesses](https://code.visualstudio.com/docs/agents/run/agent-harnesses)); no other target reads them on an agent, and the frontmatter gate refuses them. Name the agent the user should select next in the body instead.
 
 ### `license`
 
@@ -163,7 +163,7 @@ disallowedTools: Edit, Write, NotebookEdit  # read-only agent
 
 ## Codex Fields
 
-APM 0.39.2 to 1.0.0 compile an agent to TOML carrying `name`, `description`, `model`, `model_reasoning_effort` and the body as `developer_instructions`. Codex also accepts `sandbox_mode` and `mcp_servers` ([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)); APM drops them. A Claude alias in `model` (`haiku`, `sonnet`, `opus`) reaches the TOML as written, with an install warning, and Codex does not recognise Claude models; what Codex then does with it is not established. Author a control the agent depends on (typically `sandbox_mode: read-only`) in source as case 2, with a YAML comment that APM does not deliver it, and restate it in the body.
+APM 0.39.2 to 1.0.0 compile an agent to TOML carrying `name`, `description`, `model`, `model_reasoning_effort` and the body as `developer_instructions`. Codex parses `sandbox_mode` and `mcp_servers` in a role file but they "don't override the parent configuration" ([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)); APM drops them anyway. A Claude alias in `model` (`haiku`, `sonnet`, `opus`) reaches the TOML as written, with an install warning, and Codex does not recognise Claude models; what Codex then does with it is not established. Author a control the agent depends on (typically `sandbox_mode: read-only`) in source as case 2, with a YAML comment that APM does not deliver it, and restate it in the body.
 
 The packer writes a complete role into the marketplace bundle instead ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)): `model` from [`metadata.models.codex`](#metadatamodels), `model_reasoning_effort` from `reasoning-effort` (else `effort`), and `sandbox_mode` from the source's own value, else `read-only` when Edit and Write are denied. The gate refuses a `sandbox_mode` other than `read-only`, `workspace-write` or `danger-full-access`. Codex 0.172.0 loads the role but runs a spawned role in its parent's sandbox (openai/codex#45482), so on Codex the read-only sentence in the agent body is still the only thing that stops writes.
 

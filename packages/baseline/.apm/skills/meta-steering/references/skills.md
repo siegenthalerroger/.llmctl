@@ -53,9 +53,9 @@ Common conventions include:
 
 | Location                         | Meaning                        |
 | -------------------------------- | ------------------------------ |
-| `.agents/skills/<skill-name>/`   | Client-agnostic project folder (Codex, VS Code, Copilot CLI) |
-| `.claude/skills/<skill-name>/`   | Claude Code project folder; VS Code also reads it |
-| `~/.agents/skills/<skill-name>/` | User-level folder (Codex, VS Code) |
+| `.agents/skills/<skill-name>/`   | Client-agnostic project folder (Codex, VS Code, Copilot CLI); the convention most clients scan, though the spec mandates no location |
+| `.claude/skills/<skill-name>/`   | Claude Code project folder; the Copilot CLI also reads it, VS Code only in its Claude and deprecated Local harnesses |
+| `~/.agents/skills/<skill-name>/` | User-level folder (Codex, VS Code, Copilot CLI) |
 
 Each skill **must** have its own subdirectory containing at minimum a `SKILL.md` file.
 
@@ -95,7 +95,7 @@ For new Copilot behavior, use only the Copilot CLI field set listed in the [matr
 | `when_to_use` | Claude Code | Extra trigger text appended after `description` in the discovery listing. The combined `description` + `when_to_use` text truncates at 1536 characters — put overflow trigger phrases here instead of growing `description`. |
 | `paths` | Claude Code | Glob patterns that restrict automatic activation to work on matching files. It narrows when the skill loads; it does not force loading. |
 | `context: fork` | Claude Code, VS Code (experimental) | Runs the skill body as an isolated subagent task instead of loading it inline into the current context. On Claude Code, `agent` names the subagent type and `background` controls waiting. |
-| `disable-model-invocation`, `allowed-tools`, `disallowed-tools`, `model`, `effort`, `arguments`, `hooks`, `shell` | Claude Code (`allowed-tools` and `disable-model-invocation` also Copilot CLI and VS Code; `disable-model-invocation` also Pi) | Per-skill invocation, tool, model and hook controls; see the [Claude Code frontmatter reference](https://code.claude.com/docs/en/skills). |
+| `disable-model-invocation`, `allowed-tools`, `disallowed-tools`, `model`, `effort`, `arguments`, `hooks`, `shell` | Claude Code (`allowed-tools` and `disable-model-invocation` also Copilot CLI; `disable-model-invocation` also VS Code, which does not document `allowed-tools`; `disable-model-invocation` also Pi) | Per-skill invocation, tool, model and hook controls; see the [Claude Code frontmatter reference](https://code.claude.com/docs/en/skills). |
 | `user-invocable: false` | Claude Code, Copilot CLI, VS Code | Marks the skill as background knowledge — no `/` menu entry, but still model-loadable. |
 | `argument-hint` | Claude Code, Copilot CLI, VS Code | Hints the expected slash-command arguments for a user-invocable skill. |
 
@@ -304,7 +304,7 @@ Learn more about agent skills and see working examples:
 - **Body Structure** - [Recommended sections and format](./skill-body.md)
 - **Official Spec** - [Full specification at agentskills.io](https://agentskills.io/)
 - **Codex / ChatGPT Skills** - [Building skills](https://learn.chatgpt.com/docs/build-skills) — discovery locations and the aggregate skills-preamble budget
-- **APM Skills** - [Authoring the skill primitive](https://microsoft.github.io/apm/producer/author-primitives/skills/)
+- **APM Skills** - [Authoring the skill primitive](https://microsoft.github.io/apm/producer/write-primitives/)
 - **Claude Code Docs** - [Agent Skills in Claude Code](https://code.claude.com/docs/en/skills)
 - **VS Code Docs** - [Agent Skills in VS Code](https://code.visualstudio.com/docs/agent-customization/agent-skills)
 - **Reference Library** - [Example skills from Anthropic](https://github.com/anthropics/skills)

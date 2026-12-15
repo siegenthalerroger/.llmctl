@@ -122,7 +122,7 @@ Scoped files load on demand, so they can afford detail that the root cannot. Pus
 
 One authored body. Keep a single `AGENTS.md` as the source of truth; do not create copies under other filenames:
 
-- Claude Code (v2.1.277+) and Copilot CLI both read `AGENTS.md` directly. Claude reads it only when no `CLAUDE.md` exists in the working directory or above, so a copied `CLAUDE.md` silently replaces it
-- Add a `CLAUDE.md` containing `@AGENTS.md` only when Claude-specific additions are needed, or when a Claude Code session cannot read `AGENTS.md` (older versions, or the built-in `agents-md` plugin disabled). Put the additions below the import
+- Claude Code (v2.1.277+) and Copilot CLI both read `AGENTS.md` directly. By default Claude reads it only when no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` exists in the working directory or above, so a copied `CLAUDE.md` silently replaces it
+- Add a `CLAUDE.md` containing `@AGENTS.md` only when Claude-specific additions are needed, or when a Claude Code session cannot read `AGENTS.md` (older versions, or the built-in plugin that reads it disabled: `cc-plugin-agents-md@builtin`, `agents-md@builtin` before v2.1.285). Put the additions below the import
 - Where a harness needs its own frontmatter or location, generate that wrapper — do not fork the body
 - Divergent copies drift within weeks, and the drift is silent
