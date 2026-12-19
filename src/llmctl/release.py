@@ -7,8 +7,10 @@ generated output entirely, so it is committed and pushed directly.
 
 Order matters at the end. The workspace tags go first: bundles published for a
 release the steering repo never recorded are the worse failure, and a marketplace
-push that dies after the tags landed heals itself, because the next run re-packs
-any version whose bundle is missing. See CONTRIBUTING.md#releasing.
+push that dies after the tags landed is finished by the next run, planned or not:
+it finds each package's newest tag the marketplace's origin lacks, packs whatever
+bundle is missing, tags the marketplace and pushes both halves again. See
+CONTRIBUTING.md#releasing.
 """
 
 from __future__ import annotations
@@ -67,6 +69,35 @@ def refuse_taken_tags(ws: Path, plans: Sequence[versionlib.Plan]) -> None:
             taken.append(f"{tag} (origin)")
     if taken:
         raise WorkspaceError("already released: {}".format(", ".join(taken)))
+
+
+def unfinished(ws: Path, marketplace: Path, packages: Sequence[Package]) -> list[str]:
+    """The newest tag of each package whose marketplace half never reached origin.
+
+    A release pushes the workspace tags, then the marketplace with the same tags,
+    so a run that died in between leaves a tag the marketplace's origin does not
+    carry. Origin is asked rather than the clone, because a local re-run still
+    holds the unpushed commit and its tags; failing to ask fails the run, since
+    an unreachable origin would otherwise read as nothing published.
+
+    A tag origin lacks still counts as published when the clone's HEAD holds its
+    bundle and the clone has no such tag either: that is a release cut before the
+    marketplace was tagged, and re-pushing it would make a healthy marketplace
+    look unfinished on every run.
+    """
+    listing = git(["ls-remote", "--tags", "--refs", "origin"], marketplace)
+    published = {line.rpartition("refs/tags/")[2] for line in listing.splitlines()}
+    found = []
+    for package in packages:
+        tag = versionlib.last_tag(ws, package.name)
+        if not tag or tag in published:
+            continue
+        bundle = pack_marketplace.bundle_dir_name(package.name, versionlib.version_of(tag))
+        tagged = bool(git(["tag", "--list", tag], marketplace))
+        bundled = bool(git(["ls-tree", "--name-only", "HEAD", f"plugins/{bundle}"], marketplace))
+        if tagged or not bundled:
+            found.append(tag)
+    return found
 
 
 def commit_of(ws: Path, tag: str) -> str:
@@ -243,8 +274,19 @@ def release(
 
     if not plans:
         print("\nnothing to release")
+        selected = workspace.select(ws, list(only), ref="HEAD")
+        stranded = unfinished(ws, marketplace, selected)
+        if stranded and dry_run:
+            print("[dry-run] would finish: {}".format(", ".join(stranded)))
+        elif stranded:
+            refuse_dirty(marketplace, allow_dirty)
+            print("[heal] finishing: {}".format(", ".join(stranded)))
+            pack(ws, marketplace, [], {})
+            subject = "chore(release): finish {}".format(", ".join(stranded))
+            if not publish(ws, marketplace, {}, stranded, subject, no_push=no_push):
+                return
         if client and not (dry_run or no_push):
-            ensure_releases(ws, workspace.select(ws, list(only), ref="HEAD"), client)
+            ensure_releases(ws, selected, client)
         return
 
     owner, repo_name = workspace.remote_slug(ws) if client else ("", "")
@@ -253,9 +295,17 @@ def release(
         p.name: release_notes.build(p, owner, repo_name, client=client, cache=pulls) for p in plans
     }
 
+    released = {plan.name for plan in plans}
+    every = workspace.packages(ws, ref="HEAD")
+    # A package released again now supersedes its unfinished tag: the pack
+    # replaces that bundle, so the marketplace never carries it.
+    stranded = unfinished(ws, marketplace, [p for p in every if p.name not in released])
+
     if dry_run:
         for plan in plans:
             print(f"\n--- {plan.name}@{plan.next}\n{notes[plan.name]}")
+        if stranded:
+            print("[dry-run] would finish: {}".format(", ".join(stranded)))
         print("\n[dry-run] no files written")
         return
 
@@ -265,50 +315,79 @@ def release(
     pack(ws, marketplace, plans, notes)
 
     summary = ", ".join(f"{p.name} {p.next}" for p in plans)
-    tags = [f"{p.name}@{p.next}" for p in plans]
+    fresh = {
+        f"{p.name}@{p.next}": versionlib.tag_message(p.name, p.next, notes[p.name]) for p in plans
+    }
+    if not publish(ws, marketplace, fresh, stranded, f"chore(release): {summary}", no_push=no_push):
+        return
 
+    if client:
+        finished = released | {tag.partition("@")[0] for tag in stranded}
+        ensure_releases(
+            ws,
+            [p for p in every if p.name in finished],
+            client,
+            prepared={f"{p.name}@{p.next}": notes[p.name] for p in plans},
+        )
+    print(f"\nReleased and pushed {len(plans)} package(s).")
+
+
+def publish(
+    ws: Path,
+    marketplace: Path,
+    fresh: dict[str, str],
+    stranded: Sequence[str],
+    subject: str,
+    *,
+    no_push: bool,
+) -> bool:
+    """Commit the packed marketplace, tag both repos and push them; False when not pushed.
+
+    `fresh` maps each new tag to its message; it is cut in both repos. A
+    `stranded` tag already exists in the workspace and is cut in the marketplace
+    only where it is missing there, with the message it carries in the workspace,
+    so a retry after another failure tags nothing twice.
+    """
     git(["add", "-A"], marketplace)
     if git(["status", "--porcelain"], marketplace):
-        git(["commit", "-m", f"chore(release): {summary}"], marketplace)
+        git(["commit", "-m", subject], marketplace)
         print("[git ] committed in the marketplace")
     else:
         print("[git ] the marketplace is already up to date")
 
     head = git(["rev-parse", "HEAD"], ws)
-    for tag in tags:
-        name, _, number = tag.partition("@")
-        message = versionlib.tag_message(name, number, notes[name])
+    for tag, message in fresh.items():
         workspace.tag(ws, tag, message)
         workspace.tag(marketplace, tag, message)
         print(f"[tag ] {tag} -> {head[:12]}")
+    for tag in stranded:
+        if git(["tag", "--list", tag], marketplace):
+            continue
+        name, _, number = tag.partition("@")
+        message = versionlib.tag_message(name, number, versionlib.notes_of(ws, tag))
+        workspace.tag(marketplace, tag, message)
+        print(f"[tag ] {tag} -> the marketplace")
 
+    tags = [*fresh, *stranded]
     if no_push:
         pushable = " ".join(tags)
         print(
-            f"\nReleased {len(plans)} package(s), unpushed. The tags are the baseline "
+            f"\nTagged {len(tags)} release(s), unpushed. The tags are the baseline "
             f"for the next release, so push both repos:\n"
             f"  git -C {ws} push --atomic origin {pushable}\n"
             f"  git -C {marketplace} push --atomic --follow-tags origin HEAD"
         )
-        return
+        return False
 
     # The workspace half first: bundles published for a release the steering
     # repo never recorded are the worse failure. `--atomic` so a rejected tag
-    # takes the others with it rather than half-releasing.
+    # takes the others with it rather than half-releasing. A stranded tag is
+    # pushed again too: the run that cut it may have died before its push.
     git(["push", "--atomic", "origin", *tags], ws)
     print(f"[push] {len(tags)} tag(s)")
     git(["push", "--atomic", "--follow-tags", "origin", "HEAD"], marketplace)
     print("[push] marketplace")
-
-    if client:
-        released = {plan.name for plan in plans}
-        ensure_releases(
-            ws,
-            [p for p in workspace.packages(ws, ref="HEAD") if p.name in released],
-            client,
-            prepared={f"{p.name}@{p.next}": notes[p.name] for p in plans},
-        )
-    print(f"\nReleased and pushed {len(plans)} package(s).")
+    return True
 
 
 def cli() -> None:

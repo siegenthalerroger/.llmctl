@@ -14,6 +14,7 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -23,7 +24,7 @@ from pathlib import Path
 from unittest import mock
 
 from llmctl import github as githublib
-from llmctl import release, versions, workspace
+from llmctl import pack_marketplace, release, versions, workspace
 from llmctl.workspace import WorkspaceError
 
 from .support import write
@@ -60,7 +61,7 @@ class Fleet:
         run_git(repo, "init", "-q", "-b", "main")
         run_git(repo, "add", "-A")
         run_git(repo, "commit", "-q", "-m", subject)
-        run_git(repo.parent, "init", "-q", "--bare", origin.name)
+        run_git(repo.parent, "init", "-q", "--bare", "-b", "main", origin.name)
         run_git(repo, "remote", "add", "origin", str(origin))
         run_git(repo, "push", "-q", "origin", "main")
 
@@ -75,11 +76,31 @@ class Fleet:
 
 
 def fake_pack(
-    _ws: Path, marketplace: Path, plans: Sequence[versions.Plan], _notes: dict[str, str]
+    ws: Path, marketplace: Path, plans: Sequence[versions.Plan], _notes: dict[str, str]
 ) -> None:
-    """One file per planned bundle, where the real pack would write the bundle."""
-    for plan in plans:
-        write(marketplace, f"plugins/{plan.name}-{plan.next}/bundle", plan.next)
+    """What `pack_all` promises, without apm: every package's bundle at its planned
+    version or its newest tag, packed when planned or missing, every other bundle removed."""
+    wanted = pack_marketplace.version_map(ws, ws, plans)
+    planned = {plan.name for plan in plans}
+    plugins = marketplace / "plugins"
+    keep = {pack_marketplace.bundle_dir_name(name, version) for name, version in wanted.items()}
+    for name, version in wanted.items():
+        bundle = pack_marketplace.bundle_dir_name(name, version)
+        if name in planned or not (plugins / bundle).is_dir():
+            write(plugins, f"{bundle}/bundle", version)
+    for stale in sorted(plugins.iterdir()) if plugins.is_dir() else []:
+        if stale.name not in keep:
+            shutil.rmtree(stale)
+
+
+def refuse_pushes(origin: Path) -> None:
+    """Make every push to the bare `origin` fail, while reads still work."""
+    hook = write(origin, "hooks/pre-receive", "#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+
+
+def allow_pushes(origin: Path) -> None:
+    (origin / "hooks/pre-receive").unlink()
 
 
 class FakeGitHub:
@@ -249,29 +270,128 @@ class RefusalTest(ReleaseCase):
 
 
 class HealingTest(ReleaseCase):
-    def test_a_failed_marketplace_push_leaves_the_workspace_tags_published(self) -> None:
-        run_git(self.market, "remote", "set-url", "origin", str(self.fleet.ws.parent / "gone.git"))
+    """A marketplace push that failed after the workspace tags landed, and the run after it."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.first = {f"a@{this_month(1)}", f"b@{this_month(1)}"}
+
+    def fail_the_marketplace_push(self) -> None:
+        refuse_pushes(self.fleet.market_origin)
         with self.assertRaises(WorkspaceError):
             self.release()
+        allow_pushes(self.fleet.market_origin)
+
+    def fresh_marketplace_clone(self) -> None:
+        """What CI checks out: origin's marketplace, without the unpushed commit or tags."""
+        shutil.rmtree(self.market)
+        run_git(self.market.parent, "clone", "-q", str(self.fleet.market_origin), self.market.name)
+
+    def published(self) -> tuple[str, set[str], set[str]]:
+        """The marketplace origin's head, its bundles and its tags."""
+        origin = self.fleet.market_origin
+        files = run_git(origin, "ls-tree", "-r", "--name-only", "main").split()
+        bundles = {f.split("/")[1] for f in files if f.startswith("plugins/")}
+        return run_git(origin, "rev-parse", "main"), bundles, Fleet.tags(origin)
+
+    def bundles(self, *tags: str) -> set[str]:
+        return {tag.replace("@", "-") for tag in tags}
+
+    def test_a_failed_marketplace_push_leaves_the_workspace_tags_published(self) -> None:
+        self.fail_the_marketplace_push()
         # The workspace half goes first, so the steering repo records the release.
-        self.assertEqual(
-            Fleet.tags(self.fleet.ws_origin), {f"a@{this_month(1)}", f"b@{this_month(1)}"}
+        self.assertEqual(Fleet.tags(self.fleet.ws_origin), self.first)
+        self.assertEqual(self.published()[1:], (set(), set()))
+
+    def test_an_unreachable_marketplace_fails_the_run_before_any_push(self) -> None:
+        run_git(self.market, "remote", "set-url", "origin", str(self.ws.parent / "gone.git"))
+        with self.assertRaises(WorkspaceError):
+            self.release()
+        self.assertEqual(Fleet.tags(self.fleet.ws_origin), set())
+
+    def test_the_next_run_pushes_what_the_local_clone_still_holds(self) -> None:
+        self.fail_the_marketplace_push()
+        printed = self.release()
+        self.assertIn("nothing to release", printed)
+        self.assertIn("[heal] finishing", printed)
+        head, bundles, tags = self.published()
+        self.assertEqual((bundles, tags), (self.bundles(*self.first), self.first))
+        self.assertEqual(head, run_git(self.market, "rev-parse", "HEAD"))
+
+    def test_the_next_run_from_a_fresh_clone_packs_tags_and_pushes(self) -> None:
+        self.fail_the_marketplace_push()
+        self.fresh_marketplace_clone()
+        self.release()
+        _, bundles, tags = self.published()
+        self.assertEqual((bundles, tags), (self.bundles(*self.first), self.first))
+        origin = self.fleet.market_origin
+        for tag in self.first:
+            self.assertEqual(versions.notes_of(origin, tag), versions.notes_of(self.ws, tag))
+            self.assertEqual(versions.layout_of(origin, tag), versions.layout_of(self.ws, tag))
+        self.assertTrue(
+            run_git(origin, "log", "-1", "--format=%s", "main").startswith(
+                "chore(release): finish "
+            )
         )
 
-    # Bug: release.py's module docstring says a marketplace push that dies after the
-    # tags landed "heals itself, because the next run re-packs any version whose
-    # bundle is missing". With no new commits the next run plans nothing and returns
-    # before packing or pushing the marketplace, so the bundles wait for the next
-    # release that packs something.
-    @unittest.expectedFailure
-    def test_a_failed_marketplace_push_is_healed_by_the_next_run(self) -> None:
-        run_git(self.market, "remote", "set-url", "origin", str(self.fleet.ws.parent / "gone.git"))
+    def test_a_fully_released_state_does_nothing(self) -> None:
+        self.release()
+        before = self.published()
+        printed = self.release()
+        self.assertNotIn("[heal]", printed)
+        self.assertEqual(self.pack.call_count, 1)
+        self.assertEqual(self.published(), before)
+
+    def test_a_release_cut_before_the_marketplace_was_tagged_is_left_alone(self) -> None:
+        self.release()
+        for repo in (self.market, self.fleet.market_origin):
+            run_git(repo, "tag", "-d", *self.first)
+        before = self.published()
+        self.release()
+        self.assertEqual(self.pack.call_count, 1)
+        self.assertEqual(self.published(), before)
+
+    def test_new_commits_after_a_failed_push_release_and_finish(self) -> None:
+        self.fail_the_marketplace_push()
+        self.fresh_marketplace_clone()
+        self.fleet.commit("packages/a/x.md", "feat(a): more")
+        self.release()
+        _, bundles, tags = self.published()
+        # a@.1 is superseded by a@.2 in the same pack, so only b's tag is finished.
+        expected = {f"a@{this_month(2)}", f"b@{this_month(1)}"}
+        self.assertEqual((bundles, tags), (self.bundles(*expected), expected))
+
+    def test_a_healing_run_that_fails_can_be_retried(self) -> None:
+        self.fail_the_marketplace_push()
+        refuse_pushes(self.fleet.market_origin)
         with self.assertRaises(WorkspaceError):
             self.release()
-        run_git(self.market, "remote", "set-url", "origin", str(self.fleet.market_origin))
+        allow_pushes(self.fleet.market_origin)
         self.release()
-        published = run_git(self.fleet.market_origin, "ls-tree", "-r", "--name-only", "main")
-        self.assertIn(f"plugins/a-{this_month(1)}/bundle", published.split())
+        finished = self.published()
+        self.assertEqual(finished[1:], (self.bundles(*self.first), self.first))
+        calls = self.pack.call_count
+        self.release()
+        self.assertEqual((self.pack.call_count, self.published()), (calls, finished))
+
+    def test_a_failed_workspace_push_is_finished_workspace_first(self) -> None:
+        refuse_pushes(self.fleet.ws_origin)
+        with self.assertRaises(WorkspaceError):
+            self.release()
+        self.assertEqual(self.published()[1:], (set(), set()))
+        allow_pushes(self.fleet.ws_origin)
+        self.release()
+        self.assertEqual(Fleet.tags(self.fleet.ws_origin), self.first)
+        self.assertEqual(self.published()[2], self.first)
+
+    def test_a_dry_run_reports_and_writes_nothing(self) -> None:
+        self.fail_the_marketplace_push()
+        self.fresh_marketplace_clone()
+        before = self.published()
+        printed = self.release(dry_run=True)
+        self.assertIn("[dry-run] would finish", printed)
+        self.assertEqual(self.published(), before)
+        self.assertEqual(workspace.dirty(self.market), [])
 
     def test_a_missing_release_page_is_created_by_the_next_run(self) -> None:
         tag = f"a@{this_month(1)}"
