@@ -492,7 +492,7 @@ def install_reproducibly(export: Path, name: str) -> None:
 # `skill-subset-consistency` fails although install deployed that one skill:
 # install treats such a package as a single skill and ignores the selection,
 # while audit reads the same "nothing to select" answer as "nothing present".
-# TODO 3i tracks it (re-checked on 1.0.0); delete this tolerance once APM fixes it.
+# Issue #95 tracks it (re-checked on 1.0.0); delete this tolerance once APM fixes it.
 SUBSET_CHECK = "skill-subset-consistency"
 FALSE_SUBSET = re.compile(
     r"(?P<repo>\S+): recorded skill subset path\(s\) not found in package tree: \*"
@@ -564,7 +564,7 @@ def audit_export(export: Path, name: str, log: Log) -> None:
             )
         )
     for detail in tolerated:
-        log(f"       audit: tolerated APM false positive (TODO 3i): {detail}")
+        log(f"       audit: tolerated APM false positive (issue #95): {detail}")
     log("       audit: clean")
 
 

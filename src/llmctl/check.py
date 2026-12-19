@@ -249,7 +249,7 @@ def gate_lockfiles(ctx: Context) -> Outcome:
 def report_bundle_sizes(ctx: Context, plugins: Path) -> list[str]:
     """Print each bundle's discovery and always-on size; return the over-target warnings.
 
-    Reported, never failed (TODO 4w): whether it becomes a gate waits for real numbers.
+    Reported, never failed: whether it becomes a gate waits for real numbers.
     """
     sizes, over = bundle_budget.report(plugins)
     ctx.console.print(sizes, markup=False, highlight=False)

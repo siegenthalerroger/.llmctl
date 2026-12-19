@@ -30,6 +30,15 @@ Repository-only rules:
 - **Licensing:** `*.md` is CC-BY-SA-4.0, everything else MIT — see [LICENSE](LICENSE) and [Licensing](CONTRIBUTING.md#licensing). Run `apm run check` after touching provenance or adding a dependency.
 - **Tooling:** a uv project — [pyproject.toml](pyproject.toml), one module per command under `src/llmctl/`, one `llmctl-<command>` console script each — run with `uv run`, which syncs the locked environment first. `uv.lock` moves only through `uv lock`. Run `uv run ruff format src/ tests/ && uv run ruff check src/ tests/ && uv run ty check src/ && uv run python -m unittest discover -s tests -t .` before committing; the `tooling` gate runs exactly those plus `uv lock --check`. Tests are stdlib `unittest` under `tests/`, one module per concern, and a regression for a deterministic rule belongs there. The `scripts:` block in [apm.yml](apm.yml) is the index of commands.
 
+## Tracking work
+
+Work is tracked in GitHub issues, not in a file: types, labels and the rules for cutting an issue are in [Tracking Work](CONTRIBUTING.md#tracking-work).
+
+- Take an issue unattended only when it is labelled `ready`; an `Epic` is never worked directly.
+- Close the issue from the pull request body with `Closes #N`.
+- File work discovered along the way as a new issue; put findings an agent needs later into the docs, not the issue.
+- Keep this out of `packages/`: it is a convention of this repository, and nothing shipped may refer to its issues.
+
 ## Commits
 
 Conventional, and enforced by a gate rather than trusted:

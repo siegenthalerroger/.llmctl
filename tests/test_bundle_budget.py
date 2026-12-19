@@ -1,4 +1,4 @@
-"""What the pack gate reports as each bundle's discovery and always-on size (TODO 4w)."""
+"""What the pack gate reports as each bundle's discovery and always-on size."""
 
 from __future__ import annotations
 
