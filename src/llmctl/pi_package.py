@@ -20,6 +20,7 @@ installed on the consumer's side.
     package.json                    Pi                            write_pi_package
     pi/agents/*.md                  pi-subagents                  write_pi_agents
     pi/extensions/<plugin>.ts       Pi                            write_pi_extensions
+    pi/CHANGELOG.md                 Pi                            changelog.write_pi
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Final
 
-from . import agent_render
+from . import agent_render, changelog
 from .harness_layout import (
     AgentTarget,
     LayoutError,
@@ -137,10 +138,10 @@ def write_pi_package(
     if extensions:
         manifest["extensions"] = [f"./{path}" for path in extensions]
     manifest["subagents"] = {"agents": [f"./{AGENTS_DIR.as_posix()}"]}
-    # A package that loads an extension gets its CHANGELOG.md shown after an
-    # update, matched by `## <version>` headings against this version. The
-    # marketplace's changelog is grouped per plugin, so none is shown.
-    manifest["changelogPath"] = ""
+    # Pi shows this file's `## <version>` sections after an update to a version
+    # it has not shown yet. Its headings are this package's versions, so they
+    # move with `version` above (changelog.pi_sections).
+    manifest["changelogPath"] = changelog.PI_CHANGELOG
     package = {
         "name": name,
         "version": max(versions.values(), key=version_key, default="0.0.0"),

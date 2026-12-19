@@ -642,8 +642,7 @@ class PiPackageTest(unittest.TestCase):
         self.assertTrue(all(entry.startswith("!plugins/") for entry in pi["skills"][1:]))
         self.assertEqual(pi["prompts"], ["./plugins/*/commands/*.md"])
         self.assertEqual(pi["subagents"], {"agents": ["./pi/agents"]})
-        # The marketplace changelog is per plugin, not Pi-shaped, so Pi shows none.
-        self.assertEqual(pi["changelogPath"], "")
+        self.assertEqual(pi["changelogPath"], "pi/CHANGELOG.md")
 
     def test_pi_takes_each_prompt_as_a_template_not_also_as_its_skill(self) -> None:
         out = bundle(self.marketplace / "plugins")
