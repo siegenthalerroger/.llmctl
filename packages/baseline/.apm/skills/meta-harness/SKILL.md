@@ -1,6 +1,6 @@
 ---
 name: "meta-harness"
-description: "Authoring guide for hooks (*.hook.json), MCP servers (apm.yml) and plugin bundles (plugin.json, marketplaces). Use before adding or editing any of those. Not for skills, agents, instructions or prompts — use meta-steering."
+description: "Authoring guide for hooks (*.hook.json), MCP servers (apm.yml), LSP servers (.lsp.json, apm.yml dependencies.lsp) and plugin bundles (plugin.json, marketplaces). Use before adding or editing any of those. Not for skills, agents, instructions or prompts — use meta-steering."
 metadata:
   provenance:
     authoritativeSpec:
@@ -20,6 +20,10 @@ metadata:
       - "https://learn.chatgpt.com/docs/extend/mcp"
       - "https://microsoft.github.io/apm/consumer/install-mcp-servers/"
       - "https://microsoft.github.io/apm/producer/write-primitives/"
+      # LSP servers — .lsp.json, lspServers, Copilot lsp.json, apm.yml dependencies.lsp
+      - "https://code.claude.com/docs/en/plugins-reference"
+      - "https://code.claude.com/docs/en/plugins/code-intelligence"
+      - "https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/add-lsp-servers"
       # Plugins — plugin.json, bundle layout
       - "https://code.claude.com/docs/en/plugins/overview"
       - "https://code.claude.com/docs/en/plugins/manifest-reference"
@@ -48,7 +52,7 @@ metadata:
 
 # Authoring Harness Config
 
-Covers the three artifacts a harness **executes or installs**: lifecycle hooks, MCP servers, plugin bundles. None of them is a steering mechanism.
+Covers the four artifacts a harness **executes or installs**: lifecycle hooks, MCP servers, LSP servers, plugin bundles. None of them is a steering mechanism.
 
 ## 1) Is it actually harness config?
 
@@ -72,6 +76,7 @@ Do not use a hook to steer behaviour, and do not add an MCP server for a capabil
 |---|---|
 | `*.hook.json`, `hooks:` frontmatter, `.apm/hooks/`, `settings.json` | [hooks.md](./references/hooks.md) |
 | `dependencies.mcp` in `apm.yml`, `.mcp.json`, `.codex/config.toml` | [mcp.md](./references/mcp.md), then [mcp-configuration.md](./references/mcp-configuration.md) for the full per-tool schema matrix |
+| `dependencies.lsp` in `apm.yml`, `.lsp.json`, `lspServers`, Copilot `lsp-config.json` / `lsp.json` | [lsp.md](./references/lsp.md) |
 | `plugin.json`, bundle layout, marketplace entries | [plugins.md](./references/plugins.md) |
 
 ## 3) APM-first — one declaration, every target
@@ -117,7 +122,7 @@ Both MCP servers and plugin bundles spend a budget belonging to the consumer, no
 
 ## References
 
-- [hooks.md](./references/hooks.md) · [mcp.md](./references/mcp.md) · [plugins.md](./references/plugins.md) — the per-type guides
+- [hooks.md](./references/hooks.md) · [mcp.md](./references/mcp.md) · [lsp.md](./references/lsp.md) · [plugins.md](./references/plugins.md) — the per-type guides
 - [mcp-configuration.md](./references/mcp-configuration.md) — full per-tool MCP schema matrix
 - [`meta-steering`](../meta-steering/SKILL.md) — skills, agents, instructions, prompts, and the full type-selection table
 - **Hooks** — [Claude Code](https://code.claude.com/docs/en/hooks) · [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks) · [VS Code](https://code.visualstudio.com/docs/agent-customization/hooks) · [Codex](https://learn.chatgpt.com/docs/hooks) · [APM hooks and commands](https://microsoft.github.io/apm/producer/write-primitives/)
