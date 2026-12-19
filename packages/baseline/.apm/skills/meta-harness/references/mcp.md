@@ -66,7 +66,7 @@ Pick the transport from how the server runs, not from the tool:
 | `http` / `streamable-http` | A remote HTTP MCP endpoint | `url` (+ optional `headers`) |
 | `sse` | Legacy Server-Sent-Events endpoint only (URL typically ends `/sse`) | `url` (+ optional `headers`) |
 
-`sse` is deprecated: Claude Code documents it as deprecated in favour of HTTP, Codex does not support it, and APM (0.39.2 to 0.40.3) skips an SSE server for the Codex target with a warning and deploys the rest. Use `http` whenever the server offers it.
+`sse` is deprecated: Claude Code documents it as deprecated in favour of HTTP, Codex does not support it, and APM (0.39.2 to 1.0.0) skips an SSE server for the Codex target with a warning and deploys the rest. Use `http` whenever the server offers it.
 
 In native VS Code / Claude `mcp.json` the equivalent discriminator is the `type` field. In `apm.yml`, `transport` is required on a self-defined (`registry: false`) server — APM rejects the entry without it (`type` is accepted as a legacy alias); APM infers it only for the `apm install --mcp` CLI flags.
 
