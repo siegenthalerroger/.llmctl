@@ -192,7 +192,7 @@ What a plugin's extension adds:
 - **MCP servers**, registered with Pi's built-in MCP support. A complete entry (with a `command` or `url`) of the same name in `~/.pi/agent/mcp.json` or `.pi/mcp.json` takes precedence, which is how to configure one; add `"enabled": false` to such an entry to turn it off. An entry holding only `"enabled": false` does not. With MCP turned off (`--no-mcp`), Pi reports one extension error per server the plugins register; they are harmless. Servers that need a credential arrive without one, as everywhere else: add it in `mcp.json` under the same name. Pi does not support SSE, so an SSE server is left out with a warning at startup, and a name Pi does not accept is spelled with `_` instead (`microsoft.docs.mcp` becomes `microsoft_docs_mcp`).
 - **Hooks**, run as Claude Code runs them: the same command, before a tool call (and able to block it), after a successful one, or when a session starts. They need the hook's runtime, such as `python3`, on your `PATH`.
 
-pi-subagents does not load extensions into the agents it runs, so agents get none of this.
+Agents run through pi-subagents get part of this. An agent run in the background gets the instructions and the hooks; one run in the foreground gets neither. No agent gets the MCP servers' tools.
 
 `pi list` should show the package, and in a session the skills are available as `/skill:name`. Pi tells you at startup when the marketplace has changed; `pi update --extensions` installs the update.
 
