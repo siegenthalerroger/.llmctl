@@ -101,14 +101,11 @@ def discover(root: str | Path) -> Iterator[str]:
 
 
 def extract(text: str) -> str | None:
-    """The raw frontmatter block, or None when there is no leading `---` fence."""
-    lines = text.split("\n")
-    if not lines or lines[0].strip() != "---":
-        return None
-    for index in range(1, len(lines)):
-        if lines[index].strip() == "---":
-            return "\n".join(lines[1:index])
-    return None
+    """The raw frontmatter block, or None when there is no block or its fences are malformed.
+
+    The fence rule is `provenance.frontmatter_block`'s, shared with the licence gate.
+    """
+    return prov.frontmatter_block(text).block
 
 
 def field_raw(frontmatter: str, key: str) -> str | None:
@@ -336,7 +333,8 @@ def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[s
 
     frontmatter = extract(text)
     if frontmatter is None:
-        return ["missing YAML frontmatter (no leading `---` block)"], warnings
+        problems = list(prov.frontmatter_block(text).problems)
+        return problems or ["missing YAML frontmatter (no leading `---` block)"], warnings
 
     name = field(frontmatter, "name")
     description = field(frontmatter, "description")

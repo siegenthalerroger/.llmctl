@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import check_frontmatter
+from llmctl import check_frontmatter, check_licenses
 from llmctl import provenance as prov
 
 from .support import SKILLS, block, frontmatter, nest, write
@@ -183,6 +183,118 @@ class ProvenanceTest(unittest.TestCase):
         write(self.root, f"{SKILLS}/references/spec.md", frontmatter(spec, license_="MIT"))
         report = check_frontmatter.check(self.root)
         self.assertEqual((report.errors, report.files), ([], [f"{SKILLS}/SKILL.md"]))
+
+
+TEXT = f"{SKILLS}/SKILL.md"
+CLEAN = frontmatter(block("adaptedFrom", URL), name="s")
+# One fence shape per entry: the text the gate must report, and the phrase its message carries.
+FENCE_SHAPES = (
+    ("a byte order mark", "\ufeff" + CLEAN, "byte order mark"),
+    ("leading spaces", "  " + CLEAN, "leading whitespace"),
+    ("a leading blank line", "\n" + CLEAN, "leading whitespace"),
+    ("a comment on the opening fence", CLEAN.replace("---\n", "--- # x\n", 1), "opening fence is"),
+    ("an unclosed block", CLEAN.replace("\n---\n", "\n", 1), "no closing `---` fence"),
+    ("an indented closing fence", CLEAN.replace("\n---\n", "\n  ---\n", 1), "is indented"),
+    ("a list-shaped block", "---\n- a\n- b\n---\n\n# Body\n", "not a mapping"),
+)
+
+
+class FrontmatterShapeTest(unittest.TestCase):
+    """Each shape the parser used to skip silently is a `licences` error, and one fence rule."""
+
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def licences(self, text: str, rel: str = TEXT) -> list[str]:
+        write(self.root, rel, text)
+        return [message for _, message in check_licenses.check(self.root).errors]
+
+    def assertReported(self, text: str, phrase: str, rel: str = TEXT) -> None:
+        messages = self.licences(text, rel)
+        self.assertTrue(any(phrase in message for message in messages), (phrase, messages))
+
+    def test_each_fence_shape_is_a_licences_error(self) -> None:
+        for name, text, phrase in FENCE_SHAPES:
+            with self.subTest(name):
+                self.assertReported(text, phrase)
+                self.assertEqual(prov.parse(self.root / TEXT).entries, ())
+
+    def test_the_frontmatter_fence_is_one_rule_for_both_readers(self) -> None:
+        self.assertEqual(check_frontmatter.extract(CLEAN), prov.frontmatter_block(CLEAN).block)
+        self.assertIsNotNone(check_frontmatter.extract(CLEAN))
+        for name, text, _ in FENCE_SHAPES:
+            if name == "a list-shaped block":
+                continue
+            with self.subTest(name):
+                self.assertIsNone(check_frontmatter.extract(text))
+                self.assertIsNone(prov.frontmatter_block(text).block)
+
+    def test_a_duplicate_key_is_a_licences_error_and_the_last_value_is_still_read(self) -> None:
+        text = (
+            "---\n"
+            'name: "s"\n'
+            'description: "s description."\n'
+            "metadata:\n"
+            "  provenance:\n"
+            f'    adaptedFrom: "{URL}"\n'
+            "metadata:\n"
+            "  provenance:\n"
+            f'    authoritativeSpec: "{URL}"\n'
+            "---\n\n# Body\n"
+        )
+        self.assertReported(text, "`metadata` is set again at line 7")
+        record = prov.parse(write(self.root, TEXT, text))
+        self.assertEqual([entry.kind for entry in record.entries], ["authoritativeSpec"])
+
+    def test_a_duplicate_provenance_key_is_reported(self) -> None:
+        text = "\n".join(
+            [
+                "---",
+                'name: "s"',
+                'description: "s description."',
+                "metadata:",
+                "  provenance:",
+                f'    adaptedFrom: "{URL}"',
+                "  provenance:",
+                f'    adaptedFrom: "{URL}"',
+                "---",
+                "",
+                "# Body",
+                "",
+            ]
+        )
+        self.assertReported(text, "`provenance` is set again")
+
+    def test_a_url_that_is_not_one_absolute_http_url_is_a_licences_error(self) -> None:
+        for url in (
+            "spec.md",
+            "ftp://example.com/spec",
+            "https://example.com/a https://example.com/b",
+            "https://",
+            "https:example.com/spec",
+        ):
+            with self.subTest(url):
+                self.assertReported(frontmatter(block("adaptedFrom", url), name="s"), "absolute")
+        self.assertReported(
+            frontmatter(block("authoritativeSpec", {"url": "spec.md", "license": "MIT"}), name="s"),
+            "absolute http(s) URL",
+        )
+
+    def test_one_url_under_both_keys_is_a_licences_error(self) -> None:
+        body = block("adaptedFrom", URL) + "\n" + block("authoritativeSpec", URL)
+        self.assertReported(frontmatter(body, name="s"), "under both `adaptedFrom`")
+
+    def test_authored_build_and_licences_directories_are_read(self) -> None:
+        for rel in (f"{SKILLS}/build/notes.md", "packages/p/LICENSES/notes.md"):
+            with self.subTest(rel):
+                self.assertReported("\ufeff" + CLEAN, "byte order mark", rel)
+
+    def test_upper_case_and_long_markdown_suffixes_are_read(self) -> None:
+        for suffix in ("MD", "markdown"):
+            rel = f"{SKILLS}/references/r.{suffix}"
+            with self.subTest(suffix):
+                self.assertReported("\ufeff" + CLEAN, "byte order mark", rel)
+                self.assertEqual(prov.default_license_for(rel), prov.DEFAULT_CONTENT)
 
 
 if __name__ == "__main__":
