@@ -892,6 +892,7 @@ def pack_all(
     *,
     scratch: Path,
     releases: Sequence[changelog.Entry] = (),
+    pi_sections: Sequence[changelog.PiSection] = (),
     log: Log = print,
 ) -> PackReport:
     """Bring `marketplace` to the state `versions` describes, from the tree at `root`.
@@ -901,7 +902,8 @@ def pack_all(
     `repack` names the ones to pack afresh. A package outside `repack` whose
     bundle is missing is packed anyway -- that is what heals a marketplace whose
     push failed after the workspace was tagged. `releases` is what CHANGELOG.md
-    lists (`changelog.history`); the tree has no tags of its own to read.
+    lists (`changelog.history`); `pi_sections` is what the Pi package's changelog
+    lists (`changelog.pi_sections`). The tree has no tags of its own to read.
     """
     root, marketplace, scratch = Path(root), Path(marketplace), Path(scratch)
     inputs = read_pack_inputs(root)
@@ -947,6 +949,7 @@ def pack_all(
         log(f"[sync] removed {entry}")
     write_always_on_instructions(marketplace, bundles)
     changelog.write(marketplace, releases)
+    changelog.write_pi(marketplace, pi_sections)
     try:
         install_markers.write_codex_roles(marketplace, bundles, inputs.marketplace_name)
     except ValueError as error:
@@ -1037,16 +1040,20 @@ def version_map(ws: Path, root: Path, plans: Sequence[versionlib.Plan]) -> dict[
     return versions
 
 
-def preview_history(
+def preview_changelogs(
     ws: Path, root: Path, plans: Sequence[versionlib.Plan]
-) -> list[changelog.Entry]:
-    """What a local pack's changelog lists: the tagged releases, plus each planned
+) -> tuple[list[changelog.Entry], list[changelog.PiSection]]:
+    """What a local pack's changelogs list: the tagged releases, plus each planned
     one as its notes would read without a GitHub token, dated today."""
     today = datetime.now(UTC).strftime("%Y-%m-%d")
     pending = {
         p.name: changelog.Entry(p.name, p.next, today, release_notes.build(p)) for p in plans
     }
-    return changelog.history(ws, workspace.packages(root), pending=pending)
+    packages = workspace.packages(root)
+    return (
+        changelog.history(ws, packages, pending=pending),
+        changelog.pi_sections(ws, packages, pending=pending),
+    )
 
 
 def main(
@@ -1084,13 +1091,15 @@ def main(
                     print(f"[{state}] {name} {versions[name]}")
                 print("\n[dry-run] no files written")
                 return
+            releases, pi_sections = preview_changelogs(ws, root, plans)
             pack_all(
                 root,
                 marketplace,
                 versions,
                 repack,
                 scratch=scratch,
-                releases=preview_history(ws, root, plans),
+                releases=releases,
+                pi_sections=pi_sections,
             )
     except (PackError, WorkspaceError) as exc:
         raise workspace.die(exc) from None

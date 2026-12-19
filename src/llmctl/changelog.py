@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from . import release_notes
@@ -26,14 +27,22 @@ from .workspace import Package, WorkspaceError, git
 __all__ = [
     "CHANGELOG",
     "MAX_NOTE_LINES",
+    "PI_CHANGELOG",
     "RELEASES_PER_PLUGIN",
     "Entry",
+    "PiSection",
     "history",
+    "pi_sections",
     "render",
+    "render_pi",
     "write",
+    "write_pi",
 ]
 
 CHANGELOG = "CHANGELOG.md"
+# Pi reads this file from the marketplace root's package, so it sits under pi/,
+# the one directory the Pi package owns beside its agents and extensions.
+PI_CHANGELOG = "pi/CHANGELOG.md"
 # Bounds, so the file stays readable and its size does not grow with history.
 RELEASES_PER_PLUGIN = 8
 MAX_NOTE_LINES = 40
@@ -148,3 +157,132 @@ def render(entries: Sequence[Entry], *, limit: int = RELEASES_PER_PLUGIN) -> str
 
 def write(marketplace: Path, entries: Sequence[Entry]) -> None:
     (marketplace / CHANGELOG).write_text(render(entries), encoding="utf-8")
+
+
+@dataclass(frozen=True, slots=True)
+class _Release:
+    """One plugin release on the timeline: when it was made, and what it is."""
+
+    at: datetime
+    entry: Entry
+    tag: str | None  # None for a release being made, which has no tag yet
+
+
+@dataclass(frozen=True, slots=True)
+class PiSection:
+    """The Pi package at one version, and the plugin releases made while it was there."""
+
+    version: str
+    date: str  # YYYY-MM-DD of the release that reached this version
+    releases: tuple[Entry, ...]
+
+
+# A pending release is the newest thing there is, so it sorts after every tag.
+_PENDING_AT = datetime.max.replace(tzinfo=UTC)
+
+
+def _tagged_releases(repo: Path, packages: Sequence[Package]) -> list[_Release]:
+    names = {package.name for package in packages}
+    listed = git(
+        ["for-each-ref", "refs/tags", "--format=%(refname:short) %(creatordate:iso-strict)"],
+        repo,
+    )
+    releases = []
+    for line in listed.splitlines():
+        tag, _, created = line.partition(" ")
+        name, _, version = tag.partition("@")
+        if name not in names or not version:
+            continue
+        at = datetime.fromisoformat(created)
+        releases.append(_Release(at, Entry(name, version, created[:10], ""), tag))
+    return releases
+
+
+def _timeline(
+    repo: Path, packages: Sequence[Package], pending: Mapping[str, Entry]
+) -> list[_Release]:
+    """Every release, oldest first; releases made at the same moment keep version order."""
+    pending_releases = [_Release(_PENDING_AT, entry, None) for entry in pending.values()]
+    releases = [*_tagged_releases(repo, packages), *pending_releases]
+    return sorted(releases, key=lambda r: (r.at, versionlib.version_key(r.entry.version)))
+
+
+def _sections(timeline: Sequence[_Release]) -> list[list[_Release]]:
+    """Group the timeline into the spans during which the package sat at one version.
+
+    The package carries the newest version any plugin has reached, so a release
+    starts a new span only when it goes above every version before it. A release
+    below that joins the span it was made in, which is the version Pi had then.
+    """
+    spans: list[list[_Release]] = []
+    highest: tuple[int, ...] = ()
+    for release in timeline:
+        key = versionlib.version_key(release.entry.version)
+        if key > highest:
+            highest = key
+            spans.append([])
+        spans[-1].append(release)
+    return spans
+
+
+def _with_notes(repo: Path, packages: Mapping[str, Package], release: _Release) -> Entry:
+    entry = release.entry
+    if release.tag is None:
+        return entry
+    notes = _notes_for(repo, packages[entry.name], release.tag)
+    return Entry(entry.name, entry.version, entry.date, notes)
+
+
+def pi_sections(
+    repo: Path,
+    packages: Sequence[Package],
+    *,
+    pending: Mapping[str, Entry] | None = None,
+    limit: int = RELEASES_PER_PLUGIN,
+) -> list[PiSection]:
+    """The newest `limit` Pi package versions, newest first, with their releases.
+
+    The Pi package's version is the newest any plugin has reached (see
+    `pi_package.write_pi_package`), so this is the same history read as the
+    package's own version over time. Notes are read only for the sections kept.
+    """
+    by_name = {package.name: package for package in packages}
+    spans = _sections(_timeline(repo, packages, pending or {}))[-limit:]
+    return [
+        PiSection(
+            version=span[0].entry.version,
+            date=span[0].entry.date,
+            releases=tuple(_with_notes(repo, by_name, release) for release in reversed(span)),
+        )
+        for span in reversed(spans)
+    ]
+
+
+def render_pi(sections: Sequence[PiSection]) -> str:
+    """The Pi package's changelog: one `## <version>` per section, newest first.
+
+    Pi splits this file on every line that starts with `## `, so the only such
+    lines are the version headings; note headings are demoted beneath them.
+    """
+    out = [
+        "# Changelog",
+        "",
+        "What changed in the marketplace's Pi package, one section per package version, "
+        "newest first. A section lists the plugin releases made while the package was at "
+        "that version, with long notes shortened. Generated by llmctl-pack-marketplace; "
+        "do not edit here.",
+    ]
+    if not sections:
+        out += ["", "No release has been recorded yet."]
+    for section in sections:
+        out += ["", f"## {section.version} ({section.date})"]
+        for entry in section.releases:
+            heading = f"### {entry.name} {entry.version} ({entry.date})"
+            out += ["", heading, "", _demote(_bounded(entry.notes, MAX_NOTE_LINES), 2)]
+    return "\n".join(out).rstrip() + "\n"
+
+
+def write_pi(marketplace: Path, sections: Sequence[PiSection]) -> None:
+    target = marketplace / PI_CHANGELOG
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(render_pi(sections), encoding="utf-8")
