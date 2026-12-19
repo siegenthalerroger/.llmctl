@@ -55,7 +55,7 @@ When the agent runs as a subagent, include the repository's instruction files (`
 
 **Type:** String. **Required:** No. **Cloud agent; not authored here.**
 
-`"vscode"` or `"github-copilot"`; unset means both. The cloud agent hides an agent whose `target` is `vscode`, and VS Code reads the key only to pick the schema it validates the file against. The Copilot CLI does not read it and the packer drops it. Leave it unset; the frontmatter gate refuses `vscode`, which named the deprecated Local harness.
+`"vscode"` or `"github-copilot"`; unset means both. The cloud agent hides an agent whose `target` is `vscode`, and VS Code reads the key only to pick the schema it validates the file against. The Copilot CLI does not read it and the packer drops it. Leave it unset; the frontmatter gate refuses `vscode`.
 
 ### Invocation
 
@@ -75,7 +75,7 @@ Use exactly these forms; never write a default value, and never set `disable-mod
 
 The subagents this agent hands work to, by their `name`. No harness reads it: VS Code's Copilot harness rejects it. A non-empty list tells the packer the agent delegates on purpose, so its Copilot copy keeps the `agent` tool group even when editing or the shell is denied ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)). Write it only for that.
 
-`handoffs` and `argument-hint` were agent keys of VS Code's Local harness, which is deprecated and "will be removed by February 2027" ([agent harnesses](https://code.visualstudio.com/docs/agents/run/agent-harnesses)); no other target reads them on an agent, and the frontmatter gate refuses them. Name the agent the user should select next in the body instead.
+No target reads `handoffs` or `argument-hint` on an agent, and the frontmatter gate refuses them. Name the agent the user should select next in the body instead.
 
 ### `license`
 

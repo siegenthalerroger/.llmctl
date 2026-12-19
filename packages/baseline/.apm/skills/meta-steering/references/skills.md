@@ -54,7 +54,7 @@ Common conventions include:
 | Location                         | Meaning                        |
 | -------------------------------- | ------------------------------ |
 | `.agents/skills/<skill-name>/`   | Client-agnostic project folder (Codex, VS Code, Copilot CLI); the convention most clients scan, though the spec mandates no location |
-| `.claude/skills/<skill-name>/`   | Claude Code project folder; the Copilot CLI also reads it, VS Code only in its Claude and deprecated Local harnesses |
+| `.claude/skills/<skill-name>/`   | Claude Code project folder; the Copilot CLI also reads it |
 | `~/.agents/skills/<skill-name>/` | User-level folder (Codex, VS Code, Copilot CLI) |
 
 Each skill **must** have its own subdirectory containing at minimum a `SKILL.md` file.

@@ -33,7 +33,7 @@ Exposed tool count is not free: irrelevant tools degrade selection even when the
 
 ## APM-First Rule
 
-This repo deploys via APM. **Declare each MCP server once in the owning package's `apm.yml` under `dependencies.mcp` and let APM translate it into every target's native config on deploy.** Do not hand-maintain per-target files (`.vscode/mcp.json`, `.mcp.json`, `.codex/config.toml`) — those are machine-generated output, not source.
+This repo deploys via APM. **Declare each MCP server once in the owning package's `apm.yml` under `dependencies.mcp` and let APM translate it into every target's native config on deploy.** Do not hand-maintain per-target files (`.mcp.json`, `.codex/config.toml`) — those are machine-generated output, not source.
 
 ```yaml
 # apm.yml
@@ -74,7 +74,7 @@ In native VS Code / Claude `mcp.json` the equivalent discriminator is the `type`
 
 One concept, several destinations. APM normalizes the key and format differences — they matter only when reading generated output or configuring a tool by hand. The file-by-file matrix and native examples are in [mcp-configuration.md](./mcp-configuration.md#config-matrix).
 
-The load-bearing trap: **the root key follows the file, not the harness.** `.vscode/mcp.json` (the editor-managed format of VS Code's deprecated Local harness) uses `servers`; `.mcp.json` (which VS Code also reads), `~/.claude.json` and the Copilot files use `mcpServers`; Codex uses TOML tables.
+Every JSON target (`.mcp.json`, which VS Code also reads, `~/.claude.json` and the Copilot files) uses the `mcpServers` root key; Codex uses TOML tables.
 
 ## Secrets and Environment Variables
 
@@ -109,9 +109,8 @@ The load-bearing trap: **the root key follows the file, not the harness.** `.vsc
 ## Anti-Patterns
 
 - Committing plaintext secrets, or baking a token into a `url`.
-- Hand-maintaining `.vscode/mcp.json` / `.mcp.json` instead of `apm.yml` (drift and double source of truth).
+- Hand-maintaining `.mcp.json` instead of `apm.yml` (drift and double source of truth).
 - Adding a server "just in case" with no agent or task that uses it.
 - Adding a server that pushes total exposed tool count past what the model can discriminate, or restating its tool schemas in steering prose instead of letting the schema/annotations speak.
-- Using the wrong root key for the file — `mcpServers` in `.vscode/mcp.json`, or `servers` in `.mcp.json` (silently ignored).
+- Using a root key other than `mcpServers` in a JSON target, such as the `servers` of VS Code's `.vscode/mcp.json` (silently ignored).
 - Pinning `@latest` for a server whose behavior you depend on, then being surprised by a breaking change.
-- Relying on `${input:...}` for servers that must work in Claude Code or Codex (not portable).

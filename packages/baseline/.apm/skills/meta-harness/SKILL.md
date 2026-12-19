@@ -71,18 +71,18 @@ Do not use a hook to steer behaviour, and do not add an MCP server for a capabil
 | Authoring | Read |
 |---|---|
 | `*.hook.json`, `hooks:` frontmatter, `.apm/hooks/`, `settings.json` | [hooks.md](./references/hooks.md) |
-| `dependencies.mcp` in `apm.yml`, `.mcp.json`, `.vscode/mcp.json`, `.codex/config.toml` | [mcp.md](./references/mcp.md), then [mcp-configuration.md](./references/mcp-configuration.md) for the full per-tool schema matrix |
+| `dependencies.mcp` in `apm.yml`, `.mcp.json`, `.codex/config.toml` | [mcp.md](./references/mcp.md), then [mcp-configuration.md](./references/mcp-configuration.md) for the full per-tool schema matrix |
 | `plugin.json`, bundle layout, marketplace entries | [plugins.md](./references/plugins.md) |
 
 ## 3) APM-first — one declaration, every target
 
 This repo deploys via APM. **Declare each MCP server once in `apm.yml` under `dependencies.mcp`, and author hooks once in `.apm/hooks/`.** APM translates both into every target's native config on deploy.
 
-Per-target files are machine-generated output, not source. Never hand-maintain `.vscode/mcp.json`, `.mcp.json`, `.github/mcp.json`, `~/.copilot/mcp-config.json`, or `.codex/config.toml` — editing them creates a second source of truth that silently drifts.
+Per-target files are machine-generated output, not source. Never hand-maintain `.mcp.json`, `.github/mcp.json`, `~/.copilot/mcp-config.json`, or `.codex/config.toml` — editing them creates a second source of truth that silently drifts.
 
 **APM translates steering frontmatter too, and lossily.** Agents and skills reach Claude and Copilot verbatim; prompts deployed as Claude commands keep only the keys APM allows, inline `hooks` excluded; Claude rules get `paths` rebuilt from `applyTo`; Codex gets TOML agents and no prompts. A dropped-keys warning describes the deployer, not the authoring standard: author against the harness spec and see [meta-steering's deploy matrix](../meta-steering/references/frontmatter-deploy.md).
 
-The load-bearing trap when reading generated output: **`.vscode/mcp.json` uses the `servers` root key; `.mcp.json` and the other JSON targets use `mcpServers`.** VS Code also reads a workspace-root `.mcp.json` with `mcpServers`, so the key follows the file, not the harness. Wrong key means the config is silently ignored. The per-file matrix is in [mcp-configuration.md](./references/mcp-configuration.md#config-matrix).
+When reading generated output: every JSON target (`.mcp.json`, `.github/mcp.json`, `~/.copilot/mcp-config.json`, `~/.claude.json`) uses the `mcpServers` root key, and Codex uses TOML tables. A config under another root key is silently ignored. The per-file matrix is in [mcp-configuration.md](./references/mcp-configuration.md#config-matrix).
 
 > **Verify the deploy.** APM's MCP support is still maturing and behavior varies by target and scope. Inspect generated files for the intended deployment scope, then verify native discovery, hook trust and rejection behavior before relying on enforcement. A successful install alone does not establish runtime behavior.
 
