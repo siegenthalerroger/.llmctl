@@ -11,14 +11,13 @@ The same MCP server can be described once in `apm.yml` and deployed to every too
 | Tool | File | Scope | Format | Root key |
 |---|---|---|---|---|
 | **APM** (source of truth) | `apm.yml` | package | YAML | `dependencies.mcp` (list) |
-| **VS Code Copilot** (native) | workspace-root `.mcp.json` (project) · `~/.copilot/mcp-config.json` or `$COPILOT_HOME/mcp-config.json` (user) | project / user | JSON | `mcpServers` |
 | **Claude Code** | `.mcp.json` (project) · `~/.claude.json` (user) | project / user | JSON | `mcpServers` |
-| **Copilot CLI** | `.mcp.json` (project, shared with Claude Code, as APM writes it) and `.github/mcp.json`, both read from the working directory up to the Git root in a trusted folder · `~/.copilot/mcp-config.json` (user). It does not read `.vscode/mcp.json` | project / user | JSON | `mcpServers` |
+| **Copilot CLI** | `.mcp.json` (project, shared with Claude Code, as APM writes it) and `.github/mcp.json`, both read from the working directory up to the Git root in a trusted folder · `~/.copilot/mcp-config.json` (user) | project / user | JSON | `mcpServers` |
 | **OpenAI Codex CLI** | `.codex/config.toml` (project) · `~/.codex/config.toml` (user) | project / user | TOML | `[mcp_servers.<name>]` |
 
-Sources: [VS Code MCP](https://code.visualstudio.com/docs/agent-customization/mcp-servers), [Claude Code MCP](https://code.claude.com/docs/en/mcp), [Codex CLI MCP](https://learn.chatgpt.com/docs/extend/mcp), [APM MCP guide](https://microsoft.github.io/apm/consumer/install-mcp-servers/), [APM MCP as a primitive](https://microsoft.github.io/apm/producer/write-primitives/).
+Sources: [Claude Code MCP](https://code.claude.com/docs/en/mcp), [Codex CLI MCP](https://learn.chatgpt.com/docs/extend/mcp), [APM MCP guide](https://microsoft.github.io/apm/consumer/install-mcp-servers/), [APM MCP as a primitive](https://microsoft.github.io/apm/producer/write-primitives/).
 
-> **One root key for JSON, tables for TOML:** every `.mcp.json`, `~/.claude.json` and the Copilot files use `mcpServers`; Codex uses TOML tables `[mcp_servers.<name>]`. A correct config under the wrong key is silently ignored. VS Code's editor-managed `.vscode/mcp.json` (root key `servers`) is not a target: APM writes none and a Copilot session does not read it.
+> **One root key for JSON, tables for TOML:** every `.mcp.json`, `~/.claude.json` and the Copilot files use `mcpServers`; Codex uses TOML tables `[mcp_servers.<name>]`. A correct config under the wrong key is silently ignored.
 
 ## APM Source Form (`apm.yml`)
 
@@ -104,7 +103,7 @@ The only acceptable secret form in a tracked file is a placeholder. But the plac
 |---|---|---|
 | `apm.yml` (source) | `${VAR}` | APM on `apm install`, per target — see the list below the table. **Inspect the output.** |
 | Claude Code `.mcp.json` | `${VAR}`, `${VAR:-default}` | Claude Code, from its own process env at launch. Expandable in `command`/`args`/`env`/`url`/`headers`. **Unset + no default → a warning in `claude mcp list` / `/mcp`, and the server loads with the literal `${VAR}` text.** |
-| VS Code portable files (`.mcp.json`, `mcp-config.json`) | `${NAME}`, `${NAME:-default}` | In `command`, `args` and `env` for stdio, in header values for HTTP. The braced form only: a bare `$NAME` is literal text. Editor-only fields (`inputs`, `envFile`, `dev`, `sandboxEnabled`) do not belong in a portable file. |
+| Copilot CLI `.mcp.json`, `mcp-config.json` | `${NAME}`, `${NAME:-default}` | In `command`, `args` and `env` for stdio, in header values for HTTP. The braced form only: a bare `$NAME` is literal text. |
 | Codex `config.toml` | no placeholder syntax documented; name the variable instead (`bearer_token_env_var`, `env_http_headers`, `env_vars`) | Codex, from its process env at server start. |
 
 What APM 1.0.0 writes from a `${VAR}` placeholder (it never shell-expands one), verified 2026-11-30 on 0.39.2, re-checked for user scope on 0.40.3 on 2026-12-14 and for both scopes on 1.0.0 on 2026-12-19:

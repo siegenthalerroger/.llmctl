@@ -64,7 +64,7 @@ For longer prompts, order sections by priority so truncation or skimming loses t
 
 ## Frontmatter Fields
 
-**Copilot authoring baseline: CLI.** New Copilot workflows use skills. VS Code's Copilot harness loads no `*.prompt.md` file; VS Code's migration turns one into a skill with `disable-model-invocation: true` ([migrate customizations](https://code.visualstudio.com/docs/agent-customization/migrate-customizations)). Prompts reach Claude Code as commands, the Copilot CLI through the `claude` target's `.claude/commands/` output, and Pi as prompt templates. Per-target validity and survival: [runtime matrix](./frontmatter-deploy.md#the-matrix).
+**Copilot authoring baseline: CLI.** New Copilot workflows use skills. Prompts reach Claude Code as commands, the Copilot CLI through the `claude` target's `.claude/commands/` output, and Pi as prompt templates. Per-target validity and survival: [runtime matrix](./frontmatter-deploy.md#the-matrix).
 
 Every prompt file carries YAML frontmatter with the following fields:
 
@@ -214,7 +214,6 @@ Literal scoping, the consistency pass, explicit hard requirements, and positive-
 
 ## Additional Resources
 
-- [Prompt File Format (VS Code)](https://code.visualstudio.com/docs/agent-customization/prompt-files#_prompt-file-reference)
 - [Custom commands (Claude Code)](https://code.claude.com/docs/en/skills): documented on the skills page since the slash-commands page was folded into it; a file in `.claude/commands/` "is the older format and still works" and "supports the same frontmatter except `name` and `paths`"
 - [APM Prompts](https://microsoft.github.io/apm/producer/write-primitives/): the frontmatter keys APM preserves, and the per-target command output
 - [frontmatter-deploy.md](./frontmatter-deploy.md): per-target validity and APM survival for every type

@@ -41,12 +41,12 @@ The complete seven-way table — skill, instruction, prompt, agent, hook, MCP se
 
 The markdown body is shared; activation fields differ. Per-target validity and survival are owned by [the runtime matrix](./frontmatter-deploy.md#the-matrix).
 
-- **Write both `applyTo` and `paths` with equivalent scope.** Outside APM neither substitutes for the other. Under APM, `applyTo` is the source of both: APM generates Claude's `paths` from `applyTo` alone, overwrites any authored `paths`, and drops every other key. An instruction with `paths` but no `applyTo` deploys with **no frontmatter and becomes always-on** in Claude Code. Keep `paths` anyway: it is the valid key for Claude Code's native `.claude/rules/` and for VS Code's reading of that directory.
-- **`applyTo` syntax**: one string, comma-separated for several globs (`"**/*.ts, **/*.tsx"`). GitHub, the CLI and VS Code all document the comma form (VS Code: "One or more comma-separated glob patterns"). Do not write a YAML list. `paths` accepts a list or a comma-separated string.
-- **Claude Code loads a path-scoped rule lazily**, "when Claude uses the Read, Write, or Edit tool on a matching file", or views one with a Bash command that counts as a read (`cat` or `head` on a single file). `applyTo: "**"` therefore means "after the first file is touched", not always-on. The only unconditional Claude rule APM produces is one without `applyTo`, which VS Code and the CLI then do not auto-apply; put always-on Copilot content in `.github/copilot-instructions.md` or `AGENTS.md`.
+- **Write both `applyTo` and `paths` with equivalent scope.** Outside APM neither substitutes for the other. Under APM, `applyTo` is the source of both: APM generates Claude's `paths` from `applyTo` alone, overwrites any authored `paths`, and drops every other key. An instruction with `paths` but no `applyTo` deploys with **no frontmatter and becomes always-on** in Claude Code. Keep `paths` anyway: it is the valid key for Claude Code's native `.claude/rules/` and for the Copilot CLI's reading of that directory.
+- **`applyTo` syntax**: one string, comma-separated for several globs (`"**/*.ts, **/*.tsx"`). GitHub and the CLI document the comma form. Do not write a YAML list. `paths` accepts a list or a comma-separated string.
+- **Claude Code loads a path-scoped rule lazily**, "when Claude uses the Read, Write, or Edit tool on a matching file", or views one with a Bash command that counts as a read (`cat` or `head` on a single file). `applyTo: "**"` therefore means "after the first file is touched", not always-on. The only unconditional Claude rule APM produces is one without `applyTo`, which the Copilot CLI then does not auto-apply; put always-on Copilot content in `.github/copilot-instructions.md` or `AGENTS.md`.
 - **`excludeAgent`** (`code-review` / `cloud-agent`) is documented by GitHub and on the CLI page; `code-review` names a non-CLI agent, but the CLI also ignores a file with `excludeAgent: "cloud-agent"`, so that value removes the file from CLI sessions too.
 - **Codex**: instructions are not installed. `apm compile` folds them into `AGENTS.md`, which has no frontmatter; scoping degrades to a "Files matching" heading and directory placement.
-- **Duplicate discovery**: VS Code reads both `.github/instructions/` and `.claude/rules/`; Claude Code and the CLI also read `AGENTS.md`. Expect the same rule to arrive twice in a dual deploy.
+- **Duplicate discovery**: The Copilot CLI reads both `.github/instructions/` and `.claude/rules/`; Claude Code and the CLI also read `AGENTS.md`. Expect the same rule to arrive twice in a dual deploy.
 
 ## Loading Skills via Instructions
 
@@ -90,7 +90,7 @@ paths: ["**/*.py"]
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `name` | Yes (repo convention) | Display name. VS Code defaults it to the filename |
+| `name` | Yes (repo convention) | Display name |
 | `description` | Yes (repo convention) | WHAT the rules cover, then WHEN they apply, front-loaded with the terms a user would say. No target reads it for discovery; it is metadata |
 | `applyTo` | Conditional | Copilot glob string for path-based activation; APM's source for Claude `paths` |
 | `paths` | Conditional | Claude Code glob list, aligned with `applyTo` |
@@ -260,7 +260,6 @@ Write good components. Follow best practices. Keep them clean.
 - [frontmatter-deploy.md](./frontmatter-deploy.md) — per-target validity and APM survival for every type
 - [agents.md convention](https://agents.md/)
 - [netresearch/agent-rules-skill](https://github.com/netresearch/agent-rules-skill) — script-driven AGENTS.md generator; source for the bootstrap procedure above
-- [Custom Instructions Documentation](https://code.visualstudio.com/docs/agent-customization/custom-instructions)
 - [Memory and Root Context Files](https://code.claude.com/docs/en/memory)
 - [Awesome Copilot Instructions Collection](https://github.com/github/awesome-copilot/tree/main/instructions)
 - [Repository Instructions](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions)

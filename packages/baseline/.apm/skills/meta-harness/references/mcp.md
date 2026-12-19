@@ -2,14 +2,14 @@
 
 **Contents:** [When to Use MCP](#when-to-use-mcp) · [APM-First Rule](#apm-first-rule) · [Transports](#transports) · [Cross-Tool Config Surface](#cross-tool-config-surface) · [Secrets and Environment Variables](#secrets-and-environment-variables) · [Quality Checklist](#quality-checklist) · [Anti-Patterns](#anti-patterns)
 
-Guidance for configuring Model Context Protocol (MCP) servers across Claude Code, VS Code Copilot, OpenAI Codex CLI, and APM-managed packages.
+Guidance for configuring Model Context Protocol (MCP) servers across Claude Code, Copilot CLI, OpenAI Codex CLI, and APM-managed packages.
 
 > [!IMPORTANT]
 > MCP servers add **external capabilities** (tools, resources, prompts) to an agent.
 > Use instructions and skills for behavior steering, and use hooks for deterministic lifecycle automation.
 
 For exhaustive per-tool schemas and the full config matrix, see [mcp-configuration.md](./mcp-configuration.md). For authoritative format details, consult:
-- VS Code Copilot: [MCP servers](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
+- Copilot CLI: [Add MCP servers](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers)
 - Claude Code: [MCP](https://code.claude.com/docs/en/mcp)
 - OpenAI Codex CLI: [MCP](https://learn.chatgpt.com/docs/extend/mcp)
 - APM: [MCP servers guide](https://microsoft.github.io/apm/consumer/install-mcp-servers/), [MCP as a primitive](https://microsoft.github.io/apm/producer/write-primitives/)
@@ -68,13 +68,13 @@ Pick the transport from how the server runs, not from the tool:
 
 `sse` is deprecated: Claude Code documents it as deprecated in favour of HTTP, Codex does not support it, and APM (0.39.2 to 1.0.0) skips an SSE server for the Codex target with a warning and deploys the rest. Use `http` whenever the server offers it.
 
-In native VS Code / Claude `mcp.json` the equivalent discriminator is the `type` field. In `apm.yml`, `transport` is required on a self-defined (`registry: false`) server — APM rejects the entry without it (`type` is accepted as a legacy alias); APM infers it only for the `apm install --mcp` CLI flags.
+In a native `.mcp.json` the equivalent discriminator is the `type` field. In `apm.yml`, `transport` is required on a self-defined (`registry: false`) server — APM rejects the entry without it (`type` is accepted as a legacy alias); APM infers it only for the `apm install --mcp` CLI flags.
 
 ## Cross-Tool Config Surface
 
 One concept, several destinations. APM normalizes the key and format differences — they matter only when reading generated output or configuring a tool by hand. The file-by-file matrix and native examples are in [mcp-configuration.md](./mcp-configuration.md#config-matrix).
 
-Every JSON target (`.mcp.json`, which VS Code also reads, `~/.claude.json` and the Copilot files) uses the `mcpServers` root key; Codex uses TOML tables.
+Every JSON target (`.mcp.json`, `~/.claude.json` and the Copilot files) uses the `mcpServers` root key; Codex uses TOML tables.
 
 ## Secrets and Environment Variables
 
@@ -112,5 +112,5 @@ Every JSON target (`.mcp.json`, which VS Code also reads, `~/.claude.json` and t
 - Hand-maintaining `.mcp.json` instead of `apm.yml` (drift and double source of truth).
 - Adding a server "just in case" with no agent or task that uses it.
 - Adding a server that pushes total exposed tool count past what the model can discriminate, or restating its tool schemas in steering prose instead of letting the schema/annotations speak.
-- Using a root key other than `mcpServers` in a JSON target, such as the `servers` of VS Code's `.vscode/mcp.json` (silently ignored).
+- Using a root key other than `mcpServers` in a JSON target (silently ignored).
 - Pinning `@latest` for a server whose behavior you depend on, then being surprised by a breaking change.

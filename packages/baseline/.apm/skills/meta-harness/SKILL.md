@@ -7,15 +7,12 @@ metadata:
       # Hooks — *.hook.json, hooks: frontmatter
       - "https://code.claude.com/docs/en/hooks"
       - "https://code.claude.com/docs/en/hooks-guide"
-      - "https://code.visualstudio.com/docs/agent-customization/hooks"
       - "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks"
       - "https://docs.github.com/en/copilot/reference/hooks-reference"
       - "https://learn.chatgpt.com/docs/hooks"
       - "https://microsoft.github.io/apm/producer/write-primitives/"
       # MCP servers — apm.yml dependencies.mcp, per-target mcp.json
       - "https://code.claude.com/docs/en/mcp"
-      - "https://code.visualstudio.com/docs/agent-customization/mcp-servers"
-      - "https://code.visualstudio.com/docs/agents/reference/mcp-configuration"
       - "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers"
       - "https://learn.chatgpt.com/docs/extend/mcp"
       - "https://microsoft.github.io/apm/consumer/install-mcp-servers/"
@@ -24,8 +21,6 @@ metadata:
       - "https://code.claude.com/docs/en/plugins/overview"
       - "https://code.claude.com/docs/en/plugins/manifest-reference"
       - "https://code.claude.com/docs/en/plugins/components"
-      - "https://code.visualstudio.com/docs/agent-customization/agent-plugins"
-      - "https://code.visualstudio.com/docs/agents/reference/agent-plugin-reference"
       - "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference"
       - "https://docs.github.com/en/copilot/reference/plugin-and-marketplace-reference"
       - "https://agent-plugins.org/specification"
@@ -111,7 +106,7 @@ Both MCP servers and plugin bundles spend a budget belonging to the consumer, no
 
 **Bundles carry a copy per harness.** On top of APM's Claude bundle, the packer (`llmctl-pack-marketplace`) renders each agent for Copilot CLI and Pi (and a Codex role file no build reads yet), so agent `model`, effort and tool restriction work beyond Claude. What each copy contains: [bundle renderings](../meta-steering/references/frontmatter-deploy.md#bundle-renderings). Pi has no hooks, MCP declaration or instruction files in a package, so the packer generates one extension per bundle that carries all three; a hook it cannot run faithfully stops the pack ([hooks.md](./references/hooks.md#pi-through-the-marketplace-extension)).
 
-**Copilot authoring baseline.** In this repo the APM canonical hook form in `.apm/hooks/` is the source for every target, Copilot included. The Copilot CLI hook and plugin contracts are the baseline only when hand-authoring Copilot config outside APM; keep VS Code and cloud differences as compatibility notes.
+**Copilot authoring baseline.** In this repo the APM canonical hook form in `.apm/hooks/` is the source for every target, Copilot included. The Copilot CLI hook and plugin contracts are the baseline only when hand-authoring Copilot config outside APM; keep cloud differences as compatibility notes.
 
 **Plugin installation is code execution.** Hooks and MCP servers in a bundle run arbitrary commands — review them as a trust boundary, not as metadata import.
 
@@ -120,6 +115,6 @@ Both MCP servers and plugin bundles spend a budget belonging to the consumer, no
 - [hooks.md](./references/hooks.md) · [mcp.md](./references/mcp.md) · [plugins.md](./references/plugins.md) — the per-type guides
 - [mcp-configuration.md](./references/mcp-configuration.md) — full per-tool MCP schema matrix
 - [`meta-steering`](../meta-steering/SKILL.md) — skills, agents, instructions, prompts, and the full type-selection table
-- **Hooks** — [Claude Code](https://code.claude.com/docs/en/hooks) · [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks) · [VS Code](https://code.visualstudio.com/docs/agent-customization/hooks) · [Codex](https://learn.chatgpt.com/docs/hooks) · [APM hooks and commands](https://microsoft.github.io/apm/producer/write-primitives/)
-- **MCP servers** — [Claude Code](https://code.claude.com/docs/en/mcp) · [VS Code](https://code.visualstudio.com/docs/agent-customization/mcp-servers) · [Codex](https://learn.chatgpt.com/docs/extend/mcp) · [APM MCP guide](https://microsoft.github.io/apm/consumer/install-mcp-servers/)
-- **Plugins and packaging** — [Claude plugins reference](https://code.claude.com/docs/en/plugins/manifest-reference) · [Claude marketplaces](https://code.claude.com/docs/en/plugins/create-marketplace) · [VS Code agent plugins](https://code.visualstudio.com/docs/agent-customization/agent-plugins) · [APM pack a bundle](https://microsoft.github.io/apm/producer/build-a-plugin/)
+- **Hooks** — [Claude Code](https://code.claude.com/docs/en/hooks) · [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks) · [Codex](https://learn.chatgpt.com/docs/hooks) · [APM hooks and commands](https://microsoft.github.io/apm/producer/write-primitives/)
+- **MCP servers** — [Claude Code](https://code.claude.com/docs/en/mcp) · [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) · [Codex](https://learn.chatgpt.com/docs/extend/mcp) · [APM MCP guide](https://microsoft.github.io/apm/consumer/install-mcp-servers/)
+- **Plugins and packaging** — [Claude plugins reference](https://code.claude.com/docs/en/plugins/manifest-reference) · [Claude marketplaces](https://code.claude.com/docs/en/plugins/create-marketplace) · [APM pack a bundle](https://microsoft.github.io/apm/producer/build-a-plugin/)

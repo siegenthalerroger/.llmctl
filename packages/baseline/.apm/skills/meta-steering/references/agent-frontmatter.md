@@ -14,7 +14,7 @@ Routing text, not a capability summary. Shape and length: [agent-guide.md, Descr
 
 ### `name`
 
-**Type:** String. **Required:** by Claude Code; optional on Copilot CLI, VS Code and cloud (defaults to the filename).
+**Type:** String. **Required:** by Claude Code; optional on Copilot CLI and cloud (defaults to the filename).
 
 Claude Code uses `name` as the agent's **unique identifier** (hooks receive it as `agent_type`, and a name containing `:` is not loaded). Copilot runtimes show it as the display name. Keep it unique, stable and free of `:`; `agents:` lists and delegation prompts refer to it.
 
@@ -55,11 +55,11 @@ When the agent runs as a subagent, include the repository's instruction files (`
 
 **Type:** String. **Required:** No. **Cloud agent; not authored here.**
 
-`"vscode"` or `"github-copilot"`; unset means both. The cloud agent hides an agent whose `target` is `vscode`, and VS Code reads the key only to pick the schema it validates the file against. The Copilot CLI does not read it and the packer drops it. Leave it unset; the frontmatter gate refuses `vscode`.
+`"vscode"` or `"github-copilot"`; unset means both. The cloud agent hides an agent whose `target` is `vscode`. The Copilot CLI does not read it and the packer drops it. Leave it unset; the frontmatter gate refuses `vscode`.
 
 ### Invocation
 
-`infer`, `user-invocable` and `disable-model-invocation`, all booleans, decide who may start an agent. Copilot CLI reads `infer` (default `true`, auto-delegation by the main agent); VS Code and the cloud agent read the other two (`user-invocable`, default `true`, the agent picker; `disable-model-invocation`, default `false`, delegation by other agents). The cloud reference calls `infer` retired and VS Code deprecated, but the CLI still documents it, so a manual-only agent needs both spellings. Claude Code has no subagent equivalent: state the intent in the description.
+`infer`, `user-invocable` and `disable-model-invocation`, all booleans, decide who may start an agent. Copilot CLI reads `infer` (default `true`, auto-delegation by the main agent); the cloud agent reads the other two (`user-invocable`, default `true`, the agent picker; `disable-model-invocation`, default `false`, delegation by other agents). The cloud reference calls `infer` retired, but the CLI still documents it, so a manual-only agent needs both spellings. Claude Code has no subagent equivalent: state the intent in the description.
 
 | Intent | Write | Agents |
 |---|---|---|
@@ -67,13 +67,13 @@ When the agent runs as a subagent, include the repository's instruction files (`
 | Delegation only | `user-invocable: false` | the executors, Explore, Code Reviewer |
 | Picker only (user-selected) | `infer: false` and `disable-model-invocation: true` | Plan, Meta Updater |
 
-Use exactly these forms; never write a default value, and never set `disable-model-invocation` on an agent other agents delegate to. Copilot CLI has no key hiding an agent from `--agent`, so "delegation only" holds on VS Code and the cloud agent alone. The packer keeps all three keys in the Copilot copy; no other harness reads them.
+Use exactly these forms; never write a default value, and never set `disable-model-invocation` on an agent other agents delegate to. Copilot CLI has no key hiding an agent from `--agent`, so "delegation only" holds on the cloud agent alone. The packer keeps all three keys in the Copilot copy; no other harness reads them.
 
 ### `agents`
 
 **Type:** Array of strings. **Required:** No. **Read by the packer only.**
 
-The subagents this agent hands work to, by their `name`. No harness reads it: VS Code's Copilot harness rejects it. A non-empty list tells the packer the agent delegates on purpose, so its Copilot copy keeps the `agent` tool group even when editing or the shell is denied ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)). Write it only for that.
+The subagents this agent hands work to, by their `name`. No harness reads it. A non-empty list tells the packer the agent delegates on purpose, so its Copilot copy keeps the `agent` tool group even when editing or the shell is denied ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)). Write it only for that.
 
 No target reads `handoffs` or `argument-hint` on an agent, and the frontmatter gate refuses them. Name the agent the user should select next in the body instead.
 
@@ -145,7 +145,7 @@ disallowedTools: Edit, Write, NotebookEdit  # read-only agent
 
 ### `hooks`
 
-**Type:** Object. Lifecycle hooks scoped to the subagent. VS Code's Copilot harness and the Copilot CLI read an agent-scoped `hooks:` in Copilot's schema. See the `meta-harness` skill.
+**Type:** Object. Lifecycle hooks scoped to the subagent. The Copilot CLI reads an agent-scoped `hooks:` in Copilot's schema. See the `meta-harness` skill.
 
 ### `mcpServers`
 
@@ -202,7 +202,7 @@ metadata:
   provenance:
     authoritativeSpec:
       - "https://code.claude.com/docs/en/sub-agents"
-      - "https://code.visualstudio.com/docs/agent-customization/custom-agents"
+      - "https://docs.github.com/en/copilot/reference/custom-agents-configuration"
   modelProfile:
     specialisation: REASONING
     cost: MEDIUM

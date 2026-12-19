@@ -2,7 +2,7 @@
 
 **Contents:** [When to Use Hooks](#when-to-use-hooks) · [Cross-Tool Compatibility](#cross-tool-compatibility) · [Lifecycle Events](#lifecycle-events) · [Hook Configuration](#hook-configuration) · [File Layout](#file-layout) · [Common Patterns](#common-patterns) · [Quality Checklist](#quality-checklist) · [Anti-Patterns](#anti-patterns)
 
-Guidance for creating reliable lifecycle hooks across Claude Code, Codex, Copilot CLI, VS Code Copilot, and APM-managed packages. In this repo the APM canonical form in `.apm/hooks/` is the source for every target; the native schemas below matter when reading generated output or hand-authoring outside APM.
+Guidance for creating reliable lifecycle hooks across Claude Code, Codex, Copilot CLI, and APM-managed packages. In this repo the APM canonical form in `.apm/hooks/` is the source for every target; the native schemas below matter when reading generated output or hand-authoring outside APM.
 
 > [!IMPORTANT]
 > Hooks attach automation to lifecycle events. Use deterministic handlers for hard checks; model-based handlers do not provide deterministic decisions.
@@ -13,7 +13,6 @@ For full event schemas and platform-specific JSON contracts, consult the authori
 - Codex: [Hooks reference](https://learn.chatgpt.com/docs/hooks)
 - Copilot CLI: [Use hooks](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-hooks)
 - Copilot decisions and failures: [Hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference)
-- VS Code Copilot: [Agent hooks](https://code.visualstudio.com/docs/agent-customization/hooks)
 - APM: [Hooks and commands](https://microsoft.github.io/apm/producer/write-primitives/)
 
 ## When to Use Hooks
@@ -41,8 +40,7 @@ Hooks vs instructions vs skills vs MCP/plugins: the complete seven-way table is 
 | Claude Code | `hooks` in settings, plugin `hooks/hooks.json`, `hooks:` in skill or agent frontmatter | `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json`, managed policy, plugins, per-skill/agent | JSON/YAML |
 | Codex | `hooks.json`, inline `[hooks]` config, or plugin hooks | `~/.codex/` and `<repo>/.codex/` (`hooks.json`, `config.toml`), installed plugins; non-managed definitions require trust | JSON/TOML |
 | Copilot CLI | `version: 1`; camelCase events with camelCase fields, or PascalCase events with snake_case fields | `.github/hooks/*.json`, `~/.copilot/hooks/*.json`, `.github/copilot/settings.json`, **`.claude/settings.json`** (+ `.local.json` variants), `~/.copilot/settings.json`, policy dirs; loaded at startup | JSON |
-| VS Code Copilot | The Copilot CLI's format, in the Copilot harness | `.github/hooks/*.json`, `~/.copilot/hooks/` (or `$COPILOT_HOME/hooks/`), `.github/copilot/settings.json` (+ `.local.json`), `~/.copilot/settings.json`, repository `.claude/settings.json` (+ `.local.json`), plugins | JSON |
-| VS Code Copilot, Copilot CLI | `hooks:` in agent frontmatter | Travels with the agent file; VS Code's Copilot harness, plugin agents included; Copilot CLI since 1.0.97 (`command` and `http` hooks) | YAML/JSON |
+| Copilot CLI | `hooks:` in agent frontmatter | Travels with the agent file, plugin agents included; since 1.0.97 (`command` and `http` hooks) | YAML/JSON |
 | APM | `.apm/hooks/*.json` | Package-level | JSON |
 
 ### Compatibility Notes
@@ -108,7 +106,6 @@ Prefer specific matchers over wildcard `*`.
 
 Tool names differ per harness (Codex reports every edit as `apply_patch`), so list each target's names in the matcher and filter by tool name in the script as well: a route that drops the matcher runs the hook on every tool.
 
-VS Code's Copilot harness follows the Copilot hook rules ([VS Code hooks](https://code.visualstudio.com/docs/agent-customization/hooks)).
 
 ### Command Specification
 

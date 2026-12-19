@@ -35,7 +35,7 @@ One `*.agent.md` serves every target, so every key reaches every Copilot runtime
 ### Shared fields
 
 - `description`: required everywhere; routing text for both.
-- `name`: shared key, different role. Claude Code uses it as the **unique identifier** ("Hooks receive this value as `agent_type`"; it cannot contain `:`). Copilot CLI and VS Code use it as a display name that defaults to the filename. Keep it unique and stable; renaming it breaks every `agents:` list and delegation prompt that names it.
+- `name`: shared key, different role. Claude Code uses it as the **unique identifier** ("Hooks receive this value as `agent_type`"; it cannot contain `:`). Copilot CLI uses it as a display name that defaults to the filename. Keep it unique and stable; renaming it breaks every `agents:` list and delegation prompt that names it.
 - Markdown body: the system prompt on every target; Codex receives it as `developer_instructions`.
 
 ### Tool-specific fields
@@ -45,13 +45,13 @@ One `*.agent.md` serves every target, so every key reaches every Copilot runtime
 **Copilot CLI contract** (what CLI 1.0.117 reads when run, which differs from its reference table): required `description`; optional `name`, `include-custom-instructions`, `infer`, `user-invocable`, `disable-model-invocation`, `mcp-servers`, `model`, `model-policy`, `reasoning-effort`, `tools`, `strict-tools-list`. Every other key is logged as "unknown field ignored", including the table's `models`, `modelPolicy` and `reasoningEffort`. See the [deploy matrix](./frontmatter-deploy.md#the-matrix).
 
 - `include-custom-instructions: true` opts a custom agent spawned as a subagent into repository instructions (`copilot-instructions.md`, `AGENTS.md`, `CLAUDE.md`); the default is `false`. Set it on every agent whose work depends on repository conventions — executors, reviewers, planners. Directly selected session agents already receive them.
-- `infer` is documented by the CLI, defaulting to true. The cloud reference calls it retired and VS Code calls it deprecated; do not generalize that to the CLI.
+- `infer` is documented by the CLI, defaulting to true. The cloud reference calls it retired; do not generalize that to the CLI.
 - `model` takes one model ID or an ordered list, tried until one is available; when none is, the agent falls back to the session model with a notice. `model-policy: required` deselects the agent instead. `reasoning-effort` takes `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`.
 - `model` and `tools` are shared with Claude; see [Model field](#model-field) and [Tools field](#tools-field). In marketplace bundles both reach Copilot from a rendered copy instead ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)).
 
 - Also read by the CLI, though not in its reference table: `skills` (preloaded into the agent's context; 1.0.108 warns when a listed skill is missing), agent-scoped `hooks` (`command` and `http`, CLI only, 1.0.97) and `deferred-tool-loading` (1.0.52; plugin agents since 1.0.79). The packer's Copilot copy does not carry them yet.
 
-**Compatibility only:** VS Code's Copilot harness runs agents through the CLI's runtime, and VS Code documents `user-invocable`, `disable-model-invocation`, `target` (`vscode` / `github-copilot`) and `hooks` beside them. It rejects `handoffs`, `agents` and `argument-hint`, as it does tool sets and `#tool:` / `#file:` references. Converting an agent for the Copilot harness, VS Code does not forward `model-policy`, `mcp-servers`, `github`, `deferred-tool-loading`, `strict-tools-list` or `include-custom-instructions` ([custom agent file reference](https://github.com/microsoft/vscode-docs/blob/main/docs/agents/reference/custom-agent-file-reference.md)). Cloud ignores `argument-hint` and `handoffs`; `mcp-servers` is not used by IDE agents. Fields absent from the CLI table are unestablished there, not automatically invalid or destructive.
+**Compatibility only:** Cloud ignores `argument-hint` and `handoffs`; `mcp-servers` is not used by IDE agents. Fields absent from the CLI table are unestablished there, not automatically invalid or destructive.
 
 **Claude Code contract** (do not infer Copilot behavior from it):
 - `model` is a shared key with different value conventions; see [Model field](#model-field)
@@ -61,7 +61,7 @@ One `*.agent.md` serves every target, so every key reaches every Copilot runtime
 
 **Codex contract:** TOML `name`, `description`, `developer_instructions`, plus model settings (`model`, `model_reasoning_effort`) and capability switches (`features.shell_tool`, `features.plugins`, `skills.config`, …). `sandbox_mode`, `approval_policy` and `mcp_servers` in a role file "don't override the parent configuration" ([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)). APM 0.39.2 delivers `name`, `description`, `model`, `model_reasoning_effort` and the body; a Claude alias in `model` arrives as written (see [Codex fields](./agent-frontmatter.md#codex-fields)). The packer writes a complete role into the marketplace bundle instead, with `model` from `metadata.models.codex` ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)), which waits there until Codex plugins carry agents. Do not author `sandbox_mode`, `approval_policy` or `mcp_servers`: the gate refuses them, and the bundle's role carries none. State the restriction in the body and have the Codex session that spawns the role set the sandbox.
 
-**Dual discovery of `.claude/agents/`.** Copilot CLI loads project agents from ".github/agents/ or .claude/agents/", and "The `.github/agents/` convention takes precedence over `.claude/agents/` at the same level." VS Code also lists `.claude/agents/` as a Claude-format location. APM writes both directories, so each Copilot runtime discovers two copies of every agent. CLI precedence picks the `.github/` copy; whether VS Code lists both is not established. Keep the two copies identical (never hand-edit a deployed one) so whichever wins behaves the same.
+**Dual discovery of `.claude/agents/`.** Copilot CLI loads project agents from ".github/agents/ or .claude/agents/", and "The `.github/agents/` convention takes precedence over `.claude/agents/` at the same level." APM writes both directories, so the CLI discovers two copies of every agent and its precedence picks the `.github/` copy. Keep the two copies identical (never hand-edit a deployed one) so whichever wins behaves the same.
 
 ### Tools field
 
@@ -176,14 +176,14 @@ You are a helpful agent that writes tests when asked. Try to write good tests th
 Match tools to responsibilities (least privilege). Large tool surfaces degrade tool selection; see [meta-harness, curating servers and tools](../../meta-harness/references/mcp.md#curating-servers-and-tools).
 
 - **Dual-deployed agents:** follow [Tools field](#tools-field); a read-only agent declares `disallowedTools: Edit, Write, NotebookEdit` and states the rule in its body.
-- **Keeping an agent out of model delegation:** `infer: false` (Copilot CLI) and `disable-model-invocation: true` (VS Code, cloud). VS Code's field prevents "subagent invocation by other agents", so never set it on an agent other agents must delegate to (executors, Explore). Claude Code has no subagent equivalent; state the intent in the description ("select manually; do not delegate to it").
+- **Keeping an agent out of model delegation:** `infer: false` (Copilot CLI) and `disable-model-invocation: true` (cloud). The field prevents "subagent invocation by other agents", so never set it on an agent other agents must delegate to (executors, Explore). Claude Code has no subagent equivalent; state the intent in the description ("select manually; do not delegate to it").
 - Vocabulary, discovery and security: [agent-tools.md](./agent-tools.md).
 
 ## Sub-Agent Orchestration
 
 The recommended pattern is **prompt-based orchestration**: the orchestrator defines a step-by-step workflow in natural language, delegates each step to a named agent, and passes the task facts that agent needs.
 
-- **Spawn tool:** Claude Code `Agent`; Copilot CLI and VS Code's Copilot harness `task`. Do not add it via `tools:` in a dual-deployed file; every harness exposes it by default. No harness reads `agents:`; the packer does ([agents](./agent-frontmatter.md#agents)).
+- **Spawn tool:** Claude Code `Agent`; Copilot CLI `task`. Do not add it via `tools:` in a dual-deployed file; every harness exposes it by default. No harness reads `agents:`; the packer does ([agents](./agent-frontmatter.md#agents)).
 - **Depth:** Claude Code allows subagents to spawn their own "up to three layers below the main conversation", then withholds `Agent`. Keep chains shallow, and write the fallback for when the spawn tool is missing (do the work in-thread).
 - **Tool ceiling:** Claude subagents "inherit the built-in tools and MCP tools available in the main conversation", narrowed by filters; nothing a subagent lists can exceed that pool.
 - **Not** for large-scale data processing or pipelines beyond ~5-10 sequential steps — each invocation adds latency and context overhead.
@@ -233,12 +233,11 @@ The cross-type anti-patterns (second person, "when to use" in the body, blurred 
 
 ## Hooks and Plugins
 
-Agent-scoped `hooks:` (Claude Code, Copilot CLI, VS Code's Copilot harness) and plugin packaging are covered by the `meta-harness` skill. Add them only when a concrete need arises; prefer structural tool constraints and skills.
+Agent-scoped `hooks:` (Claude Code, Copilot CLI) and plugin packaging are covered by the `meta-harness` skill. Add them only when a concrete need arises; prefer structural tool constraints and skills.
 
 ## References
 
 - [Claude Code subagents](https://code.claude.com/docs/en/sub-agents)
-- [VS Code custom agents](https://code.visualstudio.com/docs/agent-customization/custom-agents)
 - [GitHub custom agents configuration](https://docs.github.com/en/copilot/reference/custom-agents-configuration)
 - [Copilot CLI reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference)
 - [Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)
