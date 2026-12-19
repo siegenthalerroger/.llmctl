@@ -248,7 +248,9 @@ def gate_pack(ctx: Context) -> Outcome:
     """Does every package still pack into a marketplace a host would accept?"""
     packages = workspace.packages(ctx.repo)
     versions = {p.name: "0.0.0" for p in packages}
-    notes = []
+    # pack_all packs every package afresh, and Packer.pack refuses an apm pack
+    # output that is not apm_pack_shape's, so reaching the notes means it held.
+    notes = ["raw apm pack output has the expected shape"]
     with tempfile.TemporaryDirectory(prefix="llmctl-check-") as tmp:
         marketplace = Path(tmp) / "marketplace"
         try:

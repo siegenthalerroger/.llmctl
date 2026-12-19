@@ -46,6 +46,7 @@ from typing import Literal, NamedTuple, assert_never
 import typer
 
 from . import (
+    apm_pack_shape,
     catalog,
     changelog,
     check_frontmatter,
@@ -608,6 +609,12 @@ class Packer:
 
         if not bundle_dir.is_dir():
             raise PackError(f"{package.name}: apm pack did not produce {bundle_dir}")
+        if shape := apm_pack_shape.problems(bundle_dir):
+            raise PackError(
+                f"{package.name}: apm pack output changed shape ({'; '.join(shape)}); "
+                f"{apm_pack_shape.REMEDY}"
+            )
+        self.log("       apm pack output: expected shape")
         dropped = strip_vendor_cruft(bundle_dir)
         if dropped:
             paths = ", ".join(dropped)

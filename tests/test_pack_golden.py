@@ -6,7 +6,9 @@ vendored skill carrying its upstream's repository scaffolding); the install and
 audit steps, which need the network, do nothing. Everything the packer does to
 the bundle after that runs for real, and the result, with the marketplace's
 ALWAYS_ON_INSTRUCTIONS.md beside it, must match tests/golden/marketplace/ file
-for file.
+for file. Packer.pack holds the canned bundle to apm_pack_shape, the same layout
+the `pack` gate holds real APM output to, so the fixture cannot drift from APM
+unnoticed.
 
 Regenerate the golden tree with LLMCTL_UPDATE_GOLDEN=1, then read its diff:
 every changed file is a change to what the release ships.
@@ -18,6 +20,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -43,7 +46,8 @@ dependencies:
   mcp: []
 """
 
-# What `apm pack -o <dir>` leaves in <dir>/<name>-<version>/ for MANIFEST.
+# What `apm pack -o <dir>` leaves in <dir>/<name>-<version>/ for MANIFEST. Packer.pack
+# checks it against apm_pack_shape, the layout the pack gate holds real APM output to.
 CANNED_BUNDLE = {
     "plugin.json": (
         '{\n  "name": "llmctl-demo",\n  "version": "2026.12.1",\n'
@@ -52,7 +56,7 @@ CANNED_BUNDLE = {
     ),
     "apm.lock.yaml": (
         "pack:\n  format: claude-plugin\n  target: claude\n"
-        "  packed_at: '2026-12-14T00:00:00+00:00'\n"
+        "  packed_at: '2026-12-14T00:00:00+00:00'\n  bundle_files: {}\n  renderings: {}\n"
         "lockfile_version: '1'\napm_version: 0.40.3\ndependencies:\n"
         "- repo_url: example/upstream\n"
         "  resolved_commit: 0123456789abcdef0123456789abcdef01234567\n"
@@ -107,26 +111,32 @@ def tree(top: Path) -> dict[str, str]:
     }
 
 
+def pack(tmp: Path, run: Callable[[list[str], Path | str], None]) -> list[str]:
+    """Pack the one package into tmp/marketplace with `run` as `apm pack`; return the log."""
+    package = make_workspace(tmp / "ws")
+    logged: list[str] = []
+    packer = pack_marketplace.Packer(
+        root=tmp / "ws",
+        plugins_dir=tmp / "marketplace" / "plugins",
+        dep_map=pack_marketplace.gen_notices.read_license_map(tmp / "ws/dependency-licenses.yml"),
+        scratch=tmp / "scratch",
+        owners=harness_layout.McpServerOwners({}),
+        log=logged.append,
+    )
+    with (
+        mock.patch.object(pack_marketplace, "install_reproducibly"),
+        mock.patch.object(pack_marketplace, "audit_export"),
+        mock.patch.object(pack_marketplace, "run", side_effect=run),
+    ):
+        packer.pack(package, VERSION, "Development")
+    return logged
+
+
 class GoldenBundleTest(unittest.TestCase):
     def setUp(self) -> None:
         tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        root, self.marketplace = tmp / "ws", tmp / "marketplace"
-        package = make_workspace(root)
-        self.logged: list[str] = []
-        packer = pack_marketplace.Packer(
-            root=root,
-            plugins_dir=self.marketplace / "plugins",
-            dep_map=pack_marketplace.gen_notices.read_license_map(root / "dependency-licenses.yml"),
-            scratch=tmp / "scratch",
-            owners=harness_layout.McpServerOwners({}),
-            log=self.logged.append,
-        )
-        with (
-            mock.patch.object(pack_marketplace, "install_reproducibly"),
-            mock.patch.object(pack_marketplace, "audit_export"),
-            mock.patch.object(pack_marketplace, "run", side_effect=fake_run),
-        ):
-            packer.pack(package, VERSION, "Development")
+        self.marketplace = tmp / "marketplace"
+        self.logged = pack(tmp, fake_run)
         pack_marketplace.write_always_on_instructions(self.marketplace, [BUNDLE])
 
     def test_the_packed_bundle_matches_the_golden_tree(self) -> None:
@@ -144,3 +154,22 @@ class GoldenBundleTest(unittest.TestCase):
     def test_the_strip_is_reported(self) -> None:
         stripped = "vendored/.github, vendored/.gitignore, vendored/CLAUDE.md, vendored/apm.yml"
         self.assertIn(f"       stripped 4 vendored path(s): {stripped}", self.logged)
+
+
+class ShapeChangeTest(unittest.TestCase):
+    def test_a_changed_apm_layout_stops_the_pack_and_says_what_to_do(self) -> None:
+        def moved_manifest(args: list[str], cwd: Path | str) -> None:
+            fake_run(args, cwd)
+            bundle = Path(args[3]) / BUNDLE
+            write(bundle, ".agent-plugin/plugin.json", (bundle / "plugin.json").read_text())
+            (bundle / "plugin.json").unlink()
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            self.assertRaises(pack_marketplace.PackError) as caught,
+        ):
+            pack(Path(tmp), moved_manifest)
+        message = str(caught.exception)
+        self.assertIn("no plugin.json at the bundle root", message)
+        self.assertIn("unexpected .agent-plugin at the bundle root", message)
+        self.assertIn("LLMCTL_UPDATE_GOLDEN=1", message)
