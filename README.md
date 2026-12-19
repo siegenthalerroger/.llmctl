@@ -185,8 +185,13 @@ See the [VS Code agent customization docs](https://code.visualstudio.com/docs/ag
 | **Prompts** (`*.prompt.md`)            | Supported       | Deployed as **commands** (APM converts) |
 | **Hooks** (`*.hook.json`)              | Supported       | Supported                               |
 | **MCP Servers** (`apm.yml`)            | Supported       | Supported                               |
+| **LSP Servers** (`apm.yml`)            | Not documented  | Plugin only                             |
 
-How to author each type, and which frontmatter survives the deploy to each harness, is in the [`meta-steering`](packages/baseline/.apm/skills/meta-steering/SKILL.md) skill (skills, agents, instructions, prompts) and the [`meta-harness`](packages/baseline/.apm/skills/meta-harness/SKILL.md) skill (hooks, MCP servers, plugins). See [CONTRIBUTING.md](CONTRIBUTING.md) for repository conventions, and [Continuous Integration](CONTRIBUTING.md#continuous-integration) for what runs on a pull request.
+How to author each type, and which frontmatter survives the deploy to each harness, is in the [`meta-steering`](packages/baseline/.apm/skills/meta-steering/SKILL.md) skill (skills, agents, instructions, prompts) and the [`meta-harness`](packages/baseline/.apm/skills/meta-harness/SKILL.md) skill (hooks, MCP servers, LSP servers, plugins). See [CONTRIBUTING.md](CONTRIBUTING.md) for repository conventions, and [Continuous Integration](CONTRIBUTING.md#continuous-integration) for what runs on a pull request.
+
+### LSP Servers
+
+LSP server config is authored in the same `meta-harness` skill as MCP servers: declare each server once under `dependencies.lsp` in `apm.yml`, and APM writes the per-tool file for each target that supports it (`copilot`, `claude`, `opencode`). The per-tool matrix, the APM field mapping and the 1.0.0 target results are in [lsp.md](packages/baseline/.apm/skills/meta-harness/references/lsp.md).
 
 ## Tool Guides
 
