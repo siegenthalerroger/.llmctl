@@ -376,7 +376,7 @@ def licenses_needed(bundle_dir: Path, dep_licenses: set) -> list[str]:
             continue
         for dirpath, _, filenames in os.walk(top):
             for name in sorted(filenames):
-                if name.endswith(".md"):
+                if provenance.is_content(name):
                     declared = provenance.parse(Path(dirpath) / name).declared
                     if declared:
                         needed.add(declared)

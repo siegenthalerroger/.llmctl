@@ -16,9 +16,12 @@ import os
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
+from urllib.parse import urlsplit
 
 import frontmatter
+from ruamel.yaml import YAML
+from ruamel.yaml.constructor import SafeConstructor
 
 from .workspace import INSTALL_OUTPUT
 
@@ -28,15 +31,19 @@ __all__ = [
     "DEFAULT_CODE",
     "DEFAULT_CONTENT",
     "ENTRY_FIELDS",
+    "FENCE",
     "FIDELITIES",
     "KNOWN_LICENSES",
     "OBLIGATION",
     "PERMITTED_OUTBOUND",
     "PROVENANCE_KEYS",
     "Entry",
+    "Frontmatter",
     "Record",
     "default_license_for",
     "effective_fidelity",
+    "frontmatter_block",
+    "is_content",
     "iter_files",
     "parse",
 ]
@@ -102,13 +109,13 @@ PERMITTED_OUTBOUND = {
 KNOWN_LICENSES = tuple(PERMITTED_OUTBOUND)
 
 # Files carrying steering content. Everything else in the tree is code/config.
-# `.md` alone, deliberately: the customization types (`*.agent.md`,
-# `*.prompt.md`, `*.instructions.md`, `SKILL.md`) are all Markdown, and so are
-# the `references/` files they link to -- which is where a reproduced spec table
-# is most likely to land. Listing the four types would exclude exactly those, and
-# every consumer (licence gate, notices, drift audit) reads them all alike: a
-# reference page declares its own upstream, and `SKILL.md` never stands in for it.
-CONTENT_SUFFIXES = (".md",)
+# Markdown, in any case and under either extension: the customization types
+# (`*.agent.md`, `*.prompt.md`, `*.instructions.md`, `SKILL.md`) are all Markdown,
+# and so are the `references/` files they link to -- which is where a reproduced
+# spec table is most likely to land. Listing the four types would exclude exactly
+# those, and every consumer (licence gate, notices, drift audit) reads them all alike:
+# a reference page declares its own upstream, and `SKILL.md` never stands in for it.
+CONTENT_SUFFIXES = (".md", ".markdown")
 
 # `authoritativeSpec` holds binding normative sources; `adaptedFrom` holds ordinary
 # adaptations and borrowed material. The key says which, whether or not anything
@@ -135,14 +142,119 @@ _NEAR_MISS = 0.85
 _BLOCK = "nothing in it is tracked"
 _ENTRY = "this entry is not tracked"
 _FIELD = "the field is ignored, so the entry is judged without it"
+_UNREAD = "none of this frontmatter is read, so the file declares no provenance and no licence"
+# The block starts on the line after the opening fence, which is line 1.
+_FIRST_BLOCK_LINE = 2
+
+
+def is_content(path: str | Path) -> bool:
+    """Whether a file name is Markdown steering content, whatever its case."""
+    return Path(path).name.lower().endswith(CONTENT_SUFFIXES)
 
 
 def default_license_for(path: str | Path) -> str:
     """The repo default for a path, before any per-file `license:` override."""
-    return DEFAULT_CONTENT if str(path).replace("\\", "/").endswith(".md") else DEFAULT_CODE
+    return DEFAULT_CONTENT if is_content(path) else DEFAULT_CODE
+
+
+# --- Frontmatter fences ----------------------------------------------------
+
+FENCE = "---"
+_BOM = "\ufeff"
+
+
+@dataclass(frozen=True, slots=True)
+class Frontmatter:
+    """The YAML between a file's fences, or what is wrong with the fences."""
+
+    block: str | None
+    problems: tuple[str, ...] = ()
+
+
+def frontmatter_block(text: str) -> Frontmatter:
+    """The YAML between the fences, or None with each fence problem.
+
+    The one fence rule both readers apply: the opening `---` is the first line, at
+    column zero, with nothing before it, and the block closes at the first later line
+    that is `---` at column zero. Text that starts like a block but breaks that rule is
+    a problem, not a file without frontmatter: a block that is silently skipped is the
+    failure this exists to make loud.
+    """
+    head = text.removeprefix(_BOM)
+    body = head.lstrip()
+    lines = body.split("\n")
+    if not lines[0].startswith(FENCE):
+        return Frontmatter(None)
+    problems = []
+    if text.startswith(_BOM):
+        problems.append("a byte order mark precedes the opening fence")
+    if body != head:
+        problems.append("leading whitespace precedes the opening fence")
+    if lines[0].rstrip() != FENCE:
+        problems.append(f"the opening fence is `{lines[0].rstrip()}`, not `---`")
+    closing = _closing_line(lines)
+    if closing is None:
+        return Frontmatter(None, (*problems, _missing_closing_fence(lines)))
+    if problems:
+        return Frontmatter(None, tuple(problems))
+    return Frontmatter("\n".join(lines[1:closing]))
+
+
+def _closing_line(lines: list[str]) -> int | None:
+    return next((i for i in range(1, len(lines)) if lines[i].rstrip() == FENCE), None)
+
+
+def _missing_closing_fence(lines: list[str]) -> str:
+    if any(line.strip() == FENCE for line in lines[1:]):
+        return "the closing `---` fence is indented"
+    return "no closing `---` fence"
 
 
 # --- Frontmatter parsing ---------------------------------------------------
+
+
+class _RepeatedKeys(SafeConstructor):
+    """Loads a block as ruamel does, recording each key a mapping sets twice.
+
+    ruamel raises on the first repeat. The parser needs every one, and keeps the last
+    value through python-frontmatter, so the value loaded here is read only for its shape.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.repeated: list[tuple[str, int]] = []
+
+    # ruamel's signature names every argument and ty checks the override against it,
+    # so the names stay even though only `key_node` and `mapping` are read.
+    def check_mapping_key(
+        self,
+        node: Any,  # noqa: ARG002
+        key_node: Any,
+        mapping: Any,
+        key: Any,
+        value: Any,  # noqa: ARG002
+    ) -> bool:
+        if key not in mapping:
+            return True
+        self.repeated.append((str(key), key_node.start_mark.line + _FIRST_BLOCK_LINE))
+        return False
+
+
+def _block_value(block: str) -> tuple[Any, list[str]]:
+    """The block's YAML value, and a problem for each key it sets more than once."""
+    yaml = YAML(typ="safe", pure=True)
+    yaml.Constructor = _RepeatedKeys
+    value = yaml.load(block)
+    repeated = [
+        f"`{key}` is set again at line {line}: the parser keeps the last value, "
+        "so the earlier one is ignored"
+        for key, line in yaml.constructor.repeated
+    ]
+    return ({} if value is None else value), repeated
+
+
+def _unread(path: str | Path, default: str, problems: tuple[str, ...]) -> Record:
+    return Record(str(path), None, default, malformed=tuple(f"{p} - {_UNREAD}" for p in problems))
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,6 +320,20 @@ def _allowed(names: tuple[str, ...]) -> str:
     return ", ".join(f"`{n}`" for n in names)
 
 
+def _is_http_url(url: str) -> bool:
+    """One absolute http(s) URL: a scheme and a host, and no whitespace to hold a second."""
+    parts = urlsplit(url)
+    return (
+        parts.scheme in ("http", "https")
+        and bool(parts.netloc)
+        and not any(char.isspace() for char in url)
+    )
+
+
+def _url_problem(url: str, kind: str) -> str:
+    return f"`{kind}` has an entry whose url `{url}` is not one absolute http(s) URL - {_ENTRY}"
+
+
 def _entries(value: object, kind: str) -> tuple[list[Entry], list[str]]:
     """Normalise one provenance key's value into entries, and every problem found doing it.
 
@@ -227,7 +353,10 @@ def _entries(value: object, kind: str) -> tuple[list[Entry], list[str]]:
             entry, found = _object_entry(item, kind)
             problems += found
         elif isinstance(item, str) and item.strip():
-            entry = Entry(item.strip(), "string", kind)
+            url = item.strip()
+            entry = Entry(url, "string", kind) if _is_http_url(url) else None
+            if entry is None:
+                problems.append(_url_problem(url, kind))
         else:
             entry = None
             problems.append(f"`{kind}` has an entry with no url - {_ENTRY}")
@@ -257,6 +386,8 @@ def _object_entry(item: dict, kind: str) -> tuple[Entry | None, list[str]]:
     ]
     if not url:
         return None, [*problems, f"`{kind}` has an entry with no url - {_ENTRY}"]
+    if not _is_http_url(url):
+        return None, [_url_problem(url, kind)]
     fields: dict[str, str | None] = {}
     for name in ("license", "fidelity", "took"):
         raw = item.get(name)
@@ -295,7 +426,19 @@ def _declared(provenance: dict) -> tuple[tuple[Entry, ...], tuple[str, ...]]:
         found, problems = _entries(value, key)
         entries += found
         malformed += problems
+    malformed += _shared_urls(entries)
     return tuple(entries), tuple(malformed)
+
+
+def _shared_urls(entries: list[Entry]) -> list[str]:
+    """Each URL a file records under both provenance keys, reported once per URL."""
+    adapted = {entry.url for entry in entries if entry.kind == ADAPTED}
+    binding = {entry.url for entry in entries if entry.kind == BINDING}
+    return [
+        f"`{url}` is under both `{ADAPTED}` and `{BINDING}`: a source sits under one key, "
+        "and this file judges it twice, so one entry is redundant"
+        for url in sorted(adapted & binding, key=str)
+    ]
 
 
 def _misplaced(metadata: dict, licence: str) -> list[str]:
@@ -338,29 +481,29 @@ def parse(path: str | Path) -> Record:
     A block that yields no entries, an entry with no `url`, a `metadata.provenance` that
     is not a non-empty mapping, and a provenance block or file licence written anywhere
     the parser does not read, all land in `malformed` rather than being dropped: a file
-    that silently stops being tracked is the failure this exists to make loud.
+    that silently stops being tracked is the failure this exists to make loud. So do the
+    fence and shape problems `frontmatter_block` and the YAML load report.
     """
     default = default_license_for(path)
     text = Path(path).read_text(encoding="utf-8")
-    if not text.startswith("---"):
+    fence = frontmatter_block(text)
+    if fence.problems:
+        return _unread(path, default, fence.problems)
+    if fence.block is None:
         return Record(str(path), None, default)
     try:
+        value, repeated = _block_value(fence.block)
         metadata = frontmatter.loads(text).metadata
     except Exception as exc:  # YAML errors surface as several exception types
-        return Record(
-            str(path),
-            None,
-            default,
-            malformed=(
-                "frontmatter does not parse as YAML: {} - none of this frontmatter is read, "
-                "so the file declares no provenance and no licence".format(str(exc).split("\n")[0]),
-            ),
+        reason = str(exc).split("\n")[0]
+        return _unread(path, default, (f"frontmatter does not parse as YAML: {reason}",))
+    if not isinstance(value, dict):
+        return _unread(
+            path, default, (f"the frontmatter is {_kind_of(value)}, not a mapping of keys",)
         )
-    if not isinstance(metadata, dict):
-        return Record(str(path), None, default)
 
     declared = _text(metadata.get("license"))
-    malformed = _misplaced(metadata, declared or default)
+    malformed = [*repeated, *_misplaced(metadata, declared or default)]
     entries: tuple[Entry, ...] = ()
     container = metadata.get("metadata")
     if container is not None and not isinstance(container, dict):
@@ -397,11 +540,13 @@ def effective_fidelity(entry: Entry) -> str:
     return "largely-derived"
 
 
-# Copies rather than sources: APM dependencies, the deploy mirrors `apm install`
-# writes beside a package, and build scratch. A vendored upstream carries its own
-# adaptedFrom and a deployed mirror carries the same one twice, so walking either
-# would attribute an upstream's provenance to this repository.
-SKIP_DIRS = {".git", "build", "node_modules", "__pycache__", "LICENSES", *INSTALL_OUTPUT}
+# Copies rather than sources: APM dependencies, and the deploy mirrors `apm install`
+# writes beside a package. A vendored upstream carries its own adaptedFrom and a
+# deployed mirror carries the same one twice, so walking either would attribute an
+# upstream's provenance to this repository. `build/` and `LICENSES/` are not here: the
+# pack writes them at the repository root and inside bundles, outside this walk, so an
+# authored directory of either name under `packages/` or `.apm/` is read.
+SKIP_DIRS = {".git", "node_modules", "__pycache__", *INSTALL_OUTPUT}
 
 
 def iter_files(root: str | Path) -> Iterator[str]:
@@ -416,5 +561,5 @@ def iter_files(root: str | Path) -> Iterator[str]:
         for dirpath, dirnames, filenames in os.walk(top):
             dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
             for name in sorted(filenames):
-                if name.endswith(CONTENT_SUFFIXES):
+                if is_content(name):
                     yield str(Path(dirpath) / name)
