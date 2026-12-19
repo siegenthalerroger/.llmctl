@@ -163,9 +163,9 @@ disallowedTools: Edit, Write, NotebookEdit  # read-only agent
 
 ## Codex Fields
 
-APM 0.39.2 to 1.0.0 compile an agent to TOML carrying `name`, `description`, `model`, `model_reasoning_effort` and the body as `developer_instructions`. Codex parses `sandbox_mode` and `mcp_servers` in a role file but they "don't override the parent configuration" ([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)); APM drops them anyway. A Claude alias in `model` (`haiku`, `sonnet`, `opus`) reaches the TOML as written, with an install warning, and Codex does not recognise Claude models; what Codex then does with it is not established. Author a control the agent depends on (typically `sandbox_mode: read-only`) in source as case 2, with a YAML comment that APM does not deliver it, and restate it in the body.
+APM 0.39.2 to 1.0.0 compile an agent to TOML carrying `name`, `description`, `model`, `model_reasoning_effort` and the body as `developer_instructions`. Codex parses `sandbox_mode` and `mcp_servers` in a role file but they "don't override the parent configuration" ([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)); APM drops them anyway. A Claude alias in `model` (`haiku`, `sonnet`, `opus`) reaches the TOML as written, with an install warning, and Codex does not recognise Claude models; what Codex then does with it is not established. Do not author `sandbox_mode`, `approval_policy` or `mcp_servers` on an agent: a role file cannot apply them, and the gate refuses all three. A read-only agent is read-only on Codex only when the session that spawns it is, so say so in the body and set the sandbox on the Codex session.
 
-The packer writes a complete role into the marketplace bundle instead ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)): `model` from [`metadata.models.codex`](#metadatamodels), `model_reasoning_effort` from `reasoning-effort` (else `effort`), and `sandbox_mode` from the source's own value, else `read-only` when Edit and Write are denied. The gate refuses a `sandbox_mode` other than `read-only`, `workspace-write` or `danger-full-access`. Codex 0.172.0 loads the role but runs a spawned role in its parent's sandbox (openai/codex#45482), so on Codex the read-only sentence in the agent body is still the only thing that stops writes.
+The packer writes a complete role into the marketplace bundle instead ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)): `model` from [`metadata.models.codex`](#metadatamodels), and `model_reasoning_effort` from `reasoning-effort` (else `effort`). It writes no sandbox key, and warns for every built-in tool the source denies, because the role keeps whatever its parent holds. The read-only sentence in the agent body is an instruction, not a boundary: Codex says role instructions "don't create a separate read-only sandbox".
 
 ## Minimal Frontmatter Example
 
@@ -190,7 +190,6 @@ user-invocable: false
 include-custom-instructions: true
 disallowedTools: Edit, Write, NotebookEdit
 reasoning-effort: high
-sandbox_mode: read-only   # Codex role only; `apm install` does not deliver it
 # Claude Code fields
 model: sonnet
 effort: high
@@ -229,7 +228,7 @@ The frontmatter gate (`llmctl-check-frontmatter`) enforces rules 3, 4 and 5; the
    - `effort` / `reasoning-effort`: the same level, one every harness accepts (`low`…`max`)
    - `metadata.models.copilot`: a list of Copilot model IDs
    - `metadata.models.codex`: one non-Claude OpenAI slug
-   - **sandbox_mode** (authored): `read-only`, `workspace-write` or `danger-full-access`
+   - **sandbox_mode**, **approval_policy**, **mcp_servers**: absent
 5. **handoffs**, **argument-hint**, `target: vscode`: absent
 6. **infer**, **user-invocable**, **disable-model-invocation**: one row of the [invocation table](#invocation), matching the description's invocation claim
 

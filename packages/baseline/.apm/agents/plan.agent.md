@@ -8,7 +8,6 @@ disable-model-invocation: true
 include-custom-instructions: true
 disallowedTools: Edit, Write, NotebookEdit
 reasoning-effort: xhigh
-sandbox_mode: read-only   # Codex role only; `apm install` does not deliver it
 agents: ['Explore', 'Researcher (Advanced)']   # read by the packer only: keeps the Copilot copy's `agent` tools
 # Claude Code fields
 model: opus

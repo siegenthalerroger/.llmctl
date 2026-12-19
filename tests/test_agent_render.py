@@ -30,7 +30,6 @@ _READ_ONLY_TEMPLATE = textwrap.dedent(
     model: haiku
     effort: low
     disallowedTools: Edit, Write, NotebookEdit
-    sandbox_mode: read-only
     {extra_keys}metadata:
       models:
         copilot: [claude-haiku-4.5, gpt-6-luna]
@@ -438,7 +437,7 @@ class RenderCodexTest(unittest.TestCase):
         rendered = ar.render_codex(source, plugin_id_by_server=PLUGIN_ID_BY_SERVER)
         return tomllib.loads(rendered.text), rendered.warnings
 
-    def test_read_only_agent_becomes_a_read_only_role(self) -> None:
+    def test_a_read_only_agent_gets_no_sandbox_key_and_a_warning(self) -> None:
         role, warnings = self.role(parse(READ_ONLY))
         self.assertEqual(
             role,
@@ -448,10 +447,10 @@ class RenderCodexTest(unittest.TestCase):
                 "developer_instructions": parse(READ_ONLY).body.strip(),
                 "model": "gpt-6-luna",
                 "model_reasoning_effort": "low",
-                "sandbox_mode": "read-only",
             },
         )
-        self.assertEqual(warnings, ())
+        self.assertEqual(len(warnings), 1, warnings)
+        self.assertIn("Edit, NotebookEdit, Write", warnings[0])
 
     def test_no_codex_model_means_no_model_key(self) -> None:
         role, _ = self.role(agent_with(model="sonnet", effort="high"))
@@ -469,25 +468,16 @@ class RenderCodexTest(unittest.TestCase):
         with self.assertRaises(ar.RenderError):
             ar.render_codex(agent_with(**{"reasoning-effort": "minimal"}), plugin_id_by_server={})
 
-    def test_sandbox_mode_comes_from_source_or_from_a_no_write_restriction(self) -> None:
-        cases = (
-            ({"disallowedTools": "Edit, Write"}, "read-only"),
-            ({"tools": ["Read", "Grep"]}, "read-only"),
-            ({"tools": ["Read", "Edit"]}, None),
-            ({"disallowedTools": "Edit"}, None),
-            (
-                {"sandbox_mode": "workspace-write", "disallowedTools": "Edit, Write"},
-                "workspace-write",
-            ),
-        )
-        for meta, expected in cases:
+    def test_no_restriction_writes_a_sandbox_key(self) -> None:
+        for meta in (
+            {"disallowedTools": "Edit, Write"},
+            {"tools": ["Read", "Grep"]},
+            {"tools": ["Read", "Edit"]},
+        ):
             with self.subTest(meta=meta):
-                role, _ = self.role(agent_with(**meta))
-                self.assertEqual(role.get("sandbox_mode"), expected)
-
-    def test_an_unknown_sandbox_mode_is_refused(self) -> None:
-        with self.assertRaises(ar.RenderError):
-            ar.render_codex(agent_with(sandbox_mode="read_only"), plugin_id_by_server={})
+                role, warnings = self.role(agent_with(**meta))
+                self.assertNotIn("sandbox_mode", role)
+                self.assertTrue(warnings)
 
     def test_tools_codex_cannot_switch_off_are_warnings(self) -> None:
         role, warnings = self.role(agent_with(disallowedTools="Bash"))
@@ -641,8 +631,14 @@ class RenderClaudeTest(unittest.TestCase):
 
 
 class LintTest(unittest.TestCase):
-    def test_a_clean_agent_lints_clean(self) -> None:
-        self.assertEqual(ar.lint(parse(READ_ONLY_CLEAN)), ar.Findings())
+    def test_a_read_only_agent_lints_with_the_codex_warning_alone(self) -> None:
+        errors, warnings = astuple(ar.lint(parse(READ_ONLY_CLEAN)))
+        self.assertEqual(errors, ())
+        self.assertEqual(len(warnings), 1, warnings)
+        self.assertIn("a Codex role runs with its parent's sandbox", warnings[0])
+
+    def test_an_unrestricted_agent_lints_clean(self) -> None:
+        self.assertEqual(ar.lint(agent_with(model="sonnet")), ar.Findings())
 
     def test_what_a_renderer_refuses_is_an_error(self) -> None:
         errors = ar.lint(agent_with(description='Says "hi"')).errors
@@ -658,7 +654,7 @@ class LintTest(unittest.TestCase):
     def test_what_a_renderer_warns_about_is_a_warning(self) -> None:
         errors, warnings = astuple(ar.lint(agent_with(disallowedTools="Bash")))
         self.assertEqual(errors, ())
-        self.assertTrue(any("Codex has no per-tool switch" in w for w in warnings), warnings)
+        self.assertTrue(any("so it keeps Bash" in w for w in warnings), warnings)
 
     def test_a_claude_plugin_tool_name_in_the_source_is_a_warning(self) -> None:
         findings = ar.lint(agent_with(tools=["Read", "mcp__plugin_x_github__get_issue"]))

@@ -7,7 +7,6 @@ user-invocable: false
 include-custom-instructions: true
 disallowedTools: Edit, Write, NotebookEdit
 reasoning-effort: high
-sandbox_mode: read-only   # Codex role only; `apm install` does not deliver it
 # Claude Code fields
 model: opus
 effort: high

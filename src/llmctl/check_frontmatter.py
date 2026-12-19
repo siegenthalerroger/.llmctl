@@ -59,6 +59,12 @@ REMOVED_AGENT_KEYS: Final = {
 }
 
 
+# Codex keys a role file cannot use to narrow its parent: Codex documents that
+# they "don't override the parent configuration when placed in a custom agent
+# file", so authoring one promises a restriction no harness applies.
+INERT_CODEX_ROLE_KEYS: Final = ("sandbox_mode", "approval_policy", "mcp_servers")
+
+
 class Report(NamedTuple):
     """What one pass over the tree found. `errors` fail the gate; `warnings` do not."""
 
@@ -242,6 +248,13 @@ def removed_agent_key_rules(meta: Mapping[str, object]) -> list[str]:
         for key, use in REMOVED_AGENT_KEYS.items()
         if key in meta
     ]
+    errors.extend(
+        f"`{key}` has no effect in a Codex role file, which runs with its parent's "
+        "sandbox, approvals and MCP servers; set it on the Codex session and state "
+        "the restriction in the body"
+        for key in INERT_CODEX_ROLE_KEYS
+        if key in meta
+    )
     if meta.get("target") == "vscode":
         errors.append(
             "`target: vscode` names VS Code's removed Local harness and hides the agent "

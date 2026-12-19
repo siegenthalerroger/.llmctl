@@ -154,18 +154,6 @@ CLAUDE_TOOLS: Final[Mapping[str, ClaudeTool]] = {
 }
 COPILOT_GROUPS: Final = ("read", "search", "edit", "execute", "web", "todo", "agent")
 
-# A Codex role's only switch for built-in tools is `sandbox_mode`. Denying these
-# two renders `read-only`. MultiEdit and NotebookEdit need not be denied as well:
-# `read-only` is the stricter outcome, so a source that keeps them loses them on
-# Codex, never the reverse, while requiring all four would leave an agent denied
-# Edit and Write in `workspace-write`, able to change any file.
-CODEX_READ_ONLY_DENIALS: Final = frozenset({"Edit", "Write"})
-# Every Claude tool that writes a file. An allowlist naming none of them also
-# renders `read-only`, and a `read-only` role needs no warning for denying any
-# of them, since that mode covers all of them.
-CODEX_FILE_WRITE_TOOLS: Final = frozenset({"Edit", "MultiEdit", "Write", "NotebookEdit"})
-CODEX_SANDBOX_MODES: Final = ("read-only", "workspace-write", "danger-full-access")
-
 # Keys Copilot CLI logs as "unknown field ignored" -> the key to write instead.
 # reasoningEffort and modelPolicy are documented spellings the CLI does not
 # read; models belongs under metadata.models.copilot, which the packer renders
@@ -537,16 +525,6 @@ def _read_codex_model(meta: Mapping[str, object]) -> str | None:
     if not isinstance(value, str) or not MODEL_ID.match(value) or CLAUDE_MODEL.match(value):
         raise RenderError(f"`metadata.models.codex` must be one OpenAI model slug, not {value!r}")
     return value
-
-
-def _read_sandbox_mode(meta: Mapping[str, object]) -> str | None:
-    """The source's own `sandbox_mode`, a Codex value, or None."""
-    value = meta.get("sandbox_mode")
-    if value is None:
-        return None
-    if value not in CODEX_SANDBOX_MODES:
-        raise RenderError(f"`sandbox_mode` must be one of {', '.join(CODEX_SANDBOX_MODES)}")
-    return str(value)
 
 
 def _present(fields: Mapping[str, object | None]) -> dict[str, object]:
@@ -933,37 +911,22 @@ def render_pi(agent: Agent) -> Rendered:
 # --- Codex -----------------------------------------------------------------
 
 
-def _codex_role_sandbox_mode(agent: Agent) -> str | None:
-    """The `sandbox_mode` value to write into the role file, or None to write none.
+def _codex_unenforced_warnings(restrictions: Restrictions) -> list[str]:
+    """The built-in tool restrictions a Codex role cannot enforce: all of them.
 
-    The source's own `sandbox_mode` wins. Without it, emit `read-only` when
-    Edit and Write are both denied (`CODEX_READ_ONLY_DENIALS`) or the allowlist
-    contains no file-writing tool (`CODEX_FILE_WRITE_TOOLS`). This only chooses
-    the value written: Codex runs a spawned role in its parent's sandbox
-    (openai/codex#45482).
+    A role file cannot narrow what its parent holds. Codex documents that
+    `sandbox_mode`, `approval_policy` and `mcp_servers` in a custom agent file
+    "don't override the parent configuration", and that role instructions
+    "don't create a separate read-only sandbox"
+    (https://learn.chatgpt.com/docs/agent-configuration/subagents). So the role
+    carries no sandbox key, and every denied built-in tool is reported.
     """
-    restrictions = agent.restrictions
-    explicit = _read_sandbox_mode(agent.meta)
-    if explicit is not None:
-        return explicit
-    if restrictions.denied_builtin_tools >= CODEX_READ_ONLY_DENIALS:
-        return "read-only"
-    if restrictions.has_allowlist and not CODEX_FILE_WRITE_TOOLS & set(
-        restrictions.allowed_builtin_tools
-    ):
-        return "read-only"
-    return None
-
-
-def _codex_unenforced_warnings(restrictions: Restrictions, sandbox: str | None) -> list[str]:
-    """The built-in tool restrictions a role with `sandbox` cannot enforce."""
     warnings: list[str] = []
-    unenforced = set(restrictions.denied_builtin_tools)
-    if sandbox == "read-only":
-        unenforced -= CODEX_FILE_WRITE_TOOLS
-    if unenforced:
-        names = ", ".join(sorted(unenforced))
-        warnings.append(f"Codex has no per-tool switch, so the role keeps {names}")
+    if restrictions.denied_builtin_tools:
+        names = ", ".join(sorted(restrictions.denied_builtin_tools))
+        warnings.append(
+            f"a Codex role runs with its parent's sandbox and tools, so it keeps {names}"
+        )
     if restrictions.has_allowlist:
         warnings.append(
             "Codex cannot limit built-in tools to an allowlist; only the MCP part applies"
@@ -986,8 +949,7 @@ def render_codex(agent: Agent, *, plugin_id_by_server: Mapping[str, str] | None)
     instructions = agent.body.strip()
     if not instructions:
         raise RenderError("Codex requires a non-empty body as developer_instructions")
-    sandbox = _codex_role_sandbox_mode(agent)
-    warnings = _codex_unenforced_warnings(agent.restrictions, sandbox)
+    warnings = _codex_unenforced_warnings(agent.restrictions)
     policies: dict[str, object] = {}
     if plugin_id_by_server is not None:
         policies, unplaced = _codex_policy_by_plugin(agent.restrictions, plugin_id_by_server)
@@ -999,7 +961,6 @@ def render_codex(agent: Agent, *, plugin_id_by_server: Mapping[str, str] | None)
             "developer_instructions": instructions,
             "model": _read_codex_model(meta),
             HARNESS_KEYS["codex"].effort_key: _read_effort(meta, "codex"),
-            "sandbox_mode": sandbox,
             "plugins": policies or None,
         }
     )
