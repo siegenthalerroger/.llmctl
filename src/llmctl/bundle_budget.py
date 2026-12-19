@@ -9,7 +9,7 @@ Two surfaces, measured in characters on the packed bundle, upstream skills inclu
   lists it: each always-on body, plus the path-scoped index lines baseline's
   SessionStart hook adds. No character target exists for it.
 
-A report and a warning, never a failure (TODO 4w): whether it becomes a gate
+A report and a warning, never a failure: whether it becomes a gate
 waits for the real numbers.
 """
 

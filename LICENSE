@@ -7,7 +7,7 @@ prose that is meant to be read and adapted, and tooling that is meant to be run.
 
 | What | Licence | Full text |
 | --- | --- | --- |
-| **Documentation and steering content** — every `*.md` file: skills, agents, prompts, instructions, `references/`, and the repository docs (`README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `TODO.md`) | **CC-BY-SA-4.0** | [LICENSES/CC-BY-SA-4.0.txt](LICENSES/CC-BY-SA-4.0.txt) |
+| **Documentation and steering content** — every `*.md` file: skills, agents, prompts, instructions, `references/`, and the repository docs (`README.md`, `CONTRIBUTING.md`, `AGENTS.md`) | **CC-BY-SA-4.0** | [LICENSES/CC-BY-SA-4.0.txt](LICENSES/CC-BY-SA-4.0.txt) |
 | **Everything else** — `scripts/`, hooks, and all `*.py`, `*.ps1`, `*.json`, `*.yml` files | **MIT** | [LICENSES/MIT.txt](LICENSES/MIT.txt) |
 
 The SPDX expression for the repository as a whole is `MIT AND CC-BY-SA-4.0`.

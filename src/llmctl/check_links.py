@@ -6,7 +6,7 @@ heading (GitHub's slug) or explicit `<a id>` anchor in it. A bare `#heading`
 is checked against the file it is in. URLs with a scheme, absolute paths and
 queries-only targets are not relative links and are left alone; so are links
 inside code. Whether a link still resolves once a prompt or agent is deployed
-elsewhere is a different question (TODO 4m), not asked here.
+elsewhere is a different question, which the `frontmatter` gate asks.
 
 check.py imports `check()` for its `links` gate.
 """

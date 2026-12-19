@@ -30,10 +30,12 @@ __pycache__/
 .vscode/*
 
 # Github: APM deploys Copilot primitives here, so the directory is ignored by
-# default -- workflows and the composite actions they share are authored.
+# default -- workflows, the composite actions they share and the issue
+# templates are authored.
 .github/*
 !.github/workflows/
 !.github/actions/
+!.github/ISSUE_TEMPLATE/
 
 # apm install output.
 .agents/*

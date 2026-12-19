@@ -4,7 +4,7 @@ A plain `apm install` turns frozen when `CI` is set and a lockfile exists, so
 the release would refuse every lockfile an older APM wrote. Only an
 explicit `--no-frozen` keeps the install-then-compare check the packer relies on.
 
-The audit tolerates exactly one APM false positive, still present on 1.0.0 (TODO 3i) and nothing
+The audit tolerates exactly one APM false positive, still present on 1.0.0 (issue #95) and nothing
 else, so these tests pin both edges of that exception.
 """
 
