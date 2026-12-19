@@ -35,15 +35,15 @@ dependencies:
     # wire, dig, fx, cobra, viper, testify), golang-lint (installs the v1
     # module path), golang-project-layout and golang-how-to (both write agent
     # config files unasked), golang-stay-updated, golang-pkg-go-dev (needs the
-    # author's own CLI).
+    # author's own CLI), golang-troubleshooting (greps API keys from the
+    # environment and dumps request auth headers) and golang-performance
+    # (pre-approves Bash(curl:*); `go tool pprof` fetches profiles itself).
     - samber/cc-skills-golang/skills/golang-modernize#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
     - samber/cc-skills-golang/skills/golang-testing#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
     - samber/cc-skills-golang/skills/golang-error-handling#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
     - samber/cc-skills-golang/skills/golang-concurrency#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
     - samber/cc-skills-golang/skills/golang-context#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
     - samber/cc-skills-golang/skills/golang-security#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
-    - samber/cc-skills-golang/skills/golang-performance#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
-    - samber/cc-skills-golang/skills/golang-troubleshooting#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
     - samber/cc-skills-golang/skills/golang-observability#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
     # leeovery/agentic-skills (MIT) — short numbered rules with a reason each,
     # current to Go 1.27. Taken: errors, concurrency, testing. Left behind:
