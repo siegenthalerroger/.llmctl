@@ -37,6 +37,20 @@ metadata:
       - "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions"
       - "https://learn.chatgpt.com/docs/agent-configuration/agents-md"
       - "https://microsoft.github.io/apm/producer/write-primitives/"
+      # Memory — what each surface persists between sessions (references/memory.md)
+      - "https://code.claude.com/docs/en/sub-agents"
+      - "https://code.claude.com/docs/en/plugins/components"
+      - "https://code.claude.com/docs/en/desktop"
+      - "https://code.claude.com/docs/en/claude-code-on-the-web"
+      - "https://support.claude.com/en/articles/11817273-use-claude-s-chat-search-and-memory-to-build-on-previous-context"
+      - "https://support.claude.com/en/articles/12123587-import-and-export-your-memory-from-claude"
+      - "https://support.claude.com/en/articles/16761823-claude-cowork-and-chat-are-one-claude"
+      - "https://claude.com/docs/cowork/3p/data-storage"
+      - "https://docs.github.com/en/copilot/concepts/agents/copilot-memory"
+      - "https://docs.github.com/en/copilot/how-tos/use-copilot-agents/copilot-memory/create-memories"
+      - "https://code.visualstudio.com/docs/agents/run/memory"
+      - "https://learn.chatgpt.com/docs/customization/memories"
+      - "https://help.openai.com/en/articles/8590148-memory-faq"
       # Prompts — *.prompt.md (deployed as slash commands)
       - "https://code.claude.com/docs/en/skills"
       - "https://code.visualstudio.com/docs/agent-customization/prompt-files"
@@ -89,6 +103,7 @@ Read the row for the file being authored. Load the depth files only when the fir
 | `*.agent.md` | [agent-guide.md](./references/agent-guide.md) | [agent-frontmatter.md](./references/agent-frontmatter.md), [agent-tools.md](./references/agent-tools.md), [agent-subagent.md](./references/agent-subagent.md), [agent-patterns.md](./references/agent-patterns.md) |
 | `*.instructions.md`, `AGENTS.md`, `CLAUDE.md` | [instructions.md](./references/instructions.md) | [instruction-bootstrapping.md](./references/instruction-bootstrapping.md) — writing a repository's *first* context files |
 | `*.prompt.md` | [prompts.md](./references/prompts.md) | — |
+| What an agent remembers between sessions, per surface: auto memory, product memory, who writes it, whether a plugin or instruction can steer it | [memory.md](./references/memory.md) | [instructions.md](./references/instructions.md) for the instruction files memory is not a substitute for |
 | `metadata.provenance` or `license` on any of the four, or on a skill's reference pages, scripts and assets | [provenance.md](./references/provenance.md) | [skill-structure.md](./references/skill-structure.md#provenance-on-bundled-files) for a skill's bundled files |
 | Any frontmatter key meant for more than one target, or a dropped-keys warning from `apm install` | [frontmatter-deploy.md](./references/frontmatter-deploy.md) | — |
 
