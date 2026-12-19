@@ -164,6 +164,8 @@ What a failed page does to the run depends on the status, because the two kinds 
 
 The marketplace is the opposite case: it is generated output, entirely, so it is committed and pushed directly. Protecting it would gate a robot against itself.
 
+The workspace tags and the marketplace push are two writes as well, and the next run finishes a release that died between them (or before the workspace push), whether or not it has anything new to release: each package's newest tag that the marketplace's origin does not carry gets its bundle packed if the marketplace lacks it, is tagged in the marketplace, and both halves are pushed again, workspace first. A tag origin lacks still counts as published while the checked-out marketplace holds its bundle and has no such tag, which is what a release cut before the marketplace was tagged looks like. A fully released state packs and pushes nothing, and a run that cannot list the marketplace origin's tags fails before it pushes anything.
+
 ```bash
 apm run check       # every gate, over this workspace alone
 apm run versions    # what each package's next version would be, and why
