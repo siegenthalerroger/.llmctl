@@ -34,8 +34,7 @@ dependencies:
     # shellcheck, commitlint) are deterministic checks and belong in CI or a
     # hook, not in the skill-discovery budget.
     - rshade/agent-skills/skills/lint-fix#68cd2523ca9b989d11a54e65f5e7c7226dbe051c
-  # Library documentation for code work, scoped here so a baseline-only or
-  # travel-only install carries neither the server nor its key option.
+  # Library documentation for code work.
   mcp:
     - name: context7
       registry: false
