@@ -51,8 +51,8 @@ COMPAT_MAX = 500
 DISCOVERY_MAX = 1536
 SKILL_LINE_CEILING = 500
 
-# Agent keys of VS Code's Local harness, which is gone; no remaining target
-# reads them on an agent, so one in a source is a leftover, not a choice.
+# Agent keys no target this repository deploys to reads on an agent (they were
+# VS Code Local harness keys), so one in a source is a leftover, not a choice.
 REMOVED_AGENT_KEYS: Final = {
     "handoffs": "name the agent the user selects next in the body instead",
     "argument-hint": "say what input the agent expects in its description or body instead",
@@ -243,8 +243,7 @@ def agent_rules(text: str, *, stem: str) -> agent_render.Findings:
 def removed_agent_key_rules(meta: Mapping[str, object]) -> list[str]:
     """The keys only VS Code's removed Local harness read, and `target: vscode`."""
     errors = [
-        f"`{key}` belonged to VS Code's removed Local harness and no target reads it "
-        f"on an agent; {use}"
+        f"`{key}` is read by no target on an agent; {use}"
         for key, use in REMOVED_AGENT_KEYS.items()
         if key in meta
     ]
@@ -257,8 +256,8 @@ def removed_agent_key_rules(meta: Mapping[str, object]) -> list[str]:
     )
     if meta.get("target") == "vscode":
         errors.append(
-            "`target: vscode` names VS Code's removed Local harness and hides the agent "
-            "from the Copilot cloud agent; leave `target` unset"
+            "`target: vscode` hides the agent from the Copilot cloud agent and the Copilot "
+            "CLI does not read it; leave `target` unset"
         )
     return errors
 

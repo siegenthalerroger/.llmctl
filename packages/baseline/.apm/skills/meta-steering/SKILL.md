@@ -22,7 +22,6 @@ metadata:
       - "https://code.claude.com/docs/en/errors"
       - "https://code.visualstudio.com/docs/agent-customization/custom-agents"
       - "https://code.visualstudio.com/docs/agents/reference/custom-agent-file-reference"
-      - "https://code.visualstudio.com/docs/agents/run/agent-harnesses"
       - "https://docs.github.com/en/copilot/reference/custom-agents-configuration"
       - "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/create-custom-agents-for-cli"
       - "https://learn.chatgpt.com/docs/agent-configuration/subagents"

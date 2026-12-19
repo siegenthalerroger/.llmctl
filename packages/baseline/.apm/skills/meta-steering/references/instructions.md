@@ -28,7 +28,7 @@ Instructions for creating effective and maintainable instruction files that defi
 Instruction files contain rules that shape assistant behavior across a codebase: coding and project conventions linters cannot catch, behavioral rules, and domain knowledge that must be present whenever matching work is in scope.
 
 - **Path targeting**: `applyTo` for Copilot, `paths` for Claude Code; under APM `applyTo` generates both (see below)
-- **No target loads an instruction by its `description`**: only VS Code's deprecated Local harness does, until its removal ("by February 2027"). Write `applyTo` for every scoped file
+- **No target loads an instruction by its `description`.** Write `applyTo` for every scoped file
 - **Precedence (GitHub)**: personal > repository > organization
 - **Include reasoning**: explain WHY a rule exists so edge cases resolve correctly
 - **Conflict avoidance**: prefer non-overlapping scopes; do not rely on multiple matching files merging predictably

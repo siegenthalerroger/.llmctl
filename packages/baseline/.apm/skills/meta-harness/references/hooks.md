@@ -108,7 +108,7 @@ Prefer specific matchers over wildcard `*`.
 
 Tool names differ per harness (Codex reports every edit as `apply_patch`), so list each target's names in the matcher and filter by tool name in the script as well: a route that drops the matcher runs the hook on every tool.
 
-VS Code's Copilot harness follows the Copilot hook rules ([VS Code hooks](https://code.visualstudio.com/docs/agent-customization/hooks)); the Local harness, which ignored matchers, is deprecated and "will be removed by February 2027" ([agent harnesses](https://code.visualstudio.com/docs/agents/run/agent-harnesses)).
+VS Code's Copilot harness follows the Copilot hook rules ([VS Code hooks](https://code.visualstudio.com/docs/agent-customization/hooks)).
 
 ### Command Specification
 

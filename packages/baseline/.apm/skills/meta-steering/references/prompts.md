@@ -79,7 +79,7 @@ Every prompt file carries YAML frontmatter with the following fields:
 | `license` | Conditional | repo convention | SPDX id of **this** file. Omit to take the repo default for its path (`*.md` is CC-BY-SA-4.0); declare it only where an upstream obligation the default cannot satisfy forces another licence. Claude Code's schema allows it, but APM's Claude-command allowlist does not, so `apm install` drops it with a dropped-keys warning (case 2, stripped); `apm pack` keeps it |
 | `metadata.provenance` | Optional | repo convention | Provenance; convention owned by [provenance.md](./provenance.md). Handled like `license`: dropped from the installed Claude command, kept in the packed bundle, which is what the generated notices are read from |
 
-No `name`: Claude, the Copilot CLI and Pi name the command after the file, and the packer names a prompt's skill copy the same way, so the file stem is the one name; the frontmatter gate refuses a `name`. `name`, `agent` and `tools` were prompt keys of VS Code's deprecated Local harness; no remaining target reads them (Claude's `agent` names the subagent for `context: fork`, a different meaning). Claude Code commands accept the skill frontmatter schema except `name` and `paths`; which keys survive APM is in the matrix.
+No `name`: Claude, the Copilot CLI and Pi name the command after the file, and the packer names a prompt's skill copy the same way, so the file stem is the one name; the frontmatter gate refuses a `name`. No target reads `name`, `agent` or `tools` on a prompt (Claude's `agent` names the subagent for `context: fork`, a different meaning). Claude Code commands accept the skill frontmatter schema except `name` and `paths`; which keys survive APM is in the matrix.
 
 **No harness has a `skills:` key on a prompt.** Bind a skill by linking it by relative path in the body and telling the reader to load it first.
 
@@ -123,7 +123,7 @@ Claude commands receive only what APM rewrites (see [the deployer caveats](./fro
 
 ### Contextual Variables
 
-`${selection}`, `${file}`, `${workspaceFolder}` and similar were variables of VS Code's deprecated Local harness; every remaining target receives them as literal text. Name the input in prose instead ("the selected text, or the file the user names").
+Every target receives `${selection}`, `${file}`, `${workspaceFolder}` and similar as literal text. Name the input in prose instead ("the selected text, or the file the user names").
 
 **Best practices**:
 - Explain when users must supply values
