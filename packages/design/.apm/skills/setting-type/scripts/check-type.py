@@ -32,7 +32,7 @@ import math
 import sys
 
 # Markdown output uses en and em dashes; Windows consoles still default to a
-# legacy code page. Same reason as check-contrast.py in the colour skill.
+# legacy code page. Same reason as check-contrast.py in the deriving-colour-palettes skill.
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")

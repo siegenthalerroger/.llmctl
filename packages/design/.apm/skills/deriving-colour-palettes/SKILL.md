@@ -1,6 +1,6 @@
 ---
-name: "colour"
-description: "Derives colour palettes from perceptual reasoning — lightness, chroma and hue as separate axes — rather than named harmony rules, and covers how colours affect each other and the viewer, with colour-vision-deficiency and contrast checks for every medium. Use before choosing, naming, adjusting or judging any colour, palette, theme, dark mode or colour token, and when encoding data by colour. Not for layout, type, print production or projection — use layout, typography or presentation."
+name: "deriving-colour-palettes"
+description: "Derives colour palettes from perceptual reasoning — lightness, chroma and hue as separate axes — rather than named harmony rules, and covers how colours affect each other and the viewer, with colour-vision-deficiency and contrast checks for every medium. Use before choosing, naming, adjusting or judging any colour, palette, theme, dark mode or colour token, and when encoding data by colour. Not for layout, type, print production or projection — use designing-page-layouts, setting-type or building-presentations."
 metadata:
   provenance:
     adaptedFrom:
@@ -158,7 +158,7 @@ python check-contrast.py selftest
 - **Accessibility floors are not style.** They hold at every register and in every theme. A palette that only passes in light mode is unfinished, not "light-mode-first".
 - **Do not spend a semantic hue on brand.** It is cheap to reserve up front and expensive to reclaim once the accent is established.
 - **Neutral is a decision.** A pure grey is the same kind of default as an unconsidered typeface — pick the bias deliberately, including when the answer is genuinely neutral.
-- **Print and projection are out of scope here.** Print gamut is knowingly uncovered by this package; projection washout belongs to `presentation`, which owns that medium.
+- **Print and projection are out of scope here.** Print gamut is knowingly uncovered by this package; projection washout belongs to `building-presentations`, which owns that medium.
 
 ## References
 
