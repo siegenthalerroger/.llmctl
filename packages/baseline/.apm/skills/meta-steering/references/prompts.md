@@ -75,7 +75,7 @@ Every prompt file carries YAML frontmatter with the following fields:
 | `description`   | Recommended | Claude, Copilot CLI, Pi | Populates the slash-command menu entry: naming-first, action-oriented, single sentence starting with a verb. Same discovery craft as skill descriptions (see [the router, section 3](../SKILL.md#3-description-craft--all-four-types)), even though prompts compete with fewer siblings |
 | `model`         | Optional    | Claude | The language model to use. Defaults to the currently selected model |
 | `argument-hint` | Optional    | Claude, Copilot CLI, Pi | Hint text shown in chat input to guide user interaction |
-| `input`         | Optional    | APM only (deployer input) | Names for Claude `arguments`. APM rewrites `${input:name}` to `$name` only for names listed here; see [Input and Context Handling](#input-and-context-handling) |
+| `input`         | Optional    | APM only (deployer input) | Names for Claude `arguments`. APM rewrites `${input:name}` to `$name` for the `claude` target only when this key is present; see [Input and Context Handling](#input-and-context-handling) |
 | `license` | Conditional | repo convention | SPDX id of **this** file. Omit to take the repo default for its path (`*.md` is CC-BY-SA-4.0); declare it only where an upstream obligation the default cannot satisfy forces another licence. Claude Code's schema allows it, but APM's Claude-command allowlist does not, so `apm install` drops it with a dropped-keys warning (case 2, stripped); `apm pack` keeps it |
 | `metadata.provenance` | Optional | repo convention | Provenance; convention owned by [provenance.md](./provenance.md). Handled like `license`: dropped from the installed Claude command, kept in the packed bundle, which is what the generated notices are read from |
 
@@ -114,7 +114,7 @@ Claude commands receive only what APM rewrites (see [the deployer caveats](./fro
 | Body form | Claude command after APM | Pi template after APM |
 |---|---|---|
 | `$ARGUMENTS` | The whole argument string | The whole argument string |
-| `${input:name}` with `input: [name]` in frontmatter | `$name`, bound to **one** positional token | Literal `$name`; arguments dropped |
+| `${input:name}` with `input: [name]` in frontmatter | `$name`, bound to **one** positional token | Literal `${input:name}` since APM 1.0.0 (literal `$name` before); arguments dropped |
 | `${input:name:placeholder}` | Literal text, never rewritten; Claude appends the arguments | Literal text; arguments dropped |
 | `${input:name}` without `input:` | Literal text; Claude appends the arguments | Literal text; arguments dropped |
 

@@ -171,7 +171,7 @@ Sources: [Claude hooks](https://code.claude.com/docs/en/hooks), [Codex hooks](ht
 ### Codex
 
 - Verify the effective definitions and their trust state, not just the existence of a generated file. Higher-precedence layers do not replace lower-precedence hooks.
-- APM (0.39.2 to 0.40.3) merges hooks into `.codex/hooks.json` whenever `codex` is a resolved target (`--target` or `targets:`), creating `.codex/` if it is missing; an existing `.codex/` matters only when targets are auto-detected.
+- APM (0.39.2 to 1.0.0) merges hooks into `.codex/hooks.json` whenever `codex` is a resolved target (`--target` or `targets:`), creating `.codex/` if it is missing; an existing `.codex/` matters only when targets are auto-detected. Since 1.0.0 an auto-detected `.codex/` gets hooks only when git tracks it: an untracked one is a personal harness, which receives the package's files but no hooks and no MCP config (probed without an `apm.lock.yaml`; the same holds for `.claude/`).
 
 ### APM
 
