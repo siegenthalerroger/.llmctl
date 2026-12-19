@@ -31,10 +31,6 @@ class VendoredSchemas(unittest.TestCase):
         with self.assertRaises(aps.SchemaError):
             aps.schema_for("https://agent-plugins.org/schemas/9.9.9/plugin.schema.json")
 
-    def test_an_unimplemented_keyword_raises_rather_than_passing(self) -> None:
-        with self.assertRaises(aps.SchemaError):
-            aps.validate({"a": 1}, {"type": "object", "minProperties": 2})
-
 
 class PluginManifest(unittest.TestCase):
     def test_what_the_packer_writes_is_valid(self) -> None:
@@ -68,7 +64,7 @@ class PluginManifest(unittest.TestCase):
                 self.assertNotEqual(aps.validate(instance, PLUGIN), [])
         self.assertEqual(
             aps.validate({"$schema": hl.AGENT_PLUGINS_SCHEMA}, PLUGIN),
-            ["$: missing required 'name'"],
+            ["$: 'name' is a required property"],
         )
 
 
@@ -109,7 +105,8 @@ class McpFile(unittest.TestCase):
             self.assertEqual(aps.bundle_problems(bundle), [])
             (bundle / "plugin.json").write_text(json.dumps(manifest(x=1)), encoding="utf-8")
             self.assertEqual(
-                aps.bundle_problems(bundle), ["plugin.json $: unexpected property 'x'"]
+                aps.bundle_problems(bundle),
+                ["plugin.json $: Additional properties are not allowed ('x' was unexpected)"],
             )
 
 
