@@ -125,6 +125,8 @@ Adding a dependency or an adaptation from a **new** upstream means recording its
 
 Work is tracked in [GitHub issues](https://github.com/siegenthalerroger/.llmctl/issues), not in a file, so parallel pull requests have no shared backlog to conflict on. This is a convention of this repository and its private workspace; no package carries it.
 
+Type and priority are an issue's own type and `Priority` field; the other axes are labels.
+
 | Axis | Values | Meaning |
 | --- | --- | --- |
 | Type | `Epic` | A goal met only when its sub-issues land. Never worked directly; it closes with its last sub-issue |
@@ -135,7 +137,7 @@ Work is tracked in [GitHub issues](https://github.com/siegenthalerroger/.llmctl/
 | | `needs-decision` | The owner chooses before work starts |
 | | `needs-owner` | Needs the owner's hands: a logged-in product session, or an issue filed on another repository |
 | | `blocked` | Waits on another issue here, or on an upstream when it also carries `upstream` |
-| Priority | `p1`, `p2`, `p3` | High to low |
+| Priority (issue field) | `High`, `Medium`, `Low` | `Urgent` is kept for bugs |
 | Area | a package name, or `tooling`, `ci`, `docs`, `meta`, `repo` | The [commit scopes](#commit-convention) |
 
 - **One issue is one thing that closes on its own.** Items that only ship together share an issue; steps that are meaningless without the previous one are a checklist in one issue; unrelated items that share a theme get no parent, only a label.
