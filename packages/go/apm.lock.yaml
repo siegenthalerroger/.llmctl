@@ -1,0 +1,2189 @@
+lockfile_version: '4'
+apm_version: 0.42.0
+manifest_targets: []
+dependencies:
+- repo_url: ardanlabs/skills
+  name: use-modern-go
+  host: github.com
+  resolved_commit: 864662d864cc92ad089bad8ad1dc070829feb699
+  resolved_ref: 864662d864cc92ad089bad8ad1dc070829feb699
+  version: unknown
+  virtual_path: .agents/skills/use-modern-go
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/use-modern-go
+  - .claude/skills/use-modern-go/LICENSE
+  - .claude/skills/use-modern-go/SKILL.md
+  - .claude/skills/use-modern-go/references/details.md
+  - .claude/skills/use-modern-go/references/features.txt
+  - .claude/skills/use-modern-go/scripts/guidelines.ps1
+  - .claude/skills/use-modern-go/scripts/guidelines.sh
+  deployed_file_hashes:
+    .claude/skills/use-modern-go/LICENSE: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+    .claude/skills/use-modern-go/SKILL.md: sha256:083d9dc57bdd7a0e27089c8c375738fdefd047533a65b510b74936ad93fb7b77
+    .claude/skills/use-modern-go/references/details.md: sha256:6b24190fea1419485ca8232102fa1c031fc90a2d37197891e0cd338f5e9c8514
+    .claude/skills/use-modern-go/references/features.txt: sha256:2f84055f33d1848e7c2a7706f79be849c9f48bb079b595b3ccc0f4b2fe234da5
+    .claude/skills/use-modern-go/scripts/guidelines.ps1: sha256:490a33240f1db671e4ad7982d750865c6efe701b0af6f370ebe8b8ba73700aa3
+    .claude/skills/use-modern-go/scripts/guidelines.sh: sha256:987bd75cbeb7a323d72653900a521df1a40292fe25e27ecc3d7d7da532ebb9a9
+  content_hash: sha256:a7fc77e1a534f75f107c7d0cfd1fe058c0f462cba5e9976a53b89cbd46c67433
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+- repo_url: ashwingopalsamy/golangskills.com
+  name: go-concurrency-lifecycle
+  host: github.com
+  resolved_commit: 5ecddc0c30ab02ec4b4e4f97e10759d4260252f9
+  resolved_ref: 5ecddc0c30ab02ec4b4e4f97e10759d4260252f9
+  version: unknown
+  virtual_path: skills/go-concurrency-lifecycle
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/go-concurrency-lifecycle
+  - .claude/skills/go-concurrency-lifecycle/LICENSE
+  - .claude/skills/go-concurrency-lifecycle/SKILL.md
+  - .claude/skills/go-concurrency-lifecycle/agents/openai.yaml
+  - .claude/skills/go-concurrency-lifecycle/evals.json
+  - .claude/skills/go-concurrency-lifecycle/references/lifecycles.md
+  - .claude/skills/go-concurrency-lifecycle/references/supervision-and-failure.md
+  - .claude/skills/go-concurrency-lifecycle/references/synchronization.md
+  - .claude/skills/go-concurrency-lifecycle/skill.json
+  deployed_file_hashes:
+    .claude/skills/go-concurrency-lifecycle/LICENSE: sha256:cfcbcc1445506ef418c51e5c5a412deee7c088ce3d878a380c8a289393392b5e
+    .claude/skills/go-concurrency-lifecycle/SKILL.md: sha256:cf48dad71bb2b122b0d313f5522e49d57b2168b078db2f9acd4191f08ed7b28d
+    .claude/skills/go-concurrency-lifecycle/agents/openai.yaml: sha256:856ed7a8368f663643c3b93cd8e73d44e41041986b6ea5a2cff3556c08533b25
+    .claude/skills/go-concurrency-lifecycle/evals.json: sha256:edbce5ce3f8bba29e40c81c298a9f6b449d684531a322eed0ae3939b84fbe482
+    .claude/skills/go-concurrency-lifecycle/references/lifecycles.md: sha256:899379277a6ae13542c9806fc396c24ad48d9ffba6ec24c93802f0eed3924537
+    .claude/skills/go-concurrency-lifecycle/references/supervision-and-failure.md: sha256:b00a1d8de51c279457dcb764f4dc536162729488fe70d4c694e5fb034743df85
+    .claude/skills/go-concurrency-lifecycle/references/synchronization.md: sha256:1084144dc12507208552ed668dfc9864112931634fd47806592d7aa025542d93
+    .claude/skills/go-concurrency-lifecycle/skill.json: sha256:b5452500b4794e0a8bb6e1a5c0055a1de2cf5e5e922bf9f2e6825cf130e91f11
+  content_hash: sha256:cda84abdabf808fe4585d73495791ce3adfcb9febfafa9f773a4ba7a41acbeb7
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:cfcbcc1445506ef418c51e5c5a412deee7c088ce3d878a380c8a289393392b5e
+- repo_url: cosmix/loom
+  name: loom-golang
+  host: github.com
+  resolved_commit: 41ad00a80704553c36a93bea5eb25b1603457bd9
+  resolved_ref: 41ad00a80704553c36a93bea5eb25b1603457bd9
+  version: unknown
+  virtual_path: skills/loom-golang
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/loom-golang
+  - .claude/skills/loom-golang/LICENSE
+  - .claude/skills/loom-golang/SKILL.md
+  deployed_file_hashes:
+    .claude/skills/loom-golang/LICENSE: sha256:dfef2a6c1c1d0a88f7d10d30e8922ddb9de62ddf64d79dfa6bd0c19199efdeba
+    .claude/skills/loom-golang/SKILL.md: sha256:730b7cda697c347bf61db7a56fe1d950c682f72806ca5a1f059fd5abda1ecf0e
+  content_hash: sha256:80b097c39f5fcb25a10402411f7ba37a2ff3c1b5255f97921222935346b7b806
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:dfef2a6c1c1d0a88f7d10d30e8922ddb9de62ddf64d79dfa6bd0c19199efdeba
+- repo_url: leeovery/agentic-skills
+  name: go-concurrency
+  host: github.com
+  resolved_commit: 8fa2f27054d05ce007c37b09f60594c032543c12
+  resolved_ref: 8fa2f27054d05ce007c37b09f60594c032543c12
+  version: unknown
+  virtual_path: go/skills/go-concurrency
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/go-concurrency
+  - .claude/skills/go-concurrency/LICENSE
+  - .claude/skills/go-concurrency/SKILL.md
+  - .claude/skills/go-concurrency/references/context.md
+  - .claude/skills/go-concurrency/references/goroutines.md
+  - .claude/skills/go-concurrency/references/sync.md
+  - .claude/skills/go-concurrency/references/terminals.md
+  deployed_file_hashes:
+    .claude/skills/go-concurrency/LICENSE: sha256:920d3473627df2064ca0edb985453133cf6ad4fa0fb31ba6f3a6bb091a6597c4
+    .claude/skills/go-concurrency/SKILL.md: sha256:4da1a606e17003e940f7c7126aaec3aa699089247053670eede480dd846e07bc
+    .claude/skills/go-concurrency/references/context.md: sha256:41d323e8f4ef1963859579a702c8e65c9282310578a3782f1c74dfced0e63e36
+    .claude/skills/go-concurrency/references/goroutines.md: sha256:1cfa10cc414c3369934aa6ae419f1237640fb45e790f510a849cafc21996d9b1
+    .claude/skills/go-concurrency/references/sync.md: sha256:c156e5498d9edd6a1facf787572ba1c5f23bd6bbde9b5e1c236d44500c0e386f
+    .claude/skills/go-concurrency/references/terminals.md: sha256:207b3a2f6968ea03ed43b88e945313e4a08cc26795b71d3607bd92631bb720a2
+  content_hash: sha256:c0ee0a589e1cb93baa81edd5f3735923f981809af01fc0d5333125e43392d2fb
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:920d3473627df2064ca0edb985453133cf6ad4fa0fb31ba6f3a6bb091a6597c4
+- repo_url: leeovery/agentic-skills
+  name: go-errors
+  host: github.com
+  resolved_commit: 8fa2f27054d05ce007c37b09f60594c032543c12
+  resolved_ref: 8fa2f27054d05ce007c37b09f60594c032543c12
+  version: unknown
+  virtual_path: go/skills/go-errors
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/go-errors
+  - .claude/skills/go-errors/LICENSE
+  - .claude/skills/go-errors/SKILL.md
+  - .claude/skills/go-errors/references/errors-as-output.md
+  - .claude/skills/go-errors/references/logging.md
+  - .claude/skills/go-errors/references/matching.md
+  - .claude/skills/go-errors/references/shelling-out.md
+  - .claude/skills/go-errors/references/wrapping.md
+  deployed_file_hashes:
+    .claude/skills/go-errors/LICENSE: sha256:920d3473627df2064ca0edb985453133cf6ad4fa0fb31ba6f3a6bb091a6597c4
+    .claude/skills/go-errors/SKILL.md: sha256:b033602e00d8fef98ec603af0435bbd5ee8c206c2e71e5e19762a5e25df69c3d
+    .claude/skills/go-errors/references/errors-as-output.md: sha256:8a887456623947463500f4b5b469abc8bd97e01bfefbcb35a6fdc813bc894a12
+    .claude/skills/go-errors/references/logging.md: sha256:009e2aa32dce7ecc2bd42766fe037754d4e6a368257dfc8e8d417923647ff7ee
+    .claude/skills/go-errors/references/matching.md: sha256:5f20b4f3ec2172a6782ec604f36109a49443ae9f962317a920a7f6e2945458fb
+    .claude/skills/go-errors/references/shelling-out.md: sha256:b506496fe688a8348280f1ac4bbe26823b0dcaf0e69a35f033ccbdba2e259ed8
+    .claude/skills/go-errors/references/wrapping.md: sha256:44bf7e8a94f81e80ab728ca76009fd85dfcb4fcb6541113d69c537f41226568d
+  content_hash: sha256:d79655944a7032c83bb735f92a3bef4ac6661235f6fae0ca6f2be52715970280
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:920d3473627df2064ca0edb985453133cf6ad4fa0fb31ba6f3a6bb091a6597c4
+- repo_url: leeovery/agentic-skills
+  name: go-testing
+  host: github.com
+  resolved_commit: 8fa2f27054d05ce007c37b09f60594c032543c12
+  resolved_ref: 8fa2f27054d05ce007c37b09f60594c032543c12
+  version: unknown
+  virtual_path: go/skills/go-testing
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/go-testing
+  - .claude/skills/go-testing/LICENSE
+  - .claude/skills/go-testing/SKILL.md
+  - .claude/skills/go-testing/references/fakes-and-builders.md
+  - .claude/skills/go-testing/references/golden-fuzz-bench.md
+  - .claude/skills/go-testing/references/isolation.md
+  - .claude/skills/go-testing/references/tables.md
+  - .claude/skills/go-testing/references/time.md
+  deployed_file_hashes:
+    .claude/skills/go-testing/LICENSE: sha256:920d3473627df2064ca0edb985453133cf6ad4fa0fb31ba6f3a6bb091a6597c4
+    .claude/skills/go-testing/SKILL.md: sha256:a3fc469c2fcccb8b86dfac068745ea4352a22a725180781acc7e4e894428e94c
+    .claude/skills/go-testing/references/fakes-and-builders.md: sha256:3ab5a416f1d73b816a977a4bf6fad419eec9546f6bda214170fdea179fc77473
+    .claude/skills/go-testing/references/golden-fuzz-bench.md: sha256:c9e7c1f877b0e5eda09ace7543c696f24694aaa3b01f6f3211a10f5d6c5981c3
+    .claude/skills/go-testing/references/isolation.md: sha256:dd1bb0815fb5344767d9c1d6076fdf2cc1eeef59bb2e1163d91594e3c6bc31e3
+    .claude/skills/go-testing/references/tables.md: sha256:f5b34f79c4cbdaf316c559325408139ac607d3a10ecef2213fbd5bb621426091
+    .claude/skills/go-testing/references/time.md: sha256:c4fc51fd7407de0a5795b0ab26e38cd6891e937a56680292330cbd7c85d81c2e
+  content_hash: sha256:708f0c733b56ae069c4769298433295bb03ee92b0152a51635ffc347bb65614d
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:920d3473627df2064ca0edb985453133cf6ad4fa0fb31ba6f3a6bb091a6597c4
+- repo_url: ngicks/agents-package
+  name: go-check-outdated-patterns
+  host: github.com
+  resolved_commit: 5e1d2dbae8eca30e2a8aca7f5ccb0951b710f8bf
+  resolved_ref: 5e1d2dbae8eca30e2a8aca7f5ccb0951b710f8bf
+  version: unknown
+  virtual_path: vpkg/skills/go-check-outdated-patterns
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/go-check-outdated-patterns
+  - .claude/skills/go-check-outdated-patterns/LICENSE
+  - .claude/skills/go-check-outdated-patterns/SKILL.md
+  deployed_file_hashes:
+    .claude/skills/go-check-outdated-patterns/LICENSE: sha256:43b748a7ffd6f89808c4d672d8139926a67586756134d9b0d0aee2e9f8d97ca3
+    .claude/skills/go-check-outdated-patterns/SKILL.md: sha256:feb7e9f5ec55b6088a8f0d7491c258a721722c6703e6bb383440d90df1f5efd1
+  content_hash: sha256:2e9a3ffad7ed433b71a950d03e30ce9f44a65bd75fb657aa64fac5242f3e5773
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:43b748a7ffd6f89808c4d672d8139926a67586756134d9b0d0aee2e9f8d97ca3
+- repo_url: samber/cc-skills-golang
+  name: golang-concurrency
+  host: github.com
+  resolved_commit: 545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
+  resolved_ref: 545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
+  version: unknown
+  virtual_path: skills/golang-concurrency
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/golang-concurrency
+  - .claude/skills/golang-concurrency/LICENSE
+  - .claude/skills/golang-concurrency/SKILL.md
+  - .claude/skills/golang-concurrency/evals/evals.json
+  - .claude/skills/golang-concurrency/references/channels-and-select.md
+  - .claude/skills/golang-concurrency/references/pipelines.md
+  - .claude/skills/golang-concurrency/references/sync-primitives.md
+  deployed_file_hashes:
+    .claude/skills/golang-concurrency/LICENSE: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+    .claude/skills/golang-concurrency/SKILL.md: sha256:b56255b765a50c1052c5d71cd60ddb1c2ef643ce3b447aa195ba81f31d10bd1c
+    .claude/skills/golang-concurrency/evals/evals.json: sha256:045fcac623f3549608df0409edfd7863e9580249ae447499266e3a3d96798959
+    .claude/skills/golang-concurrency/references/channels-and-select.md: sha256:3435dee63817a2829b48fbfbaebe25bbb448008d4d06e0e739c2f070b78328ab
+    .claude/skills/golang-concurrency/references/pipelines.md: sha256:c1b3f3dc4273370c61631328de11ec19b2fa1000c22ddff50d06bca059dd5d70
+    .claude/skills/golang-concurrency/references/sync-primitives.md: sha256:f54e4343942feef72b2f371e5b67156469f82fd2ea0e4f2634c957530926d6de
+  content_hash: sha256:ce99367942573458e101f893d3dd4aae6a760a849eb3ba6f19b4d39f5654b8c3
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+- repo_url: samber/cc-skills-golang
+  name: golang-context
+  host: github.com
+  resolved_commit: 545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
+  resolved_ref: 545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
+  version: unknown
+  virtual_path: skills/golang-context
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/golang-context
+  - .claude/skills/golang-context/LICENSE
+  - .claude/skills/golang-context/SKILL.md
+  - .claude/skills/golang-context/evals/evals.json
+  - .claude/skills/golang-context/references/cancellation.md
+  - .claude/skills/golang-context/references/http-services.md
+  - .claude/skills/golang-context/references/values-tracing.md
+  deployed_file_hashes:
+    .claude/skills/golang-context/LICENSE: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+    .claude/skills/golang-context/SKILL.md: sha256:257a3e5a07d686ef617a59bc55e5b320665381e50dbc696d0aacc43aee687da2
+    .claude/skills/golang-context/evals/evals.json: sha256:b53b95d0c3a8ade1da1c3ea7f2bec22bfd8da37b61cb77be050100ccba738a89
+    .claude/skills/golang-context/references/cancellation.md: sha256:7d99f6982a0e397e42321791e8a39a63058bd0164ee6bd0ef1b4a17510be10c6
+    .claude/skills/golang-context/references/http-services.md: sha256:a676622a134b7363ffced7d1e6e0b11acbee0c8e226140d428494b741a3819ab
+    .claude/skills/golang-context/references/values-tracing.md: sha256:7ef49277791408380d3b8ad285a81fe7814f5d727c3950abae2958e6dd9058af
+  content_hash: sha256:c1b317f5062fe121e8f074af1832baa43ea0ccb87f14e8e0381f71f2a4e703af
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+- repo_url: samber/cc-skills-golang
+  name: golang-error-handling
+  host: github.com
+  resolved_commit: 545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
+  resolved_ref: 545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
+  version: unknown
+  virtual_path: skills/golang-error-handling
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/golang-error-handling
+  - .claude/skills/golang-error-handling/LICENSE
+  - .claude/skills/golang-error-handling/SKILL.md
+  - .claude/skills/golang-error-handling/evals/evals.json
+  - .claude/skills/golang-error-handling/references/error-creation.md
+  - .claude/skills/golang-error-handling/references/error-handling.md
+  - .claude/skills/golang-error-handling/references/error-wrapping.md
+  deployed_file_hashes:
+    .claude/skills/golang-error-handling/LICENSE: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+    .claude/skills/golang-error-handling/SKILL.md: sha256:536c25e624c3cf3def98962d9f89db07b258cde6c9e7fd17009a9eb204ba631f
+    .claude/skills/golang-error-handling/evals/evals.json: sha256:a7b58b4f717745e606b067c1f65c93db55182b4a561b8ffa43158a7f64515fa7
+    .claude/skills/golang-error-handling/references/error-creation.md: sha256:8a5bda5a543ef7774ddc240cd198d34871222ed0335474df599d162f09d253c2
+    .claude/skills/golang-error-handling/references/error-handling.md: sha256:ab9c510305a1fe043502a04fe935f16dac2f95c585820ae9f0568afb2a56d357
+    .claude/skills/golang-error-handling/references/error-wrapping.md: sha256:6293caf2c41eef243dffbc2dbd17d045770f9a04e8ce910c4452b3d2b6abce06
+  content_hash: sha256:16ae3634298ce2e6f610ed4c062519fe44350472fba2f806de53a5f8d37b5074
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+- repo_url: samber/cc-skills-golang
+  name: golang-modernize
+  host: github.com
+  resolved_commit: 545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
+  resolved_ref: 545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
+  version: unknown
+  virtual_path: skills/golang-modernize
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/golang-modernize
+  - .claude/skills/golang-modernize/LICENSE
+  - .claude/skills/golang-modernize/SKILL.md
+  - .claude/skills/golang-modernize/evals/evals.json
+  - .claude/skills/golang-modernize/references/tooling.md
+  - .claude/skills/golang-modernize/references/versions.md
+  deployed_file_hashes:
+    .claude/skills/golang-modernize/LICENSE: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+    .claude/skills/golang-modernize/SKILL.md: sha256:4690bd30545ecd8bd4af278684773c2cde19981aae5dd97ba45a90f5ea560c60
+    .claude/skills/golang-modernize/evals/evals.json: sha256:e923a941e050165dbffc51553aa8f6952715fbf81c89b9c9f4e52d6711ec7a91
+    .claude/skills/golang-modernize/references/tooling.md: sha256:4521eb3455c40f2cd59da2613e0623c871fbcd3993fa69b70dbafdc0c15e3bd9
+    .claude/skills/golang-modernize/references/versions.md: sha256:01bfbb8e86318eae4a9faf7d6b6010a6aa2686ea958b5a5c185f66346df8ced4
+  content_hash: sha256:2dd9c4354f2619920dbb2c1273aac3dfe2c40cacc61d71e0160e2d39683fd4d4
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+- repo_url: samber/cc-skills-golang
+  name: golang-observability
+  host: github.com
+  resolved_commit: 545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
+  resolved_ref: 545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
+  version: unknown
+  virtual_path: skills/golang-observability
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/golang-observability
+  - .claude/skills/golang-observability/LICENSE
+  - .claude/skills/golang-observability/SKILL.md
+  - .claude/skills/golang-observability/evals/evals.json
+  - .claude/skills/golang-observability/references/alerting.md
+  - .claude/skills/golang-observability/references/dashboards.md
+  - .claude/skills/golang-observability/references/logging.md
+  - .claude/skills/golang-observability/references/metrics.md
+  - .claude/skills/golang-observability/references/profiling.md
+  - .claude/skills/golang-observability/references/rum.md
+  - .claude/skills/golang-observability/references/tracing.md
+  deployed_file_hashes:
+    .claude/skills/golang-observability/LICENSE: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+    .claude/skills/golang-observability/SKILL.md: sha256:539f7fc73370e01fad2cbe5a67a63a651bd40242bc00c920b3f1cbf781023185
+    .claude/skills/golang-observability/evals/evals.json: sha256:53fbb12e680eefb353b8c24087a16f4f437740e2b3e94cd2c517372025e6dc3e
+    .claude/skills/golang-observability/references/alerting.md: sha256:a1064b49a48f5bb0806ed134fcefa687cb8f401650114a0aa6120dcf21de8a46
+    .claude/skills/golang-observability/references/dashboards.md: sha256:fac3c553d5b824db3c9a1f569a514248d556cffeebe22a61609090808eaa79f1
+    .claude/skills/golang-observability/references/logging.md: sha256:62c7fd0060f26eba487d40e0b34d619e626ed6c554236ede2281a40b11e281a5
+    .claude/skills/golang-observability/references/metrics.md: sha256:727045e1130ec75896ee5602115729edb0457667df7a7ad61ef46733da1743bb
+    .claude/skills/golang-observability/references/profiling.md: sha256:5d883af7efa90ffbd54a1e4f40d1b488a68cea123e5a55e536434b831fe86a17
+    .claude/skills/golang-observability/references/rum.md: sha256:fb5ef8c33994f75ce8ca0fe6b20db0e0ef699e243e00d813e76328958b85d898
+    .claude/skills/golang-observability/references/tracing.md: sha256:6caccbf8769b3621a6018f6a238797f39c16676464d3e5a339e4de713f64c5d6
+  content_hash: sha256:8545d4be7c658b665f1b8c6a27e99511a27e31da88870e9a3542b675ffe6d5c9
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+- repo_url: samber/cc-skills-golang
+  name: golang-security
+  host: github.com
+  resolved_commit: 545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
+  resolved_ref: 545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
+  version: unknown
+  virtual_path: skills/golang-security
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/golang-security
+  - .claude/skills/golang-security/LICENSE
+  - .claude/skills/golang-security/SKILL.md
+  - .claude/skills/golang-security/evals/evals.json
+  - .claude/skills/golang-security/references/architecture.md
+  - .claude/skills/golang-security/references/checklist.md
+  - .claude/skills/golang-security/references/cookies.md
+  - .claude/skills/golang-security/references/cryptography.md
+  - .claude/skills/golang-security/references/filesystem.md
+  - .claude/skills/golang-security/references/injection.md
+  - .claude/skills/golang-security/references/logging.md
+  - .claude/skills/golang-security/references/memory-safety.md
+  - .claude/skills/golang-security/references/network.md
+  - .claude/skills/golang-security/references/secrets.md
+  - .claude/skills/golang-security/references/third-party.md
+  - .claude/skills/golang-security/references/threat-modeling.md
+  deployed_file_hashes:
+    .claude/skills/golang-security/LICENSE: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+    .claude/skills/golang-security/SKILL.md: sha256:8bcc0f7ff7d196aa498e0305b81c28f60c6e50a358626360f526c0cacc760bc4
+    .claude/skills/golang-security/evals/evals.json: sha256:88d584c25e5c8b9548ceac5e68d12f270a31dd9f9752554bfc9ed382eaee879f
+    .claude/skills/golang-security/references/architecture.md: sha256:0596335d458de12b3e74704119b8d6deb6fdb36e2ca2e628c4e7acd8587b3d70
+    .claude/skills/golang-security/references/checklist.md: sha256:4c73996ad4c4e70756f1319c261e01d10977d26c0050ebbee6e19ca513ed1fdb
+    .claude/skills/golang-security/references/cookies.md: sha256:c9e837265926da8bf2adfac6fa9198f57a2140c6e4a83a037b1345f00f35bf31
+    .claude/skills/golang-security/references/cryptography.md: sha256:5f9c2f1356189db66f948077467ac397b43b201f4f44b65669b24fdc86436fdb
+    .claude/skills/golang-security/references/filesystem.md: sha256:9b7fb420c288bdccb4af2c9ba052429916dc139f14dce2f5cea0d2d1961c1180
+    .claude/skills/golang-security/references/injection.md: sha256:041f2942b7e530ead2b098c5383abbe092469752a19fefe8840ecb0ca29f90a3
+    .claude/skills/golang-security/references/logging.md: sha256:86ba80ebcbf521822d388db0229fb0d82645baf41ac1eafa6294132718eab5a8
+    .claude/skills/golang-security/references/memory-safety.md: sha256:13d13a8207b28a7127fce6e291cf7bb6cbb4f0bf972ee9e951c060c887d236e8
+    .claude/skills/golang-security/references/network.md: sha256:7971416f2eb50ecd187dabd8121b619abdb38dea825f4f41379a6079dbb12dd0
+    .claude/skills/golang-security/references/secrets.md: sha256:81b1600445f73b24e68a916f3f38ddb80816ce63fc246c24af985d39d00a1249
+    .claude/skills/golang-security/references/third-party.md: sha256:7c17628923152a646870f10fac0ab679709fe7cc98031fd1b31cd94dafba0cd2
+    .claude/skills/golang-security/references/threat-modeling.md: sha256:e249413bd7ac9ed356d57333abada6dae2975242049dc55ef07a54bda1346326
+  content_hash: sha256:50cfd0535a4c2e08a76085c2ed358c0bd34f842afd64fece4c7b9d18e549155e
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+- repo_url: samber/cc-skills-golang
+  name: golang-testing
+  host: github.com
+  resolved_commit: 545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
+  resolved_ref: 545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
+  version: unknown
+  virtual_path: skills/golang-testing
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/golang-testing
+  - .claude/skills/golang-testing/LICENSE
+  - .claude/skills/golang-testing/SKILL.md
+  - .claude/skills/golang-testing/evals/evals.json
+  - .claude/skills/golang-testing/references/benchmarks.md
+  - .claude/skills/golang-testing/references/coverage.md
+  - .claude/skills/golang-testing/references/examples.md
+  - .claude/skills/golang-testing/references/helpers.md
+  - .claude/skills/golang-testing/references/http-testing.md
+  - .claude/skills/golang-testing/references/integration-testing.md
+  - .claude/skills/golang-testing/references/mocking.md
+  deployed_file_hashes:
+    .claude/skills/golang-testing/LICENSE: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+    .claude/skills/golang-testing/SKILL.md: sha256:55eea3ed4536df0c95fc1247382d3027d45b1d1af0a94fc9de653debae5df0f2
+    .claude/skills/golang-testing/evals/evals.json: sha256:bc083e8d62ff1c23d9cd734f274a5733cfc0d30bb6356e03668dd3c67ff7c92e
+    .claude/skills/golang-testing/references/benchmarks.md: sha256:f9de0e2e50cbb8e28684da1f99ff15fa84779150b4a8deefdf97ea3345c871f1
+    .claude/skills/golang-testing/references/coverage.md: sha256:b2f7af52412b084cf353ff493941ad43276cae9d197470db2287b5d2c5a1aebf
+    .claude/skills/golang-testing/references/examples.md: sha256:40c070f0a83898edbc0c87c034fc2281d9c2b04e0514c94aa1ff07b802b575c5
+    .claude/skills/golang-testing/references/helpers.md: sha256:8c71d253a246e66b8249022c96d7e8892f5bfc2156b02a36673c321db2c843f4
+    .claude/skills/golang-testing/references/http-testing.md: sha256:39381274d7887651b86bde513085835f52860aa0832eb6f945f79c008f240e0f
+    .claude/skills/golang-testing/references/integration-testing.md: sha256:a29e725c58a1c2feaf16470db7eb4f8394aa36a476df92a792ac026c950d0b85
+    .claude/skills/golang-testing/references/mocking.md: sha256:65558f907dea483831aea4aca50b1d6f1b64f92803bc2446f6a550a6d6c5c33a
+  content_hash: sha256:6e43171612d7abd03eb52289da2fbcfcf655940f2d7f0d946277b4ee98a6cb79
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+- repo_url: sayeed1999/agent-skills
+  name: go-ctx-management
+  host: github.com
+  resolved_commit: a16018f963ea77c8e300263564ef2c2957378200
+  resolved_ref: a16018f963ea77c8e300263564ef2c2957378200
+  version: unknown
+  virtual_path: skills/go-ctx-management
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/go-ctx-management
+  - .claude/skills/go-ctx-management/LICENSE
+  - .claude/skills/go-ctx-management/SKILL.md
+  - .claude/skills/go-ctx-management/references/patterns.md
+  - .claude/skills/go-ctx-management/references/rules.md
+  - .claude/skills/go-ctx-management/scripts/scan.sh
+  deployed_file_hashes:
+    .claude/skills/go-ctx-management/LICENSE: sha256:8a9fdc00e119334a591810995e255da0eebfa18f9bd7a549d37a76f8317c44ab
+    .claude/skills/go-ctx-management/SKILL.md: sha256:985c410cbea3da89bbad30f531e5b9f215c3bacd34454e5b7be0fe5110c85dc1
+    .claude/skills/go-ctx-management/references/patterns.md: sha256:17f418165d5940b27f1713ca7983fb4cbefafa2afe66ae3047d04fd4d73f6948
+    .claude/skills/go-ctx-management/references/rules.md: sha256:6aa82eee3240391c35b4ecde95449c16458e56bedc31fd6309aeabd53350da81
+    .claude/skills/go-ctx-management/scripts/scan.sh: sha256:1dc99656ef074f6b410e73ed9badbf088eb8cb80f2ca256f78822f8db78d421a
+  content_hash: sha256:38d87a0830db013269037fd285f6b9b08b5502e8e48f947b4d5aa504ea0ef94e
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:8a9fdc00e119334a591810995e255da0eebfa18f9bd7a549d37a76f8317c44ab
+- repo_url: spf13/go-skills
+  name: afero
+  host: github.com
+  resolved_commit: 383c2f8916313b7f1260a6d15d92a468e4ecc89e
+  resolved_ref: 383c2f8916313b7f1260a6d15d92a468e4ecc89e
+  version: 1.1.0
+  virtual_path: afero
+  is_virtual: true
+  package_type: marketplace_plugin
+  content_hash: sha256:0c6a8e91826d75f93b6f6b42b1a354413d59c6c6b6298f26058426540a5b078c
+  declared_license: MIT
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:01ef40f14f16c3798bb6544fbcff287249e6ba68aa2a3ca3600c92a03ef9355e
+  native_plugin:
+    name: afero
+    root: .agents/plugins/afero
+    fingerprint: sha256:5bab717bff0b540483ccd60ede5037af19e2a1c166f2d4de7f9d2912b345e550
+    marketplace:
+      name: apm-p-d3367fb2
+      path: ./.agents/plugins
+  native_declared:
+  - claude
+- repo_url: spf13/go-skills
+  name: cobra-viper
+  host: github.com
+  resolved_commit: 383c2f8916313b7f1260a6d15d92a468e4ecc89e
+  resolved_ref: 383c2f8916313b7f1260a6d15d92a468e4ecc89e
+  version: 1.1.0
+  virtual_path: cobra-viper
+  is_virtual: true
+  package_type: marketplace_plugin
+  content_hash: sha256:37ed9a0ab763eb6f37bf04ddae9d9998b8a70422b2fe7f088188c56b6a7fb658
+  declared_license: MIT
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:01ef40f14f16c3798bb6544fbcff287249e6ba68aa2a3ca3600c92a03ef9355e
+  native_plugin:
+    name: cobra-viper
+    root: .agents/plugins/cobra-viper
+    fingerprint: sha256:b066ebb3b95d26751caa8b3f8a26372a564250a14305c5cb8f1e4b7600a964dd
+    marketplace:
+      name: apm-p-d3367fb2
+      path: ./.agents/plugins
+  native_declared:
+  - claude
+- repo_url: spf13/go-skills
+  name: go
+  host: github.com
+  resolved_commit: 383c2f8916313b7f1260a6d15d92a468e4ecc89e
+  resolved_ref: 383c2f8916313b7f1260a6d15d92a468e4ecc89e
+  version: 1.1.0
+  virtual_path: go
+  is_virtual: true
+  package_type: marketplace_plugin
+  content_hash: sha256:9838dbc48f39f18c6a883fbbed3bd500421773c7c46b11b83b606948cf7a407c
+  declared_license: MIT
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:01ef40f14f16c3798bb6544fbcff287249e6ba68aa2a3ca3600c92a03ef9355e
+  native_plugin:
+    name: go
+    root: .agents/plugins/go
+    fingerprint: sha256:2a4f5b172721bf68d79832da87d380f02ffb63e61e0abc296255dcfebe7fc5d7
+    marketplace:
+      name: apm-p-d3367fb2
+      path: ./.agents/plugins
+  native_declared:
+  - claude
+- repo_url: spf13/go-skills
+  name: go-release
+  host: github.com
+  resolved_commit: 383c2f8916313b7f1260a6d15d92a468e4ecc89e
+  resolved_ref: 383c2f8916313b7f1260a6d15d92a468e4ecc89e
+  version: 1.1.0
+  virtual_path: go-release
+  is_virtual: true
+  package_type: marketplace_plugin
+  content_hash: sha256:bd3eeb91be82e19c35e3d934c079046e8fc3a3f11a59ae966e04705eec754270
+  declared_license: MIT
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:01ef40f14f16c3798bb6544fbcff287249e6ba68aa2a3ca3600c92a03ef9355e
+  native_plugin:
+    name: go-release
+    root: .agents/plugins/go-release
+    fingerprint: sha256:f46c52fb8a32c12c28d7928fc11efa4ac97370ddca8d36eaefeb9db5f709e254
+    marketplace:
+      name: apm-p-d3367fb2
+      path: ./.agents/plugins
+  native_declared:
+  - claude
+- repo_url: spf13/go-skills
+  name: go-spec-reviewer
+  host: github.com
+  resolved_commit: 383c2f8916313b7f1260a6d15d92a468e4ecc89e
+  resolved_ref: 383c2f8916313b7f1260a6d15d92a468e4ecc89e
+  version: 1.1.0
+  virtual_path: go-spec-reviewer
+  is_virtual: true
+  package_type: marketplace_plugin
+  content_hash: sha256:85bc1f506c9ac072718abe4429a57dad106d505a00dd90275003756432b7db8e
+  declared_license: MIT
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:01ef40f14f16c3798bb6544fbcff287249e6ba68aa2a3ca3600c92a03ef9355e
+  native_plugin:
+    name: go-spec-reviewer
+    root: .agents/plugins/go-spec-reviewer
+    fingerprint: sha256:c543e4217eb280f10333eee07290366e45b2f6df04f3a3a99c67066041b19d13
+    marketplace:
+      name: apm-p-d3367fb2
+      path: ./.agents/plugins
+  native_declared:
+  - claude
+- repo_url: xobotyi/cc-foundry
+  name: golang
+  host: github.com
+  resolved_commit: a112645863b7423438173367b3f8d8b1c3471b09
+  resolved_ref: a112645863b7423438173367b3f8d8b1c3471b09
+  version: unknown
+  virtual_path: plugins/golang/skills/golang
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/golang
+  - .claude/skills/golang/.dev/reference-inventory.json
+  - .claude/skills/golang/LICENSE
+  - .claude/skills/golang/SKILL.md
+  - .claude/skills/golang/references/conventions/concurrency.md
+  - .claude/skills/golang/references/conventions/errors.md
+  - .claude/skills/golang/references/conventions/gotchas.md
+  - .claude/skills/golang/references/conventions/idioms.md
+  - .claude/skills/golang/references/conventions/structure.md
+  - .claude/skills/golang/references/conventions/testing.md
+  - .claude/skills/golang/references/versions/go1.21.md
+  - .claude/skills/golang/references/versions/go1.22.md
+  - .claude/skills/golang/references/versions/go1.23.md
+  - .claude/skills/golang/references/versions/go1.24.md
+  - .claude/skills/golang/references/versions/go1.25.md
+  - .claude/skills/golang/references/versions/go1.26.md
+  - .claude/skills/golang/references/versions/go1.27.md
+  deployed_file_hashes:
+    .claude/skills/golang/.dev/reference-inventory.json: sha256:54ceb6e731b71c2b0c3ebfd20a35190512427ca273c8f8688fde06f48252cc94
+    .claude/skills/golang/LICENSE: sha256:37cd647602633bbed72b0e98b88e448c15a84da5bc44d7624e50b356d4bb1be6
+    .claude/skills/golang/SKILL.md: sha256:aa2ef9eb536289f4bc69201c6d50100d6864bc8341dfef175ecb6317232b2fa7
+    .claude/skills/golang/references/conventions/concurrency.md: sha256:c28d13ddca9058ccd264dad847b519fc415c403f41e203aba99d7ab1b68e7147
+    .claude/skills/golang/references/conventions/errors.md: sha256:69466bc4f9f9657bd4fb16b188222a22e9aebde25501c4499419d76a98d92369
+    .claude/skills/golang/references/conventions/gotchas.md: sha256:4f5a496204285d8f284b9417dc317e577db8d8d4bfb113900980c2203a376ee9
+    .claude/skills/golang/references/conventions/idioms.md: sha256:d44c38c0e1cf8de9b7d5fd4c9adc1b73e12fb03a0197d8a65126e6c29e8b691d
+    .claude/skills/golang/references/conventions/structure.md: sha256:28b10021bf1a743512fb69e6ec976f76e68dd0e63c7f80c2f39b5492cac1ea7a
+    .claude/skills/golang/references/conventions/testing.md: sha256:96ccda7c7e78b2f19074c3fc91ecb4a528730943731e63b25ccc24302e3b8cf8
+    .claude/skills/golang/references/versions/go1.21.md: sha256:fc973a67173854638dda2367e2b5184593702d5532189e65bbd79c8409aca7f8
+    .claude/skills/golang/references/versions/go1.22.md: sha256:d50292ba30fec0a245a367a25c6143d970a82dba8d2c2c7a954183875f7cbbcc
+    .claude/skills/golang/references/versions/go1.23.md: sha256:e123bd3531ce71b7d811f20750a7ea8f1ae3b411f5019537b1c4fd4b78ff5ded
+    .claude/skills/golang/references/versions/go1.24.md: sha256:00ee6faa7a781adda5d66c7bdb77e2b79005a3f40f70e9c8e45f771255a40f2a
+    .claude/skills/golang/references/versions/go1.25.md: sha256:60d4a6649570445f6a9bd595bf4d950d69dac2019aa9d56959239536d18d32c6
+    .claude/skills/golang/references/versions/go1.26.md: sha256:4bce1d122790425ee8917bbdea4ca886ca33c16afb0d95762d6bcff2188db10a
+    .claude/skills/golang/references/versions/go1.27.md: sha256:7193991f6c5a894f6a8a23b2a2cd0469559fd16190fd204b59edb83d67c5c883
+  content_hash: sha256:664b72e16d4c5c3f727651a9f946301798d553574e3fdf7bc391f9568dc12702
+  carried_licenses:
+  - path: LICENSE
+    source: plugins/golang/LICENSE
+    hash: sha256:37cd647602633bbed72b0e98b88e448c15a84da5bc44d7624e50b356d4bb1be6
+deployments:
+- kind: project-relative
+  target: claude
+  value: .claude/commands/go-version-bump.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:e5f54796fec5ec17ed45c9b65fb97d529cbc70bba1e9d2017c030af1d6446e6a
+- kind: project-relative
+  target: claude
+  value: .claude/hooks/llmctl-go/.apm/hooks/scripts/go-build-gate.py
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:b129a81b20c551fb53dbfe99e059cca5863329a8471019a963b948f5890aa958
+- kind: project-relative
+  target: claude
+  value: .claude/hooks/llmctl-go/.apm/hooks/scripts/go-format.py
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:e1b36696a3bdeb0d1024e99619681bd53fd73507ce51bdde427ea5599b194ac1
+- kind: project-relative
+  target: claude
+  value: .claude/rules/go.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:658a86cb962c50c9e4ef0d684a0e0e163e49eea7d7ba74a49827ede457fb9abb
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-check-outdated-patterns
+  runtime: null
+  scope: project
+  owners:
+  - ngicks/agents-package/vpkg/skills/go-check-outdated-patterns
+  active_owner: ngicks/agents-package/vpkg/skills/go-check-outdated-patterns
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-check-outdated-patterns/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ngicks/agents-package/vpkg/skills/go-check-outdated-patterns
+  active_owner: ngicks/agents-package/vpkg/skills/go-check-outdated-patterns
+  content_hash: sha256:43b748a7ffd6f89808c4d672d8139926a67586756134d9b0d0aee2e9f8d97ca3
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-check-outdated-patterns/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ngicks/agents-package/vpkg/skills/go-check-outdated-patterns
+  active_owner: ngicks/agents-package/vpkg/skills/go-check-outdated-patterns
+  content_hash: sha256:feb7e9f5ec55b6088a8f0d7491c258a721722c6703e6bb383440d90df1f5efd1
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-concurrency
+  active_owner: leeovery/agentic-skills/go/skills/go-concurrency
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency-lifecycle
+  runtime: null
+  scope: project
+  owners:
+  - ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  active_owner: ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency-lifecycle/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  active_owner: ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  content_hash: sha256:cfcbcc1445506ef418c51e5c5a412deee7c088ce3d878a380c8a289393392b5e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency-lifecycle/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  active_owner: ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  content_hash: sha256:cf48dad71bb2b122b0d313f5522e49d57b2168b078db2f9acd4191f08ed7b28d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency-lifecycle/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  active_owner: ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  content_hash: sha256:856ed7a8368f663643c3b93cd8e73d44e41041986b6ea5a2cff3556c08533b25
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency-lifecycle/evals.json
+  runtime: null
+  scope: project
+  owners:
+  - ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  active_owner: ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  content_hash: sha256:edbce5ce3f8bba29e40c81c298a9f6b449d684531a322eed0ae3939b84fbe482
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency-lifecycle/references/lifecycles.md
+  runtime: null
+  scope: project
+  owners:
+  - ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  active_owner: ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  content_hash: sha256:899379277a6ae13542c9806fc396c24ad48d9ffba6ec24c93802f0eed3924537
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency-lifecycle/references/supervision-and-failure.md
+  runtime: null
+  scope: project
+  owners:
+  - ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  active_owner: ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  content_hash: sha256:b00a1d8de51c279457dcb764f4dc536162729488fe70d4c694e5fb034743df85
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency-lifecycle/references/synchronization.md
+  runtime: null
+  scope: project
+  owners:
+  - ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  active_owner: ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  content_hash: sha256:1084144dc12507208552ed668dfc9864112931634fd47806592d7aa025542d93
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency-lifecycle/skill.json
+  runtime: null
+  scope: project
+  owners:
+  - ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  active_owner: ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle
+  content_hash: sha256:b5452500b4794e0a8bb6e1a5c0055a1de2cf5e5e922bf9f2e6825cf130e91f11
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-concurrency
+  active_owner: leeovery/agentic-skills/go/skills/go-concurrency
+  content_hash: sha256:920d3473627df2064ca0edb985453133cf6ad4fa0fb31ba6f3a6bb091a6597c4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-concurrency
+  active_owner: leeovery/agentic-skills/go/skills/go-concurrency
+  content_hash: sha256:4da1a606e17003e940f7c7126aaec3aa699089247053670eede480dd846e07bc
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency/references/context.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-concurrency
+  active_owner: leeovery/agentic-skills/go/skills/go-concurrency
+  content_hash: sha256:41d323e8f4ef1963859579a702c8e65c9282310578a3782f1c74dfced0e63e36
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency/references/goroutines.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-concurrency
+  active_owner: leeovery/agentic-skills/go/skills/go-concurrency
+  content_hash: sha256:1cfa10cc414c3369934aa6ae419f1237640fb45e790f510a849cafc21996d9b1
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency/references/sync.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-concurrency
+  active_owner: leeovery/agentic-skills/go/skills/go-concurrency
+  content_hash: sha256:c156e5498d9edd6a1facf787572ba1c5f23bd6bbde9b5e1c236d44500c0e386f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-concurrency/references/terminals.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-concurrency
+  active_owner: leeovery/agentic-skills/go/skills/go-concurrency
+  content_hash: sha256:207b3a2f6968ea03ed43b88e945313e4a08cc26795b71d3607bd92631bb720a2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-ctx-management
+  runtime: null
+  scope: project
+  owners:
+  - sayeed1999/agent-skills/skills/go-ctx-management
+  active_owner: sayeed1999/agent-skills/skills/go-ctx-management
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-ctx-management/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - sayeed1999/agent-skills/skills/go-ctx-management
+  active_owner: sayeed1999/agent-skills/skills/go-ctx-management
+  content_hash: sha256:8a9fdc00e119334a591810995e255da0eebfa18f9bd7a549d37a76f8317c44ab
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-ctx-management/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - sayeed1999/agent-skills/skills/go-ctx-management
+  active_owner: sayeed1999/agent-skills/skills/go-ctx-management
+  content_hash: sha256:985c410cbea3da89bbad30f531e5b9f215c3bacd34454e5b7be0fe5110c85dc1
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-ctx-management/references/patterns.md
+  runtime: null
+  scope: project
+  owners:
+  - sayeed1999/agent-skills/skills/go-ctx-management
+  active_owner: sayeed1999/agent-skills/skills/go-ctx-management
+  content_hash: sha256:17f418165d5940b27f1713ca7983fb4cbefafa2afe66ae3047d04fd4d73f6948
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-ctx-management/references/rules.md
+  runtime: null
+  scope: project
+  owners:
+  - sayeed1999/agent-skills/skills/go-ctx-management
+  active_owner: sayeed1999/agent-skills/skills/go-ctx-management
+  content_hash: sha256:6aa82eee3240391c35b4ecde95449c16458e56bedc31fd6309aeabd53350da81
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-ctx-management/scripts/scan.sh
+  runtime: null
+  scope: project
+  owners:
+  - sayeed1999/agent-skills/skills/go-ctx-management
+  active_owner: sayeed1999/agent-skills/skills/go-ctx-management
+  content_hash: sha256:1dc99656ef074f6b410e73ed9badbf088eb8cb80f2ca256f78822f8db78d421a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-errors
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-errors
+  active_owner: leeovery/agentic-skills/go/skills/go-errors
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-errors/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-errors
+  active_owner: leeovery/agentic-skills/go/skills/go-errors
+  content_hash: sha256:920d3473627df2064ca0edb985453133cf6ad4fa0fb31ba6f3a6bb091a6597c4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-errors/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-errors
+  active_owner: leeovery/agentic-skills/go/skills/go-errors
+  content_hash: sha256:b033602e00d8fef98ec603af0435bbd5ee8c206c2e71e5e19762a5e25df69c3d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-errors/references/errors-as-output.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-errors
+  active_owner: leeovery/agentic-skills/go/skills/go-errors
+  content_hash: sha256:8a887456623947463500f4b5b469abc8bd97e01bfefbcb35a6fdc813bc894a12
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-errors/references/logging.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-errors
+  active_owner: leeovery/agentic-skills/go/skills/go-errors
+  content_hash: sha256:009e2aa32dce7ecc2bd42766fe037754d4e6a368257dfc8e8d417923647ff7ee
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-errors/references/matching.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-errors
+  active_owner: leeovery/agentic-skills/go/skills/go-errors
+  content_hash: sha256:5f20b4f3ec2172a6782ec604f36109a49443ae9f962317a920a7f6e2945458fb
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-errors/references/shelling-out.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-errors
+  active_owner: leeovery/agentic-skills/go/skills/go-errors
+  content_hash: sha256:b506496fe688a8348280f1ac4bbe26823b0dcaf0e69a35f033ccbdba2e259ed8
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-errors/references/wrapping.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-errors
+  active_owner: leeovery/agentic-skills/go/skills/go-errors
+  content_hash: sha256:44bf7e8a94f81e80ab728ca76009fd85dfcb4fcb6541113d69c537f41226568d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-gopls
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-gopls/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:4770568c7b0b084ac0fe7b5f6e2ca5b5d51a4a698ff480e36fc61c8af807c6aa
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-scripts
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-scripts/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:c9ead39743555a5f7838ece33726ec29197eb22491a1316cfedfe5a321ae9a30
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-scripts/references/script-template.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:dafa4781aa6cfc576a521030515396dd243e92fd9e7482ee4e8928cfd6e1e181
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-standards
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-standards/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:14e4d297ce8e912cbb1884686f20c9d6980dcd41c9d4148a716b21e41765f1eb
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-standards/references/design.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:82c85067093fcf22eec9b3f8f3afa3c2c1a4b5864cbfdc05dbf3ee6b21fe12f9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-standards/references/idioms.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:509cf401e64d7394c25a2b1099b4a406c8d57d6725e0c797c022c540412536ae
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-standards/references/runtime.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:d98c066251fa6596f7910f1d3d5925688acc9b8aee7c56a8e218477d415ecdf5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-testing
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-testing
+  active_owner: leeovery/agentic-skills/go/skills/go-testing
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-testing/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-testing
+  active_owner: leeovery/agentic-skills/go/skills/go-testing
+  content_hash: sha256:920d3473627df2064ca0edb985453133cf6ad4fa0fb31ba6f3a6bb091a6597c4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-testing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-testing
+  active_owner: leeovery/agentic-skills/go/skills/go-testing
+  content_hash: sha256:a3fc469c2fcccb8b86dfac068745ea4352a22a725180781acc7e4e894428e94c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-testing/references/fakes-and-builders.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-testing
+  active_owner: leeovery/agentic-skills/go/skills/go-testing
+  content_hash: sha256:3ab5a416f1d73b816a977a4bf6fad419eec9546f6bda214170fdea179fc77473
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-testing/references/golden-fuzz-bench.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-testing
+  active_owner: leeovery/agentic-skills/go/skills/go-testing
+  content_hash: sha256:c9e7c1f877b0e5eda09ace7543c696f24694aaa3b01f6f3211a10f5d6c5981c3
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-testing/references/isolation.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-testing
+  active_owner: leeovery/agentic-skills/go/skills/go-testing
+  content_hash: sha256:dd1bb0815fb5344767d9c1d6076fdf2cc1eeef59bb2e1163d91594e3c6bc31e3
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-testing/references/tables.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-testing
+  active_owner: leeovery/agentic-skills/go/skills/go-testing
+  content_hash: sha256:f5b34f79c4cbdaf316c559325408139ac607d3a10ecef2213fbd5bb621426091
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-testing/references/time.md
+  runtime: null
+  scope: project
+  owners:
+  - leeovery/agentic-skills/go/skills/go-testing
+  active_owner: leeovery/agentic-skills/go/skills/go-testing
+  content_hash: sha256:c4fc51fd7407de0a5795b0ab26e38cd6891e937a56680292330cbd7c85d81c2e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:d618f38534b7e9dcafaa0bdc671fdfefa241cb6eeb53f014166ce77b12876e4d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/references/automation.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:3e0ca5a7cccdf4f552fa7283e01a560ff966ebd0f880c7000f78a56970ab4244
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/references/bootstrap-and-layout.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:af4a172c821a19643649c0e740fea6583f134423ef8bec3242cedd60e07b66e0
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/references/build-and-release.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:6d6b9dd7b837b644e1dd001ee80fcd8a13894f37bbb4ca1cd5a26fbc8e367ddd
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/references/lint-and-format.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:4d7fa1d01935bfb50b5fc6275a1e4dd11f91fb5618d5c9feca8571ae7409009e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/references/migration.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:a95faaa0279ba23a2af76e492f4ee418503e6b362d89e50e912d7f74d05e236f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/references/modules.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:5acd334189593c49db0fe9ba50007df856c622651c0852e3d4647a5fcc923acb
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/references/security-and-supply-chain.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:a8526a0f1c3b9c870b62d3fb9a685ad4cd17bdd23bf6ab4563c11db0cb51ccdf
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/references/testing.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:256e208a83ef195a84e3b49e8f4368bf441b1d671c3ee6046015b72740b233af
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/templates/.golangci.yml
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:33d19cd0801cc55cde9352e51cb17a1e41bb59e6b2a2f0b66a9bef4df5a78e07
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/templates/.goreleaser.yaml
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:3ab11410ff949c105012e67995104ff3098d00a2ec2c74f1167980f90f5b60c7
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/templates/Dockerfile
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:3dc5808c19e82f6452327a94e4061202712dd995bba45a80186aaa7e5f926136
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/templates/Makefile
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:50cf67204f5fd79f1a59f788e4a704e1e287b25fb7397f62fbd0bf47c9dc2052
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/templates/ci.yml
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:5e204594528b86275538ca2a896d474326cca7d52374f40972319bef14acf86c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/templates/dependabot.yml
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:e59e41b06df2ecdf742384369aa625b9739361f89f8820b784bc9d208943d540
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-tooling/templates/release.yml
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:67bb377f349b809b12cdd5087d1fe8cc0d8392591c328f562d3a93e02a6a12b4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-concurrency
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-concurrency
+  active_owner: samber/cc-skills-golang/skills/golang-concurrency
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-concurrency/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-concurrency
+  active_owner: samber/cc-skills-golang/skills/golang-concurrency
+  content_hash: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-concurrency/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-concurrency
+  active_owner: samber/cc-skills-golang/skills/golang-concurrency
+  content_hash: sha256:b56255b765a50c1052c5d71cd60ddb1c2ef643ce3b447aa195ba81f31d10bd1c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-concurrency/evals/evals.json
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-concurrency
+  active_owner: samber/cc-skills-golang/skills/golang-concurrency
+  content_hash: sha256:045fcac623f3549608df0409edfd7863e9580249ae447499266e3a3d96798959
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-concurrency/references/channels-and-select.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-concurrency
+  active_owner: samber/cc-skills-golang/skills/golang-concurrency
+  content_hash: sha256:3435dee63817a2829b48fbfbaebe25bbb448008d4d06e0e739c2f070b78328ab
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-concurrency/references/pipelines.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-concurrency
+  active_owner: samber/cc-skills-golang/skills/golang-concurrency
+  content_hash: sha256:c1b3f3dc4273370c61631328de11ec19b2fa1000c22ddff50d06bca059dd5d70
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-concurrency/references/sync-primitives.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-concurrency
+  active_owner: samber/cc-skills-golang/skills/golang-concurrency
+  content_hash: sha256:f54e4343942feef72b2f371e5b67156469f82fd2ea0e4f2634c957530926d6de
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-context
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-context
+  active_owner: samber/cc-skills-golang/skills/golang-context
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-context/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-context
+  active_owner: samber/cc-skills-golang/skills/golang-context
+  content_hash: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-context/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-context
+  active_owner: samber/cc-skills-golang/skills/golang-context
+  content_hash: sha256:257a3e5a07d686ef617a59bc55e5b320665381e50dbc696d0aacc43aee687da2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-context/evals/evals.json
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-context
+  active_owner: samber/cc-skills-golang/skills/golang-context
+  content_hash: sha256:b53b95d0c3a8ade1da1c3ea7f2bec22bfd8da37b61cb77be050100ccba738a89
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-context/references/cancellation.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-context
+  active_owner: samber/cc-skills-golang/skills/golang-context
+  content_hash: sha256:7d99f6982a0e397e42321791e8a39a63058bd0164ee6bd0ef1b4a17510be10c6
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-context/references/http-services.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-context
+  active_owner: samber/cc-skills-golang/skills/golang-context
+  content_hash: sha256:a676622a134b7363ffced7d1e6e0b11acbee0c8e226140d428494b741a3819ab
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-context/references/values-tracing.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-context
+  active_owner: samber/cc-skills-golang/skills/golang-context
+  content_hash: sha256:7ef49277791408380d3b8ad285a81fe7814f5d727c3950abae2958e6dd9058af
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-error-handling
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-error-handling
+  active_owner: samber/cc-skills-golang/skills/golang-error-handling
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-error-handling/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-error-handling
+  active_owner: samber/cc-skills-golang/skills/golang-error-handling
+  content_hash: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-error-handling/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-error-handling
+  active_owner: samber/cc-skills-golang/skills/golang-error-handling
+  content_hash: sha256:536c25e624c3cf3def98962d9f89db07b258cde6c9e7fd17009a9eb204ba631f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-error-handling/evals/evals.json
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-error-handling
+  active_owner: samber/cc-skills-golang/skills/golang-error-handling
+  content_hash: sha256:a7b58b4f717745e606b067c1f65c93db55182b4a561b8ffa43158a7f64515fa7
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-error-handling/references/error-creation.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-error-handling
+  active_owner: samber/cc-skills-golang/skills/golang-error-handling
+  content_hash: sha256:8a5bda5a543ef7774ddc240cd198d34871222ed0335474df599d162f09d253c2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-error-handling/references/error-handling.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-error-handling
+  active_owner: samber/cc-skills-golang/skills/golang-error-handling
+  content_hash: sha256:ab9c510305a1fe043502a04fe935f16dac2f95c585820ae9f0568afb2a56d357
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-error-handling/references/error-wrapping.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-error-handling
+  active_owner: samber/cc-skills-golang/skills/golang-error-handling
+  content_hash: sha256:6293caf2c41eef243dffbc2dbd17d045770f9a04e8ce910c4452b3d2b6abce06
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-modernize
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-modernize
+  active_owner: samber/cc-skills-golang/skills/golang-modernize
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-modernize/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-modernize
+  active_owner: samber/cc-skills-golang/skills/golang-modernize
+  content_hash: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-modernize/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-modernize
+  active_owner: samber/cc-skills-golang/skills/golang-modernize
+  content_hash: sha256:4690bd30545ecd8bd4af278684773c2cde19981aae5dd97ba45a90f5ea560c60
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-modernize/evals/evals.json
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-modernize
+  active_owner: samber/cc-skills-golang/skills/golang-modernize
+  content_hash: sha256:e923a941e050165dbffc51553aa8f6952715fbf81c89b9c9f4e52d6711ec7a91
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-modernize/references/tooling.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-modernize
+  active_owner: samber/cc-skills-golang/skills/golang-modernize
+  content_hash: sha256:4521eb3455c40f2cd59da2613e0623c871fbcd3993fa69b70dbafdc0c15e3bd9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-modernize/references/versions.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-modernize
+  active_owner: samber/cc-skills-golang/skills/golang-modernize
+  content_hash: sha256:01bfbb8e86318eae4a9faf7d6b6010a6aa2686ea958b5a5c185f66346df8ced4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-observability
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-observability
+  active_owner: samber/cc-skills-golang/skills/golang-observability
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-observability/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-observability
+  active_owner: samber/cc-skills-golang/skills/golang-observability
+  content_hash: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-observability/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-observability
+  active_owner: samber/cc-skills-golang/skills/golang-observability
+  content_hash: sha256:539f7fc73370e01fad2cbe5a67a63a651bd40242bc00c920b3f1cbf781023185
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-observability/evals/evals.json
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-observability
+  active_owner: samber/cc-skills-golang/skills/golang-observability
+  content_hash: sha256:53fbb12e680eefb353b8c24087a16f4f437740e2b3e94cd2c517372025e6dc3e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-observability/references/alerting.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-observability
+  active_owner: samber/cc-skills-golang/skills/golang-observability
+  content_hash: sha256:a1064b49a48f5bb0806ed134fcefa687cb8f401650114a0aa6120dcf21de8a46
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-observability/references/dashboards.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-observability
+  active_owner: samber/cc-skills-golang/skills/golang-observability
+  content_hash: sha256:fac3c553d5b824db3c9a1f569a514248d556cffeebe22a61609090808eaa79f1
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-observability/references/logging.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-observability
+  active_owner: samber/cc-skills-golang/skills/golang-observability
+  content_hash: sha256:62c7fd0060f26eba487d40e0b34d619e626ed6c554236ede2281a40b11e281a5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-observability/references/metrics.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-observability
+  active_owner: samber/cc-skills-golang/skills/golang-observability
+  content_hash: sha256:727045e1130ec75896ee5602115729edb0457667df7a7ad61ef46733da1743bb
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-observability/references/profiling.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-observability
+  active_owner: samber/cc-skills-golang/skills/golang-observability
+  content_hash: sha256:5d883af7efa90ffbd54a1e4f40d1b488a68cea123e5a55e536434b831fe86a17
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-observability/references/rum.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-observability
+  active_owner: samber/cc-skills-golang/skills/golang-observability
+  content_hash: sha256:fb5ef8c33994f75ce8ca0fe6b20db0e0ef699e243e00d813e76328958b85d898
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-observability/references/tracing.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-observability
+  active_owner: samber/cc-skills-golang/skills/golang-observability
+  content_hash: sha256:6caccbf8769b3621a6018f6a238797f39c16676464d3e5a339e4de713f64c5d6
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: sha256:8bcc0f7ff7d196aa498e0305b81c28f60c6e50a358626360f526c0cacc760bc4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security/evals/evals.json
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: sha256:88d584c25e5c8b9548ceac5e68d12f270a31dd9f9752554bfc9ed382eaee879f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security/references/architecture.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: sha256:0596335d458de12b3e74704119b8d6deb6fdb36e2ca2e628c4e7acd8587b3d70
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security/references/checklist.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: sha256:4c73996ad4c4e70756f1319c261e01d10977d26c0050ebbee6e19ca513ed1fdb
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security/references/cookies.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: sha256:c9e837265926da8bf2adfac6fa9198f57a2140c6e4a83a037b1345f00f35bf31
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security/references/cryptography.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: sha256:5f9c2f1356189db66f948077467ac397b43b201f4f44b65669b24fdc86436fdb
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security/references/filesystem.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: sha256:9b7fb420c288bdccb4af2c9ba052429916dc139f14dce2f5cea0d2d1961c1180
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security/references/injection.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: sha256:041f2942b7e530ead2b098c5383abbe092469752a19fefe8840ecb0ca29f90a3
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security/references/logging.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: sha256:86ba80ebcbf521822d388db0229fb0d82645baf41ac1eafa6294132718eab5a8
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security/references/memory-safety.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: sha256:13d13a8207b28a7127fce6e291cf7bb6cbb4f0bf972ee9e951c060c887d236e8
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security/references/network.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: sha256:7971416f2eb50ecd187dabd8121b619abdb38dea825f4f41379a6079dbb12dd0
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security/references/secrets.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: sha256:81b1600445f73b24e68a916f3f38ddb80816ce63fc246c24af985d39d00a1249
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security/references/third-party.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: sha256:7c17628923152a646870f10fac0ab679709fe7cc98031fd1b31cd94dafba0cd2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-security/references/threat-modeling.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-security
+  active_owner: samber/cc-skills-golang/skills/golang-security
+  content_hash: sha256:e249413bd7ac9ed356d57333abada6dae2975242049dc55ef07a54bda1346326
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-testing
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-testing
+  active_owner: samber/cc-skills-golang/skills/golang-testing
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-testing/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-testing
+  active_owner: samber/cc-skills-golang/skills/golang-testing
+  content_hash: sha256:a6735e3815503be2fc1ae4813758cb3d0c24a5309df508309ce180cf5a4ead58
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-testing/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-testing
+  active_owner: samber/cc-skills-golang/skills/golang-testing
+  content_hash: sha256:55eea3ed4536df0c95fc1247382d3027d45b1d1af0a94fc9de653debae5df0f2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-testing/evals/evals.json
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-testing
+  active_owner: samber/cc-skills-golang/skills/golang-testing
+  content_hash: sha256:bc083e8d62ff1c23d9cd734f274a5733cfc0d30bb6356e03668dd3c67ff7c92e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-testing/references/benchmarks.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-testing
+  active_owner: samber/cc-skills-golang/skills/golang-testing
+  content_hash: sha256:f9de0e2e50cbb8e28684da1f99ff15fa84779150b4a8deefdf97ea3345c871f1
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-testing/references/coverage.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-testing
+  active_owner: samber/cc-skills-golang/skills/golang-testing
+  content_hash: sha256:b2f7af52412b084cf353ff493941ad43276cae9d197470db2287b5d2c5a1aebf
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-testing/references/examples.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-testing
+  active_owner: samber/cc-skills-golang/skills/golang-testing
+  content_hash: sha256:40c070f0a83898edbc0c87c034fc2281d9c2b04e0514c94aa1ff07b802b575c5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-testing/references/helpers.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-testing
+  active_owner: samber/cc-skills-golang/skills/golang-testing
+  content_hash: sha256:8c71d253a246e66b8249022c96d7e8892f5bfc2156b02a36673c321db2c843f4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-testing/references/http-testing.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-testing
+  active_owner: samber/cc-skills-golang/skills/golang-testing
+  content_hash: sha256:39381274d7887651b86bde513085835f52860aa0832eb6f945f79c008f240e0f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-testing/references/integration-testing.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-testing
+  active_owner: samber/cc-skills-golang/skills/golang-testing
+  content_hash: sha256:a29e725c58a1c2feaf16470db7eb4f8394aa36a476df92a792ac026c950d0b85
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang-testing/references/mocking.md
+  runtime: null
+  scope: project
+  owners:
+  - samber/cc-skills-golang/skills/golang-testing
+  active_owner: samber/cc-skills-golang/skills/golang-testing
+  content_hash: sha256:65558f907dea483831aea4aca50b1d6f1b64f92803bc2446f6a550a6d6c5c33a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/.dev/reference-inventory.json
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:54ceb6e731b71c2b0c3ebfd20a35190512427ca273c8f8688fde06f48252cc94
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:37cd647602633bbed72b0e98b88e448c15a84da5bc44d7624e50b356d4bb1be6
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:aa2ef9eb536289f4bc69201c6d50100d6864bc8341dfef175ecb6317232b2fa7
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/references/conventions/concurrency.md
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:c28d13ddca9058ccd264dad847b519fc415c403f41e203aba99d7ab1b68e7147
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/references/conventions/errors.md
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:69466bc4f9f9657bd4fb16b188222a22e9aebde25501c4499419d76a98d92369
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/references/conventions/gotchas.md
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:4f5a496204285d8f284b9417dc317e577db8d8d4bfb113900980c2203a376ee9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/references/conventions/idioms.md
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:d44c38c0e1cf8de9b7d5fd4c9adc1b73e12fb03a0197d8a65126e6c29e8b691d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/references/conventions/structure.md
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:28b10021bf1a743512fb69e6ec976f76e68dd0e63c7f80c2f39b5492cac1ea7a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/references/conventions/testing.md
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:96ccda7c7e78b2f19074c3fc91ecb4a528730943731e63b25ccc24302e3b8cf8
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/references/versions/go1.21.md
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:fc973a67173854638dda2367e2b5184593702d5532189e65bbd79c8409aca7f8
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/references/versions/go1.22.md
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:d50292ba30fec0a245a367a25c6143d970a82dba8d2c2c7a954183875f7cbbcc
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/references/versions/go1.23.md
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:e123bd3531ce71b7d811f20750a7ea8f1ae3b411f5019537b1c4fd4b78ff5ded
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/references/versions/go1.24.md
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:00ee6faa7a781adda5d66c7bdb77e2b79005a3f40f70e9c8e45f771255a40f2a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/references/versions/go1.25.md
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:60d4a6649570445f6a9bd595bf4d950d69dac2019aa9d56959239536d18d32c6
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/references/versions/go1.26.md
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:4bce1d122790425ee8917bbdea4ca886ca33c16afb0d95762d6bcff2188db10a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/golang/references/versions/go1.27.md
+  runtime: null
+  scope: project
+  owners:
+  - xobotyi/cc-foundry/plugins/golang/skills/golang
+  active_owner: xobotyi/cc-foundry/plugins/golang/skills/golang
+  content_hash: sha256:7193991f6c5a894f6a8a23b2a2cd0469559fd16190fd204b59edb83d67c5c883
+- kind: project-relative
+  target: claude
+  value: .claude/skills/loom-golang
+  runtime: null
+  scope: project
+  owners:
+  - cosmix/loom/skills/loom-golang
+  active_owner: cosmix/loom/skills/loom-golang
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/loom-golang/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - cosmix/loom/skills/loom-golang
+  active_owner: cosmix/loom/skills/loom-golang
+  content_hash: sha256:dfef2a6c1c1d0a88f7d10d30e8922ddb9de62ddf64d79dfa6bd0c19199efdeba
+- kind: project-relative
+  target: claude
+  value: .claude/skills/loom-golang/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - cosmix/loom/skills/loom-golang
+  active_owner: cosmix/loom/skills/loom-golang
+  content_hash: sha256:730b7cda697c347bf61db7a56fe1d950c682f72806ca5a1f059fd5abda1ecf0e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/use-modern-go
+  runtime: null
+  scope: project
+  owners:
+  - ardanlabs/skills/.agents/skills/use-modern-go
+  active_owner: ardanlabs/skills/.agents/skills/use-modern-go
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/use-modern-go/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - ardanlabs/skills/.agents/skills/use-modern-go
+  active_owner: ardanlabs/skills/.agents/skills/use-modern-go
+  content_hash: sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/use-modern-go/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ardanlabs/skills/.agents/skills/use-modern-go
+  active_owner: ardanlabs/skills/.agents/skills/use-modern-go
+  content_hash: sha256:083d9dc57bdd7a0e27089c8c375738fdefd047533a65b510b74936ad93fb7b77
+- kind: project-relative
+  target: claude
+  value: .claude/skills/use-modern-go/references/details.md
+  runtime: null
+  scope: project
+  owners:
+  - ardanlabs/skills/.agents/skills/use-modern-go
+  active_owner: ardanlabs/skills/.agents/skills/use-modern-go
+  content_hash: sha256:6b24190fea1419485ca8232102fa1c031fc90a2d37197891e0cd338f5e9c8514
+- kind: project-relative
+  target: claude
+  value: .claude/skills/use-modern-go/references/features.txt
+  runtime: null
+  scope: project
+  owners:
+  - ardanlabs/skills/.agents/skills/use-modern-go
+  active_owner: ardanlabs/skills/.agents/skills/use-modern-go
+  content_hash: sha256:2f84055f33d1848e7c2a7706f79be849c9f48bb079b595b3ccc0f4b2fe234da5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/use-modern-go/scripts/guidelines.ps1
+  runtime: null
+  scope: project
+  owners:
+  - ardanlabs/skills/.agents/skills/use-modern-go
+  active_owner: ardanlabs/skills/.agents/skills/use-modern-go
+  content_hash: sha256:490a33240f1db671e4ad7982d750865c6efe701b0af6f370ebe8b8ba73700aa3
+- kind: project-relative
+  target: claude
+  value: .claude/skills/use-modern-go/scripts/guidelines.sh
+  runtime: null
+  scope: project
+  owners:
+  - ardanlabs/skills/.agents/skills/use-modern-go
+  active_owner: ardanlabs/skills/.agents/skills/use-modern-go
+  content_hash: sha256:987bd75cbeb7a323d72653900a521df1a40292fe25e27ecc3d7d7da532ebb9a9
+- kind: uri
+  target: mcp
+  value: gopls
+  runtime: claude
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:329c0997a47d61eab9e7e13520bb137a019a9504dfab8a9734ac5a58eca970c7
+mcp_servers:
+- gopls
+mcp_configs:
+  gopls:
+    name: gopls
+    transport: stdio
+    args:
+    - mcp
+    registry: false
+    command: gopls
+mcp_target_servers:
+  claude:
+  - gopls
+local_deployed_files:
+- .claude/commands/go-version-bump.md
+- .claude/hooks/llmctl-go/.apm/hooks/scripts/go-build-gate.py
+- .claude/hooks/llmctl-go/.apm/hooks/scripts/go-format.py
+- .claude/rules/go.md
+- .claude/skills/go-gopls
+- .claude/skills/go-gopls/SKILL.md
+- .claude/skills/go-scripts
+- .claude/skills/go-scripts/SKILL.md
+- .claude/skills/go-scripts/references/script-template.md
+- .claude/skills/go-standards
+- .claude/skills/go-standards/SKILL.md
+- .claude/skills/go-standards/references/design.md
+- .claude/skills/go-standards/references/idioms.md
+- .claude/skills/go-standards/references/runtime.md
+- .claude/skills/go-tooling
+- .claude/skills/go-tooling/SKILL.md
+- .claude/skills/go-tooling/references/automation.md
+- .claude/skills/go-tooling/references/bootstrap-and-layout.md
+- .claude/skills/go-tooling/references/build-and-release.md
+- .claude/skills/go-tooling/references/lint-and-format.md
+- .claude/skills/go-tooling/references/migration.md
+- .claude/skills/go-tooling/references/modules.md
+- .claude/skills/go-tooling/references/security-and-supply-chain.md
+- .claude/skills/go-tooling/references/testing.md
+- .claude/skills/go-tooling/templates/.golangci.yml
+- .claude/skills/go-tooling/templates/.goreleaser.yaml
+- .claude/skills/go-tooling/templates/Dockerfile
+- .claude/skills/go-tooling/templates/Makefile
+- .claude/skills/go-tooling/templates/ci.yml
+- .claude/skills/go-tooling/templates/dependabot.yml
+- .claude/skills/go-tooling/templates/release.yml
+local_deployed_file_hashes:
+  .claude/commands/go-version-bump.md: sha256:e5f54796fec5ec17ed45c9b65fb97d529cbc70bba1e9d2017c030af1d6446e6a
+  .claude/hooks/llmctl-go/.apm/hooks/scripts/go-build-gate.py: sha256:b129a81b20c551fb53dbfe99e059cca5863329a8471019a963b948f5890aa958
+  .claude/hooks/llmctl-go/.apm/hooks/scripts/go-format.py: sha256:e1b36696a3bdeb0d1024e99619681bd53fd73507ce51bdde427ea5599b194ac1
+  .claude/rules/go.md: sha256:658a86cb962c50c9e4ef0d684a0e0e163e49eea7d7ba74a49827ede457fb9abb
+  .claude/skills/go-gopls/SKILL.md: sha256:4770568c7b0b084ac0fe7b5f6e2ca5b5d51a4a698ff480e36fc61c8af807c6aa
+  .claude/skills/go-scripts/SKILL.md: sha256:c9ead39743555a5f7838ece33726ec29197eb22491a1316cfedfe5a321ae9a30
+  .claude/skills/go-scripts/references/script-template.md: sha256:dafa4781aa6cfc576a521030515396dd243e92fd9e7482ee4e8928cfd6e1e181
+  .claude/skills/go-standards/SKILL.md: sha256:14e4d297ce8e912cbb1884686f20c9d6980dcd41c9d4148a716b21e41765f1eb
+  .claude/skills/go-standards/references/design.md: sha256:82c85067093fcf22eec9b3f8f3afa3c2c1a4b5864cbfdc05dbf3ee6b21fe12f9
+  .claude/skills/go-standards/references/idioms.md: sha256:509cf401e64d7394c25a2b1099b4a406c8d57d6725e0c797c022c540412536ae
+  .claude/skills/go-standards/references/runtime.md: sha256:d98c066251fa6596f7910f1d3d5925688acc9b8aee7c56a8e218477d415ecdf5
+  .claude/skills/go-tooling/SKILL.md: sha256:d618f38534b7e9dcafaa0bdc671fdfefa241cb6eeb53f014166ce77b12876e4d
+  .claude/skills/go-tooling/references/automation.md: sha256:3e0ca5a7cccdf4f552fa7283e01a560ff966ebd0f880c7000f78a56970ab4244
+  .claude/skills/go-tooling/references/bootstrap-and-layout.md: sha256:af4a172c821a19643649c0e740fea6583f134423ef8bec3242cedd60e07b66e0
+  .claude/skills/go-tooling/references/build-and-release.md: sha256:6d6b9dd7b837b644e1dd001ee80fcd8a13894f37bbb4ca1cd5a26fbc8e367ddd
+  .claude/skills/go-tooling/references/lint-and-format.md: sha256:4d7fa1d01935bfb50b5fc6275a1e4dd11f91fb5618d5c9feca8571ae7409009e
+  .claude/skills/go-tooling/references/migration.md: sha256:a95faaa0279ba23a2af76e492f4ee418503e6b362d89e50e912d7f74d05e236f
+  .claude/skills/go-tooling/references/modules.md: sha256:5acd334189593c49db0fe9ba50007df856c622651c0852e3d4647a5fcc923acb
+  .claude/skills/go-tooling/references/security-and-supply-chain.md: sha256:a8526a0f1c3b9c870b62d3fb9a685ad4cd17bdd23bf6ab4563c11db0cb51ccdf
+  .claude/skills/go-tooling/references/testing.md: sha256:256e208a83ef195a84e3b49e8f4368bf441b1d671c3ee6046015b72740b233af
+  .claude/skills/go-tooling/templates/.golangci.yml: sha256:33d19cd0801cc55cde9352e51cb17a1e41bb59e6b2a2f0b66a9bef4df5a78e07
+  .claude/skills/go-tooling/templates/.goreleaser.yaml: sha256:3ab11410ff949c105012e67995104ff3098d00a2ec2c74f1167980f90f5b60c7
+  .claude/skills/go-tooling/templates/Dockerfile: sha256:3dc5808c19e82f6452327a94e4061202712dd995bba45a80186aaa7e5f926136
+  .claude/skills/go-tooling/templates/Makefile: sha256:50cf67204f5fd79f1a59f788e4a704e1e287b25fb7397f62fbd0bf47c9dc2052
+  .claude/skills/go-tooling/templates/ci.yml: sha256:5e204594528b86275538ca2a896d474326cca7d52374f40972319bef14acf86c
+  .claude/skills/go-tooling/templates/dependabot.yml: sha256:e59e41b06df2ecdf742384369aa625b9739361f89f8820b784bc9d208943d540
+  .claude/skills/go-tooling/templates/release.yml: sha256:67bb377f349b809b12cdd5087d1fe8cc0d8392591c328f562d3a93e02a6a12b4

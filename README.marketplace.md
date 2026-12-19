@@ -25,6 +25,7 @@ Start with [Before you start](#before-you-start), then choose your setup:
 | `llmctl-product` | Writing epic and feature PRDs |
 | `llmctl-design` | Design direction, colour, typography and presentations |
 | `llmctl-python` | Modern Python: source standards, single-file scripts, and uv, ruff and ty tooling |
+| `llmctl-go` | Modern Go: source standards, single-file programs, modules, golangci-lint and gopls |
 | `llmctl-travel` | Destination timing checks, trip planning, entry requirements and itineraries |
 
 `baseline` is the general starting point. Add `workflow` for code work, and the domain plugins where they fit. [CATALOG.md](CATALOG.md) lists every skill, agent, prompt, hook and MCP server each plugin carries, and which assistant receives it. An assistant can read [llms.txt](llms.txt) for the same overview.

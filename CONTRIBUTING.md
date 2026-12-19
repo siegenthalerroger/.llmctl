@@ -12,6 +12,7 @@
 | `packages/product` | Per-project (product) | PRD skills; product-manager + ux-expert agents | `apm install <repo>/packages/product` |
 | `packages/design` | Per-project (design) | `design-direction`, `colour`, `typography`, `presentation` skills; upstream layout/identity/dataviz practice | `apm install <repo>/packages/design` |
 | `packages/python` | Per-project (Python) | `python-standards` + `python-scripts` skills; python instructions; upstream `modern-python` project tooling; the ruff format-on-edit hook | `apm install <repo>/packages/python` |
+| `packages/go` | Per-project (Go) | `go-standards`, `go-tooling`, `go-scripts` + `go-gopls` skills; go instructions; `go-version-bump` prompt; format + build-gate hooks; gopls MCP server; upstream Go skills (spf13, samber, leeovery, xobotyi and others) | `apm install <repo>/packages/go` |
 | `packages/travel` | Per-project (travel) | `destination-calendar` (scripted holiday/event check), `trip-planning`, `travel-entry-requirements` (scripted Schengen count), `itinerary-authoring` skills; the `plan-trip` prompt; flight / hotel / ferry / stay MCP servers |
 | root `.apm/` | Repo-local only | `meta-updater` dispatcher + the `meta-update-repo` / `meta-update-models` / `meta-refresh-steering` / `meta-review-steering`  procedures, the frontmatter-validation and commit-message hooks | Deployed only when developing this repo |
 
