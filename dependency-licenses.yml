@@ -323,3 +323,13 @@ github.com/apljacob/travel-agent:
     default can carry. Taken at structural-echo only -- the phase sequence and
     the day-entry / reservation-tracker skeletons -- so nothing attaches and the
     local files stay CC-BY-SA-4.0. Its prose must not be carried across.
+
+# --- packages/go: adapted sources -------------------------------------------
+
+github.com/golang/tools:
+  spdx: BSD-3-Clause
+  holder: "Copyright 2009 The Go Authors."
+  license_url: https://github.com/golang/tools/blob/master/LICENSE
+  note: >-
+    The go-gopls skill adapts the model instructions gopls ships for its MCP
+    server (gopls/internal/mcp/instructions.md at the gopls/v0.25.0 tag).
