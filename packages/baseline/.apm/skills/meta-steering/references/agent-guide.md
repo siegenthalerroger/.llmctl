@@ -59,7 +59,7 @@ One `*.agent.md` serves every target, so every key reaches every Copilot runtime
 - `disallowedTools`, `permissionMode`, `maxTurns`
 - `skills`, `mcpServers`, `hooks`, `memory`, `background`, `isolation`, `color`, `initialPrompt`, `omitClaudeMd`, `experimental`
 
-**Codex contract:** TOML `name`, `description`, `developer_instructions`, plus model settings (`model`, `model_reasoning_effort`) and capability switches (`features.shell_tool`, `features.plugins`, `skills.config`, …). `sandbox_mode`, `approval_policy` and `mcp_servers` in a role file "don't override the parent configuration" ([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)). APM 0.39.2 delivers `name`, `description`, `model`, `model_reasoning_effort` and the body; a Claude alias in `model` arrives as written (see [Codex fields](./agent-frontmatter.md#codex-fields)). The packer writes a complete role into the marketplace bundle instead, with `model` from `metadata.models.codex` ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)), which waits there until Codex plugins carry agents. Author a valid native control such as `sandbox_mode: read-only` in source anyway (case 2 on Claude and Copilot; the bundle's role uses it), with a comment that APM does not deliver it, and restate the intent in the body.
+**Codex contract:** TOML `name`, `description`, `developer_instructions`, plus model settings (`model`, `model_reasoning_effort`) and capability switches (`features.shell_tool`, `features.plugins`, `skills.config`, …). `sandbox_mode`, `approval_policy` and `mcp_servers` in a role file "don't override the parent configuration" ([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)). APM 0.39.2 delivers `name`, `description`, `model`, `model_reasoning_effort` and the body; a Claude alias in `model` arrives as written (see [Codex fields](./agent-frontmatter.md#codex-fields)). The packer writes a complete role into the marketplace bundle instead, with `model` from `metadata.models.codex` ([bundle renderings](./frontmatter-deploy.md#bundle-renderings)), which waits there until Codex plugins carry agents. Do not author `sandbox_mode`, `approval_policy` or `mcp_servers`: the gate refuses them, and the bundle's role carries none. State the restriction in the body and have the Codex session that spawns the role set the sandbox.
 
 **Dual discovery of `.claude/agents/`.** Copilot CLI loads project agents from ".github/agents/ or .claude/agents/", and "The `.github/agents/` convention takes precedence over `.claude/agents/` at the same level." VS Code also lists `.claude/agents/` as a Claude-format location; the tool-name mapping it documents ("it maps supported Claude tool and model names to their VS Code equivalents") is stated for the deprecated Local harness only. APM writes both directories, so each Copilot runtime discovers two copies of every agent. CLI precedence picks the `.github/` copy; whether VS Code lists both is not established. Keep the two copies identical (never hand-edit a deployed one) so whichever wins behaves the same.
 
@@ -77,7 +77,7 @@ One `*.agent.md` serves every target, so every key reaches every Copilot runtime
 - **Copilot effect:** in a marketplace bundle, the rendered `tools` list is enforced (observed: a read-only agent had no edit tool and no delegation tool). Through `apm install` there is no rendering, and with `tools:` absent Copilot grants all tools.
 - **Resolution order (Claude):** "If both are set, `disallowedTools` is applied first, then `tools` is resolved against the remaining pool."
 - **Spawn allowlist (Claude):** `Agent(worker, researcher)` inside `tools` restricts which subagents may be spawned **only** for an agent run as the main thread with `claude --agent`; "In a subagent definition … any type list inside the parentheses is ignored." It lives in `tools:`, so it never belongs in a dual-deployed file.
-- **Codex:** `apm install` drops `tools` and `disallowedTools` with a warning. The bundle's Codex role carries `sandbox_mode`, which Codex documents as having no effect in a role file, so every tool the parent holds stays available; a role can only turn off the shell, apps, plugins, memories and skills.
+- **Codex:** `apm install` drops `tools` and `disallowedTools` with a warning. The bundle's Codex role carries no tool restriction, because a role file cannot narrow its parent: every tool the parent holds stays available, with a packer warning naming each denied one. A role can only turn off the shell, apps, plugins, memories and skills, and the packer does not, since Codex reads files through the shell.
 
 ### Model field
 
@@ -215,12 +215,12 @@ The cross-type anti-patterns (second person, "when to use" in the body, blurred 
 - [ ] `model`/`effort` resolved from `metadata.modelProfile` by `meta-update-models`
 - [ ] `include-custom-instructions: true` if the work depends on repository conventions
 - [ ] `user-invocable`, `disable-model-invocation` and `infer` set intentionally per runtime, and consistent with the description's invocation claim
-- [ ] Codex-native controls (`sandbox_mode`) authored with a comment that APM does not deliver them
+- [ ] No `sandbox_mode`, `approval_policy` or `mcp_servers`: a Codex role file cannot apply them
 
 ### Body
 
 - [ ] Role, responsibilities, tool policy, constraints, output contract and verification criteria stated
-- [ ] Every restriction carried only by a case 2 key (`disallowedTools`, `sandbox_mode`) restated in prose
+- [ ] Every restriction carried only by a case 2 key (`disallowedTools`) restated in prose, and a read-only agent says the Codex session has to be read-only
 - [ ] Every runtime-specific tool reference has a fallback
 - [ ] Total content under 30,000 characters (the Copilot cloud prompt limit)
 

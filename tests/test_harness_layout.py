@@ -185,7 +185,7 @@ class BundleTest(unittest.TestCase):
             (out / hl.CODEX_NAMESPACE / "agents" / "explore.toml").read_text(encoding="utf-8")
         )
         self.assertEqual(role["name"], "explore")
-        self.assertEqual(role["sandbox_mode"], "read-only")
+        self.assertNotIn("sandbox_mode", role)
         self.assertEqual(role["model_reasoning_effort"], "low")
         # No metadata.models.codex in the source, so no model: never the Claude alias.
         self.assertNotIn("model", role)

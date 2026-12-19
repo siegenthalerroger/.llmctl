@@ -38,7 +38,10 @@ class AgentRulesTest(unittest.TestCase):
                 copilot: [claude-sonnet-5.5, gpt-6.2-sol]
             """
         )
-        self.assertEqual((errors, warnings), ([], []))
+        self.assertEqual(errors, [])
+        # A Codex role cannot narrow its parent, which the gate reports as packing does.
+        self.assertEqual(len(warnings), 1, warnings)
+        self.assertIn("so it keeps Edit, NotebookEdit, Write", warnings[0])
 
     def test_model_must_be_a_claude_value(self) -> None:
         for value in ("claude-sonnet-5.5", "gpt-6.2-sol", "[sonnet, opus]", "Claude Sonnet 5"):
@@ -110,11 +113,6 @@ class AgentRulesTest(unittest.TestCase):
                 errors, _ = check(f"metadata:\n  models:\n    codex: {value}\n")
                 self.assertTrue(any("models.codex" in e for e in errors), errors)
 
-    def test_sandbox_mode_is_a_codex_value(self) -> None:
-        self.assertEqual(check("sandbox_mode: read-only\n"), ([], []))
-        errors, _ = check("sandbox_mode: readonly\n")
-        self.assertTrue(any("sandbox_mode" in e for e in errors), errors)
-
     def test_spellings_copilot_ignores_are_flagged(self) -> None:
         _, warnings = check("models: [gpt-6.2-sol]\nreasoningEffort: low\n")
         self.assertEqual(sorted(w.split("`")[1] for w in warnings), ["models", "reasoningEffort"])
@@ -147,4 +145,15 @@ if __name__ == "__main__":
                 self.assertEqual(len(errors), 1, errors)
                 self.assertTrue(errors[0].startswith(key), errors)
         self.assertEqual(errors_for("target: github-copilot\n"), [])
+
+    def test_codex_keys_a_role_file_cannot_apply_are_refused(self) -> None:
+        for extra, key in (
+            ("sandbox_mode: read-only\n", "`sandbox_mode`"),
+            ("approval_policy: never\n", "`approval_policy`"),
+            ("mcp_servers: {}\n", "`mcp_servers`"),
+        ):
+            with self.subTest(key=key):
+                errors = errors_for(extra)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertTrue(errors[0].startswith(key), errors)
         self.assertEqual(errors_for("agents: ['Explore']\n"), [])
