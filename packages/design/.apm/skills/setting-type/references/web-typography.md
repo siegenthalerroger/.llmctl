@@ -64,7 +64,7 @@ Type looks heavier on a dark ground, so the system compensates rather than reusi
 
 - **Drop roughly half a weight step**, not a full one — the correction is for perceived weight, and overshooting makes text look thin and fragile.
 - **Antialiasing helps on dark grounds** (`-webkit-font-smoothing: antialiased`, `-moz-osx-font-smoothing: grayscale`) because subpixel rendering exaggerates the same perceived boldness. Apply it to the dark context only; it degrades light-ground text.
-- **Never pure white on pure black.** Off-white on near-black reads better at the same measured contrast — the halation on the pure pair makes it vibrate. Contrast values belong to `colour`.
+- **Never pure white on pure black.** Off-white on near-black reads better at the same measured contrast — the halation on the pure pair makes it vibrate. Contrast values belong to `deriving-colour-palettes`.
 
 ## Loading and fallback
 

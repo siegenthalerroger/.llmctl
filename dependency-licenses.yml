@@ -121,7 +121,7 @@ github.com/Myndex/apca-w3:
     fidelity here. We take only the published numeric constants of 0.1.9 G-4g,
     which are facts rather than protected expression -- hence inspiration-only,
     at which nothing attaches -- reimplemented in
-    packages/design/.apm/skills/colour/scripts/check-contrast.py for screen and
+    packages/design/.apm/skills/deriving-colour-palettes/scripts/check-contrast.py for screen and
     web contrast, inside the permitted field of use. The keep-current duty makes
     it a binding source, so it is declared under authoritativeSpec: a drift
     review assesses every change to the published constants and bands, whatever
