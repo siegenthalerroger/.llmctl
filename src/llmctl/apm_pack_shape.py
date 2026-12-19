@@ -5,7 +5,7 @@ it (tests/test_pack_golden.py), both assume this layout. `Packer.pack` checks
 every real `apm pack` output against it, so an APM release that moves a file or
 renames a key fails the `pack` gate instead of leaving the golden test green
 over a stale fixture. Shape only: file and directory names and key names, never
-content or versions. Observed on APM 0.40.3 for every package here.
+content or versions. Observed on APM 1.0.0 for every package here.
 """
 
 from __future__ import annotations
