@@ -41,7 +41,7 @@ Each plugin carries a calendar version, `YYYY.M.N` — the year, the month, and 
 - Ops Helm and YAML: `helm_ls` serves the YAML files and `.tpl` templates. Install it from its own release, since it is not on npm. Install `yaml-language-server` from npm with `npm install -g yaml-language-server`: `helm_ls` starts it by name, so `npx` is not enough.
 - Ops OpenTofu: `tofu-ls` from its own release, since it is not on npm.
 
-Claude Code lists a missing binary under Errors in `/plugin`, and does not start language servers in cloud sessions. Copilot CLI's behaviour with a missing binary was not observed.
+A missing binary costs only that server: the rest of the plugin works, and Claude Code lists the server under Errors in `/plugin`. Each file extension goes to one server, so with `llmctl-ops` installed `helm_ls` serves every YAML file, in place of any other YAML server. Claude Code does not start language servers in cloud sessions.
 
 ## Before you start
 
