@@ -1,5 +1,5 @@
 ---
-name: "setting-type"
+name: "designing-typography"
 description: "Sets type by deriving the scale, measure, leading and pairing from the medium, reading distance and content instead of a default face or ratio. Use before choosing a typeface or font, building a type scale, deciding line length or line height, or diagnosing why text feels wrong — in print, on screen, in interfaces and projected. Not for colour — use deriving-colour-palettes; not for grids — use designing-page-layouts."
 metadata:
   provenance:
@@ -18,7 +18,7 @@ metadata:
 
 Typography exists to serve the content. Structure — hierarchy, rhythm, the relationships between sizes — matters more than which typeface carries it, and it is decided first.
 
-Get the audience, medium and register from `design-direction` before choosing anything here.
+Get the audience, medium and register from `choosing-design-direction` before choosing anything here.
 
 ## Five foundations
 
@@ -121,7 +121,7 @@ A face that answers those is a better choice than a face that is fashionable.
 
 **Restraint:** two families at most, and often one family across several weights is enough. Weight contrast within a single well-built family substitutes for pairing entirely. When pairing, pair for contrast and match x-heights so the two sit together at the same optical size.
 
-**Do not reach for the default.** The faces that appear in AI output by reflex — see `design-direction`'s tell inventory — are chosen for safety, not fit. Where the project already has a typeface, that decision is made; match it.
+**Do not reach for the default.** The faces that appear in AI output by reflex — see `choosing-design-direction`'s tell inventory — are chosen for safety, not fit. Where the project already has a typeface, that decision is made; match it.
 
 ## Hierarchy
 

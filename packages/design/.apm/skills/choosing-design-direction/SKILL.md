@@ -1,6 +1,6 @@
 ---
-name: "design-direction"
-description: "Sets the visual direction for design work, deriving palette, type and layout register from the subject, audience and medium instead of a house default, and screens the result for generic AI-looking tells. Use before producing a page, deck, document, chart, layout or identity, and whenever output is called generic, templated or AI-looking; it settles which of the designing-page-layouts, setting-type, deriving-colour-palettes, designing-visual-identities, visualising-data and building-presentations skills applies. Not for the craft of any one of those — use that skill."
+name: "choosing-design-direction"
+description: "Sets the visual direction for design work, deriving palette, type and layout register from the subject, audience and medium instead of a house default, and screens the result for generic AI-looking tells. Use before producing a page, deck, document, chart, layout or identity, and whenever output is called generic, templated or AI-looking; it settles which of the designing-page-layouts, designing-typography, deriving-colour-palettes, designing-visual-identities, visualising-data and building-presentations skills applies. Not for the craft of any one of those — use that skill."
 metadata:
   provenance:
     adaptedFrom:
@@ -61,7 +61,7 @@ Before building, commit the direction to specifics:
 | Commit to | Concretely | Domain skill |
 |---|---|---|
 | Palette | 4–6 values with a stated role for each, and what the neutrals are biased toward | `deriving-colour-palettes` |
-| Type | A face per role (display, body, plus a utility face where data or captions need one) and the scale | `setting-type` |
+| Type | A face per role (display, body, plus a utility face where data or captions need one) and the scale | `designing-typography` |
 | Structure | The layout or sequencing concept, in one or two sentences | `designing-page-layouts` / `building-presentations` |
 
 If you cannot state the direction that concretely, you do not have one yet. Keep this to a few lines — it is a means, not a deliverable.
@@ -90,11 +90,11 @@ After building, check the result against the brief you wrote, not against a gene
 
 | Working on | Leads | Also load |
 |---|---|---|
-| Web page, app screen, document layout | `designing-page-layouts` | `setting-type`, `deriving-colour-palettes` |
-| Slide deck, or anything projected | `building-presentations` | `setting-type`, `deriving-colour-palettes` |
+| Web page, app screen, document layout | `designing-page-layouts` | `designing-typography`, `deriving-colour-palettes` |
+| Slide deck, or anything projected | `building-presentations` | `designing-typography`, `deriving-colour-palettes` |
 | Chart, diagram, dashboard, infographic | `visualising-data` — [which one](#two-skills-can-answer-to-charts) | `deriving-colour-palettes` |
-| Logo, mark, brand system | `designing-visual-identities` | `setting-type`, `deriving-colour-palettes` |
-| Print or editorial | `designing-page-layouts` | `setting-type`, `deriving-colour-palettes` |
+| Logo, mark, brand system | `designing-visual-identities` | `designing-typography`, `deriving-colour-palettes` |
+| Print or editorial | `designing-page-layouts` | `designing-typography`, `deriving-colour-palettes` |
 
 ### When the harness ships its own design skill
 
