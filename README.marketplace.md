@@ -188,13 +188,15 @@ To load only some plugins, replace the package's entry in `~/.pi/agent/settings.
   "packages": [
     {
       "source": "git:github.com/siegenthalerroger/.llmctl-marketplace",
-      "skills": ["plugins/llmctl-baseline-*/**", "plugins/llmctl-travel-*/**"],
-      "prompts": ["plugins/llmctl-baseline-*/**", "plugins/llmctl-travel-*/**"],
+      "skills": ["plugins/llmctl-baseline/**", "plugins/llmctl-travel/**"],
+      "prompts": ["plugins/llmctl-baseline/**", "plugins/llmctl-travel/**"],
       "extensions": ["pi/extensions/llmctl-baseline.ts", "pi/extensions/llmctl-travel.ts"]
     }
   ]
 }
 ```
+
+Each plugin's folder is `plugins/<name>`, with no version in it. If you copied an earlier version of this example, its `plugins/<name>-<version>/**` patterns match nothing now; replace them with the ones above.
 
 What a plugin's extension adds:
 
