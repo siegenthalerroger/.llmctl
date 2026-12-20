@@ -1,6 +1,6 @@
 # LSP Server Configuration Reference
 
-**Contents:** [Config Matrix](#config-matrix) · [APM Source Form (`apm.yml`)](#apm-source-form-apmyml) · [APM Target Behaviour (1.0.0)](#apm-target-behaviour-100) · [Field Mapping per APM Target](#field-mapping-per-apm-target) · [Native Form: Claude Code](#native-form-claude-code) · [Native Form: Copilot CLI](#native-form-copilot-cli) · [helm_ls and YAML Files](#helm_ls-and-yaml-files) · [Verification Record](#verification-record)
+**Contents:** [Config Matrix](#config-matrix) · [APM Source Form (`apm.yml`)](#apm-source-form-apmyml) · [APM Target Behaviour (1.0.0)](#apm-target-behaviour-100) · [Field Mapping per APM Target](#field-mapping-per-apm-target) · [Native Form: Claude Code](#native-form-claude-code) · [Native Form: Copilot CLI](#native-form-copilot-cli) · [Bundle Route](#bundle-route) · [Runtime Behaviour](#runtime-behaviour)
 
 Reference for Language Server Protocol (LSP) servers that a harness starts so the agent gets code intelligence (diagnostics, definitions, references). An LSP entry makes the harness execute a local binary, so treat it as harness config, the same as an MCP server: review the command, and do not put secrets in `env`. For the decision criteria see [SKILL.md](../SKILL.md).
 
@@ -16,7 +16,7 @@ Reference for Language Server Protocol (LSP) servers that a harness starts so th
 
 Each cell cites the page it was read against, and the tool version where an observation was made. "Not documented" means no vendor page says so at the cited version, not that the feature is absent.
 
-Corrections from re-reading the vendor pages: Copilot CLI documents no `copilot lsp` command (an earlier cell named one; the `/lsp` session commands are the documented surface). Copilot CLI 1.0.129 does ship `copilot lsp list`, which reads configured servers without a session. Claude Code's `lspServers` also takes `requestTimeout` and `diagnostics`, and the timeout names are the ones in the table above.
+Copilot CLI documents the `/lsp` session commands only. Copilot CLI 1.0.129 also ships `copilot lsp list`, which reads configured servers without a session.
 
 ## APM Source Form (`apm.yml`)
 
@@ -39,7 +39,7 @@ A bare string entry (`- pyright`) names a server without declaring it, and must 
 
 ## APM Target Behaviour (1.0.0)
 
-Probed on APM 1.0.0 (`apm --version` prints `Agent Package Manager (APM) CLI version 1.0.0`, the version pinned in `.github/actions/setup/action.yml`). Each run used a throwaway project whose `apm.yml` declared the entry above with a non-installed binary `probe-langserver`; APM did not check that the binary exists.
+Probed on APM 1.0.0 (`apm --version` prints `Agent Package Manager (APM) CLI version 1.0.0`). Each run used a throwaway project whose `apm.yml` declared the entry above with a non-installed binary `probe-langserver`; APM did not check that the binary exists.
 
 | `--target` | Exit | Result |
 |---|---|---|
@@ -58,7 +58,7 @@ Scope checks on 1.0.0:
 
 - A transitive local dependency's `dependencies.lsp` survives. A root `apm.yml` that depends on `./dep-pkg`, where `dep-pkg` declares `dep-ls`, produced `dep-ls` in `.github/lsp.json` with no extra flag. A remote transitive dependency was not tested.
 - A root declaration overrides a dependency's server of the same name. The root's `dep-ls` (`root-langserver`) replaced the dependency's `dep-ls` (`dep-langserver`) in the generated file.
-- Whether a Copilot CLI session or a Claude Code session loads the generated file was not tested. Copilot CLI is not installed in the probe environment, and a Claude session needs a model call.
+- Whether a session loads the file `apm install` generates was not tested; the bundle route below was.
 
 ## Field Mapping per APM Target
 
@@ -98,7 +98,7 @@ Claude Code reads LSP servers only from a plugin. A plugin's `.lsp.json` (root) 
 }
 ```
 
-Validate with `claude plugin validate <dir>` after each edit. The validator checks an inline `lspServers` entry strictly: an unknown key fails with `Unrecognized key`. A root `.lsp.json` with the same unknown key passed validation, which reported the file as unreadable, so the strict check is not a guarantee for that file. The packer therefore writes the servers inline (see [Bundle Route](#bundle-route)).
+Validate with `claude plugin validate <dir>` after each edit. The validator checks an inline `lspServers` entry strictly: an unknown key fails with `Unrecognized key`. A root `.lsp.json` with the same unknown key passed validation, which reported the file as unreadable, so the strict check is not a guarantee for that file. This repository's packer therefore writes the servers inline (see [Bundle Route](#bundle-route)).
 
 ## Native Form: Copilot CLI
 
@@ -120,12 +120,12 @@ A `bash` or `powershell` value replaces `command` when the server needs shell fe
 
 ## Bundle Route
 
-`apm pack` (APM 1.0.0) carries a package's `dependencies.lsp` as a root `.lsp.json` in the flat Claude shape. The packer's shape guard refused that file until layout 3, which moves it: Claude Code gets `lspServers` inline in `.claude-plugin/plugin.json`, and Copilot CLI gets `com.github.copilot/lsp.json` with `fileExtensions`. Codex and Pi document no LSP surface and get nothing.
+`apm pack` (APM 1.0.0) carries a package's `dependencies.lsp` as a root `.lsp.json` in the flat Claude shape. Only Claude Code reads that file, so this repository's packer (`llmctl-pack-marketplace`) moves it: Claude Code gets `lspServers` inline in `.claude-plugin/plugin.json`, and Copilot CLI gets `com.github.copilot/lsp.json` with `fileExtensions`. Codex and Pi document no LSP surface and get nothing.
 
 | Harness | Reads from the bundle | Observed |
 |---|---|---|
-| Claude Code 2.1.353 | inline `lspServers` in `plugin.json` | `claude plugin validate`: `lspServers: ty uvx ["ty","server"]`, passed. `claude plugin details`: `LSP servers (1) ty`, after a user-scope install into a throwaway config |
-| Copilot CLI 1.0.129 | `com.github.copilot/lsp.json` (the root `plugin.json` declares the v1 `$schema`) | `copilot lsp list`: `ty (.py, .pyi) [from llmctl-python]`, no warning |
+| Claude Code 2.1.353 | inline `lspServers` in `plugin.json` | `claude plugin validate`: lists the server and passes. `claude plugin details`: `LSP servers (1) <name>`, after a user-scope install into a throwaway config |
+| Copilot CLI 1.0.129 | `com.github.copilot/lsp.json` (the root `plugin.json` declares the v1 `$schema`) | `copilot lsp list`: `<name> (<extensions>) [from <plugin>]`, no warning |
 
 Copilot's file locations, observed with `copilot plugin install <dir>` into a throwaway `COPILOT_HOME` on Copilot CLI 1.0.129:
 
@@ -133,7 +133,7 @@ Copilot's file locations, observed with `copilot plugin install <dir>` into a th
 - A plugin without the schema reads root `lsp.json` and `.github/lsp.json`, and ignores `com.github.copilot/lsp.json`.
 - A root `.lsp.json` in Claude's flat shape is read by Copilot and rejected with `lspServers must be an object`, so the packer removes it.
 
-Not observed: a server starting in either harness. Claude Code starts a language server lazily, on the first edit of a file with a matching extension, so two `claude -p --debug` runs (one per config, no edit) show no LSP line. `copilot lsp list` reads configuration only; `/lsp test` needs an interactive session, which was not run.
+## Runtime Behaviour
 
 A server starts on the first Write or Edit of a file with one of its extensions, and its diagnostics reach the model on the next turn; reading a file, or creating one from the shell, starts nothing (Claude Code 2.1.353). Plugin language servers do not start in cloud sessions, which Claude Code documents.
 
@@ -143,70 +143,10 @@ A server starts on the first Write or Edit of a file with one of its extensions,
 
 **Copilot CLI 1.0.129 does the same: first declared wins.** In a logged-in session with two stub servers on `.yaml`, only the first key in `lspServers` started and received the file, with its own language ID, in either order and on every repeat. Between two plugins the one loaded first won. A plugin's server won over the repository's `.github/lsp.json` for the same extension. A server whose command was missing did not stop another server, on another extension, from working. `copilot lsp list` lists every declared server, the ones that will never start included, without a warning, and it does not list servers from a plugin loaded with `--plugin-dir` although the session uses them. Not observed: a missing server declared first on a shared extension.
 
-So declare one server per extension, and claim an extension only in the package whose subject that file type is. A claim is exclusive beyond the package: it takes the extension from every other plugin enabled after it, and on Copilot CLI from the project's own `.github/lsp.json`. A general-purpose package that is installed everywhere should claim none. The ops package does: helm_ls alone claims `.yaml`, `.yml` and `.tpl` (see [helm_ls and YAML Files](#helm_ls-and-yaml-files)).
+So declare one server per extension, and claim an extension only in the package whose subject that file type is. A claim is exclusive beyond the package: it takes the extension from every other plugin enabled after it, and on Copilot CLI from the project's own `.github/lsp.json`. A general-purpose package that is installed everywhere should claim none.
 
-Servers started by hand over stdio with a driver script (initialize, `didOpen`, read `publishDiagnostics`); no harness was involved:
+Map each extension to the language ID the server documents, not to the file type's usual name: a server may pick its handler by the ID it is sent, and a server that wraps another may relay it only for its own ID.
 
-| Server | Command | Input | Result |
-|---|---|---|---|
-| ty 1.5.0 | `uvx ty server` | `x: int = "not an int"` | `invalid-assignment` |
-| yaml-language-server 2.0.0 | `npx -y yaml-language-server --stdio` | duplicate key | `Map keys must be unique` |
-| helm_ls (go install of mrjosh/helm-ls, binary symlinked) | `helm_ls serve` | unclosed action in `templates/cm.yaml` | error diagnostic on line 4 |
-| tofu-ls 0.5.3 (built from opentofu/tofu-ls) | `tofu-ls serve` | `resource` with no name | error diagnostic on line 0 |
-| tofu-ls | `tofu-ls serve`, `opentofu-vars` | `x = = 1` in a `.tfvars` | no diagnostic published |
+A declared server needs its binary on the `PATH` of the shell that starts the harness. State that prerequisite where the package's users read it, since nothing installs the binary for them.
 
-Prerequisites on PATH:
-
-| Package | Server | Needs |
-|---|---|---|
-| python | `uvx ty server` | uv |
-| ops | `helm_ls serve` (serves `.yaml`, `.yml`, `.tpl`) | a `helm_ls` binary. `go install github.com/mrjosh/helm-ls` installs `helm-ls`, so rename it or use a release download |
-| ops | `yaml-language-server`, started by helm_ls | Node.js and npm, then `npm install -g yaml-language-server`. `npx` does not put the binary on PATH, and helm_ls with only `npx` on PATH reported nothing for a chart template |
-| ops | `tofu-ls serve` | a `tofu-ls` binary, not on npm; build from `opentofu/tofu-ls` or use a release |
-
-APM scope checks (1.0.0): `apm pack` on a package with `dependencies.lsp` writes `.lsp.json` at the bundle root. `apm install --no-frozen` records `lsp_configs` and `lsp_servers` in `apm.lock.yaml`, which the `lockfiles` gate ignores because it compares only `dependencies.apm` pins. `apm install --frozen` fails on the committed lockfile with or without the `lsp` entry (it predates the APM 1.0.0 file records), so the entry adds no new frozen failure.
-
-## helm_ls and YAML Files
-
-Observed on helm-ls v0.5.5 (the version the binary was built from), yaml-language-server 2.0.0 and helm v3.17.3, through `helm_ls serve` and `yaml-language-server --stdio` over stdio. No harness was involved.
-
-The handler is chosen by the language ID the editor sends, not by the file name (helm-ls v0.5.5 `DocumentTypeForFile`):
-
-- An ID containing `yaml` goes to helm_ls's YAML handler. That handler turns yaml-language-server diagnostics off and reports only its own parse errors.
-- Any other ID goes to the template handler. It converts each template to YAML, sends it to yaml-language-server (for `*.{yaml,yml}` by default) and publishes those diagnostics. Chart files also get helm lint.
-- A values file (`values*.{yaml,yml}` outside `templates/`) goes to the YAML handler whatever the ID.
-
-So `.yaml` must map to `helm` for helm_ls to proxy yaml-language-server. Mapped to `yaml`, it reports parse errors only.
-
-| Case | helm_ls, ID `helm` | helm_ls, ID `yaml` | yaml-language-server alone |
-|---|---|---|---|
-| (a) chart template `templates/deploy.yaml` with `{{ include }}`, `{{ .Values }}` and whole-line `{{- if }}` / `{{- end }}` | `Yamlls: Missing property "selector"` (line 5), the only diagnostic; no false errors | `could not find expected ':'` on line 12, the `{{- if }}` line | 9 errors, all on lines 12 and 14 (`Implicit keys need to be on a single line`, `Block collections are not allowed within flow collections`, and others); none on the inline actions |
-| (b) `values.yaml` with an unclosed flow sequence | `did not find expected ',' or ']'` on line 1 | not run on a broken file (the source routes values files by path) | `Flow sequence in block collection must be sufficiently indented and end with a ]` on line 2 |
-| (b) `Chart.yaml` | `Helm lint: icon is recommended` (information, line 1) | not run | not run |
-| (c) plain Kubernetes manifest outside a chart, invalid, no schema | no diagnostic (`Chart not found ... Using fallback`) | no diagnostic | no diagnostic: no schema is attached by default |
-| (c) same manifest with `# yaml-language-server: $schema=` modeline | `Yamlls: Missing property "selector"` | not run | `Missing property "selector"` |
-| (d) GitHub workflow missing `runs-on` | `Yamlls: Missing property "runs-on"`, schema `GitHub Workflow` | no diagnostic | `Missing property "runs-on"`, schema `GitHub Workflow` |
-| (d) GitHub workflow with a flow-sequence syntax error | `Yamlls: Flow sequence ...`, line 3 | not run | `Flow sequence ...`, line 3 |
-| (e) valid non-chart YAML that contains `{{`: GitHub workflow with `${{ github.sha }}`, PrometheusRule with `{{ $labels.instance }}`, Ansible play with `{{ var \| upper }}` and `{% if %}` | no diagnostic | not run | no diagnostic |
-| (e) valid `kustomization.yaml`, Compose file, multi-document manifest | no diagnostic; hover on `resources` returns the kustomization schema text | not run | no diagnostic; same hover |
-| (f) `values.yaml` in a chart | hover names the schema helm-ls generates from the chart's values; references on a key list the templates that use it; go-to-definition from `.Values.x` in a template lands on the key | not run | no hover, no references |
-
-Notes on the table:
-
-- Without yaml-language-server on PATH, helm_ls starts and a chart template gets no diagnostics. With only `npx` on PATH, the result is the same.
-- helm_ls's own parse error for a broken values file lands on line 1, yaml-language-server's on line 2. The ID does not change this.
-- In a YAML file outside a chart, completion offers Go template snippets (`{{- /* */ -}}` and the like) that do not belong there. That is the one thing helm_ls adds to a non-chart file; it reports no false diagnostic on any format in the table.
-- A plain manifest gets no schema from either server unless it carries a modeline. helm_ls's default `kubernetes = "templates/**"` mapping applies to files under a `templates/` directory, which the plain manifest is not.
-- helm-ls's README (read from `master`, not v0.5.5) calls the yaml-language-server integration experimental and notes that broken template syntax, such as while typing, shows as yaml-language-server errors.
-
-Consequence for the mapping: helm_ls alone with `.yaml`, `.yml` → `helm` and `.tpl` → `helm` gives a chart template one correct diagnostic and no false errors, where yaml-language-server alone gave nine. The other cases match yaml-language-server alone or add helm lint and the values handler. This is why the ops package declares helm_ls only and no separate yaml-language-server entry.
-
-Not verified: the language ID each harness actually sends for `extensionToLanguage` and `fileExtensions` (the docs say the map gives the ID, but no run was made in a session), and the behaviour of helm-ls's YAML proxy on Helm releases other than v0.5.5.
-
-## Verification Record
-
-- Claude Code `lspServers` and Copilot CLI `lspServers` rows re-read against the cited pages. Corrections applied above.
-- helm_ls and YAML Files: helm-ls v0.5.5 source, helm-ls README from `master`, and the case table above, on helm-ls v0.5.5, yaml-language-server 2.0.0 and helm v3.17.3. Two-server bundle checked with Claude Code 2.1.353 and Copilot CLI 1.0.129.
-- APM 1.0.0 probe re-run, all results in the tables above. The earlier 0.40.3 results agree on the core behaviour (per-target files, the unsupported-target failure, transitive survival and root override); the 1.0.0 target list is longer.
-- Bundle route and Copilot file locations observed on Claude Code 2.1.353 and Copilot CLI 1.0.129; see [Bundle Route](#bundle-route).
-- The remaining cells come from the cited pages and were not re-read after the versions above.
+`apm install` records `lsp_configs` and `lsp_servers` in `apm.lock.yaml` (APM 1.0.0).

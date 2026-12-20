@@ -36,8 +36,10 @@ dependencies:
       transport: http
       url: https://knowledge-mcp.global.api.aws
 
-  # Language servers. helm_ls takes the YAML files as well as .tpl: it runs
-  # yaml-language-server on them itself, and it alone understands chart templates.
+  # Language servers. A harness gives each extension to one server only, and
+  # helm_ls takes the YAML files as well as .tpl: it runs yaml-language-server on
+  # them itself, and it alone reads chart templates without false YAML errors.
+  # The language ID must be `helm`: sent `yaml`, helm_ls reports parse errors only.
   # It starts yaml-language-server by name, so that binary must be on PATH.
   lsp:
     - name: helm
