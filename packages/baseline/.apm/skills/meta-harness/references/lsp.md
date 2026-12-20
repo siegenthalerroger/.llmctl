@@ -143,7 +143,7 @@ A server starts on the first Write or Edit of a file with one of its extensions,
 
 **Copilot CLI 1.0.129 does the same: first declared wins.** In a logged-in session with two stub servers on `.yaml`, only the first key in `lspServers` started and received the file, with its own language ID, in either order and on every repeat. Between two plugins the one loaded first won. A plugin's server won over the repository's `.github/lsp.json` for the same extension. A server whose command was missing did not stop another server, on another extension, from working. `copilot lsp list` lists every declared server, the ones that will never start included, without a warning, and it does not list servers from a plugin loaded with `--plugin-dir` although the session uses them. Not observed: a missing server declared first on a shared extension.
 
-So declare one server per extension. The ops package does: helm_ls alone claims `.yaml`, `.yml` and `.tpl` (see [helm_ls and YAML Files](#helm_ls-and-yaml-files)).
+So declare one server per extension, and claim an extension only in the package whose subject that file type is. A claim is exclusive beyond the package: it takes the extension from every other plugin enabled after it, and on Copilot CLI from the project's own `.github/lsp.json`. A general-purpose package that is installed everywhere should claim none. The ops package does: helm_ls alone claims `.yaml`, `.yml` and `.tpl` (see [helm_ls and YAML Files](#helm_ls-and-yaml-files)).
 
 Servers started by hand over stdio with a driver script (initialize, `didOpen`, read `publishDiagnostics`); no harness was involved:
 
