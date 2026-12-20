@@ -7,7 +7,9 @@ across a `..` boundary:
 
   1. per package  export packages/<dir> to scratch, stamp the version, install
                   and prove the committed lockfile is what was materialised,
-                  `apm pack` into <marketplace>/plugins/<name>-<version>/,
+                  `apm pack` into scratch and move its `<name>-<version>/`
+                  output to <marketplace>/plugins/<name>/ (the folder keeps
+                  its name across releases; the version lives in the manifests),
                   then write the other harnesses' copies beside APM's Claude
                   layout: the root Agent Plugins manifest, mcp.json, the
                   Copilot agents, commands, rules and hooks, and the Codex
@@ -568,9 +570,38 @@ def audit_export(export: Path, name: str, log: Log) -> None:
     log("       audit: clean")
 
 
-def bundle_dir_name(name: str, version: str) -> str:
-    """The directory under `plugins/` a package's bundle is packed into."""
+def bundle_dir_name(name: str) -> str:
+    """The directory under `plugins/` a package's bundle lives in.
+
+    It has no version: running sessions, user-written Pi filters and consumers'
+    apm.yml all hold this path, and a release must not move it. The version is
+    carried by the manifests only.
+    """
+    return name
+
+
+def apm_output_name(name: str, version: str) -> str:
+    """The folder `apm pack -o DIR` writes under DIR.
+
+    The packer moves it to `bundle_dir_name`."""
     return f"{name}-{version}"
+
+
+def packed_version(bundle_dir: Path) -> str | None:
+    """The version a packed bundle's Claude manifest declares; None when there is none."""
+    manifest = bundle_dir / ".claude-plugin" / "plugin.json"
+    if not manifest.is_file():
+        return None
+    return str(json.loads(manifest.read_text(encoding="utf-8")).get("version", "")) or None
+
+
+def bundle_is_current(plugins_dir: Path, name: str, version: str) -> bool:
+    """Whether the bundle in place declares `version`.
+
+    The folder exists for every release, so its presence says nothing; only the
+    version its manifest declares does.
+    """
+    return packed_version(plugins_dir / bundle_dir_name(name)) == version
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -597,18 +628,24 @@ class Packer:
                 "(update.py produces it) before packing"
             )
 
-        bundle_dir = self.plugins_dir / bundle_dir_name(package.name, version)
-        if bundle_dir.exists():
-            shutil.rmtree(bundle_dir)
-        self.plugins_dir.mkdir(parents=True, exist_ok=True)
+        bundle_dir = self.plugins_dir / bundle_dir_name(package.name)
+        packed = self.scratch / f"{package.directory}.packed"
+        shutil.rmtree(packed, ignore_errors=True)
 
         install_reproducibly(export, package.name)
         audit_export(export, package.name, self.log)
-        run(["apm", "pack", "-o", str(self.plugins_dir)], export)
+        run(["apm", "pack", "-o", str(packed)], export)
         shutil.rmtree(export, ignore_errors=True)
 
-        if not bundle_dir.is_dir():
-            raise PackError(f"{package.name}: apm pack did not produce {bundle_dir}")
+        apm_output = packed / apm_output_name(package.name, version)
+        if not apm_output.is_dir():
+            raise PackError(f"{package.name}: apm pack did not produce {apm_output}")
+        if bundle_dir.exists():
+            shutil.rmtree(bundle_dir)
+        self.plugins_dir.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(apm_output), str(bundle_dir))
+        shutil.rmtree(packed, ignore_errors=True)
+
         if shape := apm_pack_shape.problems(bundle_dir):
             raise PackError(
                 f"{package.name}: apm pack output changed shape ({'; '.join(shape)}); "
@@ -694,7 +731,7 @@ def emit_catalogue(
     data["marketplace"]["packages"] = [
         {
             "name": entry["name"],
-            "source": f"./plugins/{bundle_dir_name(entry['name'], versions[entry['name']])}",
+            "source": f"./plugins/{bundle_dir_name(entry['name'])}",
             "version": versions[entry["name"]],
             "description": entry["description"],
             "category": entry["category"],
@@ -900,10 +937,14 @@ def pack_all(
     `root` is what `pack_root` yields: every input is read from it.
     `versions` maps every package name to the version its bundle must carry;
     `repack` names the ones to pack afresh. A package outside `repack` whose
-    bundle is missing is packed anyway -- that is what heals a marketplace whose
-    push failed after the workspace was tagged. `releases` is what CHANGELOG.md
-    lists (`changelog.history`); `pi_sections` is what the Pi package's changelog
-    lists (`changelog.pi_sections`). The tree has no tags of its own to read.
+    bundle is missing, or declares a version other than `versions` names, is
+    packed anyway -- that is what heals a marketplace whose push failed after
+    the workspace was tagged. The bundle folder never changes name, so the
+    version in its manifest is what says whether it is current.
+
+    `releases` is what CHANGELOG.md lists (`changelog.history`); `pi_sections`
+    is what the Pi package's changelog lists (`changelog.pi_sections`). The tree
+    has no tags of its own to read.
     """
     root, marketplace, scratch = Path(root), Path(marketplace), Path(scratch)
     inputs = read_pack_inputs(root)
@@ -933,8 +974,10 @@ def pack_all(
     packed, kept = [], []
     for package in inputs.packages:
         version = versions[package.name]
-        bundle = bundle_dir_name(package.name, version)
-        if package.name not in repack and (packer.plugins_dir / bundle).is_dir():
+        bundle = bundle_dir_name(package.name)
+        if package.name not in repack and bundle_is_current(
+            packer.plugins_dir, package.name, version
+        ):
             kept.append(bundle)
             continue
         log(f"[pack] {package.name} {version}")
@@ -943,7 +986,7 @@ def pack_all(
 
     emit_catalogue(inputs.catalogue, marketplace, entries, versions)
     copy_marketplace_files(root, marketplace)
-    bundles = [bundle_dir_name(n, v) for n, v in versions.items()]
+    bundles = [bundle_dir_name(name) for name in versions]
     removed = sync(marketplace, set(bundles))
     for entry in removed:
         log(f"[sync] removed {entry}")

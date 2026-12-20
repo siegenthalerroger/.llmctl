@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -113,6 +114,28 @@ class GateTest(unittest.TestCase):
         self.assertIn("the upstream `license:` is required", required)
 
 
+class NoticesHeadingTest(unittest.TestCase):
+    """The notices name each bundle `name-version`, read from the manifest in its folder."""
+
+    def test_collect_reads_name_and_version_from_the_manifest(self) -> None:
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        write(
+            root,
+            "plugins/llmctl-demo/.claude-plugin/plugin.json",
+            json.dumps({"name": "llmctl-demo", "version": "2026.12.1"}),
+        )
+        write(
+            root, "plugins/llmctl-demo/apm.lock.yaml", "lockfile_version: '1'\ndependencies: []\n"
+        )
+        (bundle,) = gen_notices.collect(root)
+        self.assertEqual(bundle["release"], "llmctl-demo-2026.12.1")
+
+    def test_a_bundle_section_is_headed_name_and_version(self) -> None:
+        lines: list[str] = []
+        gen_notices.bundle_section(lines.append, "llmctl-demo-2026.12.1", [], [])
+        self.assertEqual(lines[0], "## llmctl-demo-2026.12.1")
+
+
 class BundleTest(unittest.TestCase):
     """A packed bundle is judged file by file, references, prompts and instructions included."""
 
@@ -143,7 +166,7 @@ class BundleTest(unittest.TestCase):
 
     def test_an_adaptation_with_no_recorded_copyright_holder_fails_the_pack_gate(self) -> None:
         files = gen_notices.bundle_provenance(str(self.bundle))
-        bundle = {"name": "b", "deps": [], "files": files}
+        bundle = {"release": "b", "deps": [], "files": files}
         bare = gen_notices.render([bundle], {})
         self.assertEqual(gen_notices.unrecorded(bare), ["example/up"])
         held = {"github.com/example/up": {"spdx": "Apache-2.0", "holder": "Copyright Example"}}

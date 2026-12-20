@@ -74,7 +74,7 @@ AGENT_PLUGIN_KEYS = {
 
 def bundle(root: Path, mcp: dict | None = None) -> Path:
     """A bundle as `apm pack` and relocate_manifest leave it."""
-    out = root / "llmctl-demo-2026.11.1"
+    out = root / "llmctl-demo"
     write(out, ".claude-plugin/plugin.json", json.dumps(CLAUDE_MANIFEST))
     write(out, "agents/explore.agent.md", AGENT)
     write(out, "skills/x/SKILL.md", "---\nname: x\ndescription: X.\n---\n")
@@ -652,11 +652,11 @@ class PiPackageTest(unittest.TestCase):
         self.marketplace = self.root / "marketplace"
         self.logged: list[str] = []
         bundle(self.marketplace / "plugins")
-        other = self.marketplace / "plugins" / "llmctl-other-2026.11.1"
+        other = self.marketplace / "plugins" / "llmctl-other"
         write(other, "agents/reviewer.agent.md", AGENT.replace("Explore", "Reviewer"))
 
     def test_agents_from_every_bundle_land_in_one_directory(self) -> None:
-        bundles = ["llmctl-demo-2026.11.1", "llmctl-other-2026.11.1"]
+        bundles = ["llmctl-demo", "llmctl-other"]
         pi_package.write_pi_agents(self.marketplace, bundles, log=self.logged.append)
         agents_dir = self.marketplace / pi_package.AGENTS_DIR
         self.assertEqual(
@@ -667,16 +667,16 @@ class PiPackageTest(unittest.TestCase):
         self.assertNotIn("model:", rendered)
 
     def test_two_bundles_with_the_same_agent_stop_the_pack(self) -> None:
-        other = self.marketplace / "plugins" / "llmctl-other-2026.11.1"
+        other = self.marketplace / "plugins" / "llmctl-other"
         write(other, "agents/explore.agent.md", AGENT)
         with self.assertRaises(hl.LayoutError) as caught:
             pi_package.write_pi_agents(
                 self.marketplace,
-                ["llmctl-demo-2026.11.1", "llmctl-other-2026.11.1"],
+                ["llmctl-demo", "llmctl-other"],
                 log=self.logged.append,
             )
         self.assertIn(
-            "agent 'explore' is in both llmctl-demo-2026.11.1 and llmctl-other-2026.11.1",
+            "agent 'explore' is in both llmctl-demo and llmctl-other",
             str(caught.exception),
         )
         # Checked before writing: no copy was written, so none was logged.
@@ -715,13 +715,13 @@ class PiPackageTest(unittest.TestCase):
         )
         self.assertEqual(
             load(self.marketplace / "package.json")["pi"]["skills"],
-            ["./plugins/*/skills", "!plugins/llmctl-demo-2026.11.1/skills/reflect"],
+            ["./plugins/*/skills", "!plugins/llmctl-demo/skills/reflect"],
         )
 
     def test_sync_keeps_the_pi_package(self) -> None:
         write(self.marketplace, "package.json", "{}")
         write(self.marketplace, "pi/agents/x.md", "")
-        removed = pm.sync(self.marketplace, {"llmctl-demo-2026.11.1", "llmctl-other-2026.11.1"})
+        removed = pm.sync(self.marketplace, {"llmctl-demo", "llmctl-other"})
         self.assertEqual(removed, [])
 
 

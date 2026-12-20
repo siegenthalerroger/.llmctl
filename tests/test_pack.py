@@ -10,6 +10,7 @@ else, so these tests pin both edges of that exception.
 
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -87,6 +88,47 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(
             [f.split(":")[0] for f in failures],
             ["skill-subset-consistency", "content-integrity", "drift"],
+        )
+
+
+class BundleCurrencyTest(unittest.TestCase):
+    """A bundle's folder never changes name, so its manifest decides whether it is current."""
+
+    def setUp(self) -> None:
+        self.plugins = Path(self.enterContext(tempfile.TemporaryDirectory())) / "plugins"
+
+    def pack(self, folder: str, version: str) -> None:
+        manifest = {"name": folder, "version": version}
+        write(self.plugins, f"{folder}/.claude-plugin/plugin.json", json.dumps(manifest))
+
+    def test_a_bundle_declaring_the_version_is_kept(self) -> None:
+        self.pack("llmctl-demo", "2026.12.1")
+        self.assertTrue(
+            pack_marketplace.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1")
+        )
+
+    def test_a_bundle_declaring_another_version_is_packed_again(self) -> None:
+        self.pack("llmctl-demo", "2026.11.1")
+        self.assertFalse(
+            pack_marketplace.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1")
+        )
+
+    def test_a_missing_bundle_is_packed(self) -> None:
+        self.assertFalse(
+            pack_marketplace.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1")
+        )
+
+    def test_a_folder_from_before_the_stable_names_does_not_count(self) -> None:
+        self.pack("llmctl-demo-2026.12.1", "2026.12.1")
+        self.assertFalse(
+            pack_marketplace.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1")
+        )
+
+    def test_a_bundle_without_a_manifest_is_packed(self) -> None:
+        write(self.plugins, "llmctl-demo/skills/s/SKILL.md", "x")
+        self.assertIsNone(pack_marketplace.packed_version(self.plugins / "llmctl-demo"))
+        self.assertFalse(
+            pack_marketplace.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1")
         )
 
 
