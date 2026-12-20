@@ -1,6 +1,6 @@
 ---
 name: "deriving-colour-palettes"
-description: "Derives colour palettes from perceptual reasoning — lightness, chroma and hue as separate axes — rather than named harmony rules, and covers how colours affect each other and the viewer, with colour-vision-deficiency and contrast checks for every medium. Use before choosing, naming, adjusting or judging any colour, palette, theme, dark mode or colour token, and when encoding data by colour. Not for layout, type, print production or projection — use designing-page-layouts, setting-type or building-presentations."
+description: "Derives colour palettes from perceptual reasoning — lightness, chroma and hue as separate axes — rather than named harmony rules, and covers how colours affect each other and the viewer, with colour-vision-deficiency and contrast checks for every medium. Use before choosing, naming, adjusting or judging any colour, palette, theme, dark mode or colour token, and when encoding data by colour. Not for layout, type, print production or projection — use designing-page-layouts, designing-typography or building-presentations."
 metadata:
   provenance:
     adaptedFrom:
@@ -19,7 +19,7 @@ metadata:
 
 Derives colour from the brief rather than carrying one. **This skill ships no palette.** Every value in the output traces to a decision made here, to something the project already had, or to what the user asked for.
 
-Colour choice is downstream of direction — get the audience, medium and register from `design-direction` first.
+Colour choice is downstream of direction — get the audience, medium and register from `choosing-design-direction` first.
 
 ## The three axes
 
