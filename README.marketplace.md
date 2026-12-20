@@ -33,6 +33,16 @@ Start with [Before you start](#before-you-start), then choose your setup:
 
 Each plugin carries a calendar version, `YYYY.M.N` — the year, the month, and which release of that package it was within the month. The catalogue in [apm.yml](apm.yml) lists what is published, and [CHANGELOG.md](CHANGELOG.md) what changed in each plugin's recent releases.
 
+## Language servers
+
+`llmctl-python` and `llmctl-ops` declare language servers, which the assistant starts so it sees type and schema errors after an edit. Each binary must be on the `PATH` of the shell that starts the assistant:
+
+- Python: `uv`. The `ty` server starts through `uvx`.
+- Ops YAML: Node.js and `npm`. The `yaml-language-server` starts through `npx`.
+- Ops Helm (`helm_ls`) and OpenTofu (`tofu-ls`): install each from its own release, since neither is on npm.
+
+Claude Code lists a missing binary under Errors in `/plugin`, and does not start language servers in cloud sessions. Copilot CLI's behaviour with a missing binary was not observed.
+
 ## Before you start
 
 Install or update the assistant you want to use and sign in to it. For ChatGPT desktop and the terminal options below, you also need [Git](https://git-scm.com/downloads) so the app can download the marketplace.
