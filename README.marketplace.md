@@ -115,6 +115,8 @@ codex plugin list
 
 Start a new Codex session after installation. Within a session, `/plugins` opens the plugin browser. `codex plugin list` should show each plugin as `installed, enabled` with its version. Codex updates the marketplace when it starts; `codex plugin marketplace upgrade` does it now.
 
+If you installed with `--sparse .agents/plugins --sparse plugins/llmctl-<name>-<version>`, the upgrade fails with `plugin source path is not a directory`, and a retry keeps the old version. Change that one entry once: in Codex's `config.toml`, set `plugins/llmctl-<name>-<version>` in `[marketplaces.llmctl-marketplace].sparse_paths` to `plugins/llmctl-<name>`, keep `.agents/plugins`, then run `codex plugin marketplace upgrade`.
+
 `llmctl-baseline` adds its [always-on instructions](#always-on-instructions) with a session-start hook, and Codex runs a plugin's hook only after you approve it. Open `/hooks`, choose **Session start**, select the `llmctl-baseline` hook marked *new* and trust it, then start a new session. Codex asks again whenever the plugin's files change, including after every update, and marks the hook *modified*; until you approve it, the hook does not run and nothing else changes.
 
 ### Claude Code
@@ -196,7 +198,7 @@ To load only some plugins, replace the package's entry in `~/.pi/agent/settings.
 }
 ```
 
-Each plugin's folder is `plugins/<name>`, with no version in it. If you copied an earlier version of this example, its `plugins/<name>-<version>/**` patterns match nothing now; replace them with the ones above.
+Each plugin's folder is `plugins/<name>`, with no version in it. If you copied an earlier version of this example, its `plugins/<name>-<version>/**` patterns match nothing now; replace them with the ones above, and rewrite any `!plugins/<name>-<version>/…` exclusion the same way. An exclusion that still names the versioned folder silently stops excluding. After you change the filters and update the checkout, reload or restart Pi once: until then it can still load from the versioned folder.
 
 What a plugin's extension adds:
 
@@ -217,6 +219,8 @@ apm install siegenthalerroger/.llmctl/packages/baseline --target claude
 ```
 
 For Pi, `--target pi` installs one plugin's skills, commands and MCP servers from its source package. Agents, hooks and always-on instructions are not included; use the [Pi](#pi) route for those.
+
+A project whose `apm.yml` already installs a bundle from this marketplace by its path, `plugins/llmctl-<name>-<version>`, needs one change. A fresh `apm install` without its lockfile fails on that path after this release. Run `apm update` to accept the rewritten path. For a local path dependency, edit the path by hand to `plugins/llmctl-<name>`, then reinstall.
 
 ## What to expect
 

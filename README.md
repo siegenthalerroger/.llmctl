@@ -143,7 +143,7 @@ Add `--dry-run` to preview what would be packed. Both `--repo` and `--marketplac
 
 **Nothing in the marketplace repository is authored there.** Its `README.md`, `LICENSE`, `.gitignore` and `apm.yml` are written from `README.marketplace.md`, `LICENSE.marketplace`, `.gitignore.marketplace` and `apm.marketplace.yml` in this repository, with one catalogue entry per package built from its `apm.yml`, and anything else found in that tree is deleted. Edit the sources here.
 
-Packing writes each package to `plugins/<name>/` from its committed lockfile, copies the required licence texts, and regenerates `THIRD-PARTY-NOTICES.md` and both catalogues. The folder keeps its name across releases, so a path a session or a Pi filter holds stays valid; the version is carried by the manifests alone:
+Packing writes each package to `plugins/<name>/` from its committed lockfile, copies the required licence texts, and regenerates `THIRD-PARTY-NOTICES.md` and both catalogues. The folder keeps its name across releases, so a reference into the marketplace checkout stays valid since `LAYOUT` 4 (`src/llmctl/harness_layout.py`); the version is carried by the manifests alone. Two things still change a path: Codex removes its cached `<version>/` folder on each upgrade, and a Pi extension published before `LAYOUT` 4 holds its versioned root until Pi reloads (its session-start hook failed with `ENOENT` against the new tree). Reload or restart Pi once after updating the filters and the checkout. The release changelogs list each migration step:
 
 | Generated file | Consumer |
 | --- | --- |
