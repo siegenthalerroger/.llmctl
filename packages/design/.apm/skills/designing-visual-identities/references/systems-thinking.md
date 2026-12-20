@@ -163,7 +163,7 @@ Define which variant to use at each scale:
 
 ## Brand Voice and Identity
 
-The visual identity system should reinforce the brand's voice. This is where identity connects to the typography and layout skills:
+The visual identity system should reinforce the brand's voice. This is where identity connects to the designing-typography and designing-page-layouts skills:
 
 | Brand Characteristic | Visual Expression |
 |---|---|

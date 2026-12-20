@@ -1,6 +1,6 @@
 ---
-name: "presentation"
-description: "Builds presentations argument-first — one assertion per slide, titles that state the finding, a narrative sequence — and sets each slide for a room: reading distance, ambient light, projected contrast. Use when creating, restructuring or reviewing a slide deck, talk, pitch, keynote or any projected material, including when asked only to turn something into slides. Not for file formats or tooling — it generates no files; not for the overall look — use design-direction."
+name: "building-presentations"
+description: "Builds presentations argument-first — one assertion per slide, titles that state the finding, a narrative sequence — and sets each slide for a room: reading distance, ambient light, projected contrast. Use when creating, restructuring or reviewing a slide deck, talk, pitch, keynote or any projected material, including when asked only to turn something into slides. Not for file formats or tooling — it generates no files; not for the overall look — use choosing-design-direction."
 metadata:
   provenance:
     adaptedFrom:
@@ -26,7 +26,7 @@ metadata:
 
 A deck is a structured argument delivered to a room. The argument is built first, in words; the slides come after, and exist to carry it.
 
-Get the audience, job and register from `design-direction` first — a board update, a conference talk and a sales pitch are different arguments before they are different designs.
+Get the audience, job and register from `choosing-design-direction` first — a board update, a conference talk and a sales pitch are different arguments before they are different designs.
 
 ## Build the argument before opening any slide
 
@@ -88,10 +88,10 @@ A deck that supports a speaker and a deck that is read alone are two different a
 
 | For | Load |
 |---|---|
-| Type sizing, pairing, hierarchy | `typography` |
-| Palette, contrast, colour-vision safety | `colour` |
-| Composition within a slide | `layout` |
-| Any chart or data graphic | `dataviz` |
+| Type sizing, pairing, hierarchy | `designing-typography` |
+| Palette, contrast, colour-vision safety | `deriving-colour-palettes` |
+| Composition within a slide | `designing-page-layouts` |
+| Any chart or data graphic | `visualising-data` |
 
 This skill owns the argument, the sequence, and the projection medium.
 

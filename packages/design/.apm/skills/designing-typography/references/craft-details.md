@@ -69,7 +69,7 @@ Balance headings across their lines rather than leaving a single trailing word.
 | Legal and caption | 12px | 12px plus opened tracking |
 
 - **Use relative units** so a reader's own size preference still applies. A fixed pixel size overrides an accessibility setting the reader deliberately chose.
-- **Contrast belongs to `colour`** — but note that thin weights and small sizes need *more* contrast than the nominal floor, because the measured ratio assumes solid strokes.
+- **Contrast belongs to `deriving-colour-palettes`** — but note that thin weights and small sizes need *more* contrast than the nominal floor, because the measured ratio assumes solid strokes.
 - **Dyslexia:** avoid justified setting, prefer faces with distinguishable letterforms (`a`/`α`, `l`/`1`/`I`, `rn`/`m`), and give generous leading and paragraph spacing. These help every reader, so they are not a special mode.
 - **Never underline text that is not a link** on screen. The underline is a learned affordance and borrowing it for emphasis costs the reader a wasted click.
 

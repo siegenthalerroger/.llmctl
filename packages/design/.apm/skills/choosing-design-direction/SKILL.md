@@ -1,6 +1,6 @@
 ---
-name: "design-direction"
-description: "Sets the visual direction for design work, deriving palette, type and layout register from the subject, audience and medium instead of a house default, and screens the result for generic AI-looking tells. Use before producing a page, deck, document, chart, layout or identity, and whenever output is called generic, templated or AI-looking; it settles which of the layout, typography, colour, identity, dataviz and presentation skills applies. Not for the craft of any one of those — use that skill."
+name: "choosing-design-direction"
+description: "Sets the visual direction for design work, deriving palette, type and layout register from the subject, audience and medium instead of a house default, and screens the result for generic AI-looking tells. Use before producing a page, deck, document, chart, layout or identity, and whenever output is called generic, templated or AI-looking; it settles which of the designing-page-layouts, designing-typography, deriving-colour-palettes, designing-visual-identities, visualising-data and building-presentations skills applies. Not for the craft of any one of those — use that skill."
 metadata:
   provenance:
     adaptedFrom:
@@ -60,9 +60,9 @@ Before building, commit the direction to specifics:
 
 | Commit to | Concretely | Domain skill |
 |---|---|---|
-| Palette | 4–6 values with a stated role for each, and what the neutrals are biased toward | `colour` |
-| Type | A face per role (display, body, plus a utility face where data or captions need one) and the scale | `typography` |
-| Structure | The layout or sequencing concept, in one or two sentences | `layout` / `presentation` |
+| Palette | 4–6 values with a stated role for each, and what the neutrals are biased toward | `deriving-colour-palettes` |
+| Type | A face per role (display, body, plus a utility face where data or captions need one) and the scale | `designing-typography` |
+| Structure | The layout or sequencing concept, in one or two sentences | `designing-page-layouts` / `building-presentations` |
 
 If you cannot state the direction that concretely, you do not have one yet. Keep this to a few lines — it is a means, not a deliverable.
 
@@ -90,11 +90,11 @@ After building, check the result against the brief you wrote, not against a gene
 
 | Working on | Leads | Also load |
 |---|---|---|
-| Web page, app screen, document layout | `layout` | `typography`, `colour` |
-| Slide deck, or anything projected | `presentation` | `typography`, `colour` |
-| Chart, diagram, dashboard, infographic | `dataviz` — [which one](#two-skills-can-answer-to-dataviz) | `colour` |
-| Logo, mark, brand system | `identity` | `typography`, `colour` |
-| Print or editorial | `layout` | `typography`, `colour` |
+| Web page, app screen, document layout | `designing-page-layouts` | `designing-typography`, `deriving-colour-palettes` |
+| Slide deck, or anything projected | `building-presentations` | `designing-typography`, `deriving-colour-palettes` |
+| Chart, diagram, dashboard, infographic | `visualising-data` — [which one](#two-skills-can-answer-to-charts) | `deriving-colour-palettes` |
+| Logo, mark, brand system | `designing-visual-identities` | `designing-typography`, `deriving-colour-palettes` |
+| Print or editorial | `designing-page-layouts` | `designing-typography`, `deriving-colour-palettes` |
 
 ### When the harness ships its own design skill
 
@@ -102,9 +102,9 @@ Some harnesses load design skills of their own alongside this package's, and the
 
 **A built-in artifact, page or document design skill.** It owns its runtime and you follow it there without argument: content-security limits, how fonts must be embedded, how themes are switched, what the renderer supports. It does **not** replace the brief. Run [Establish the brief](#establish-the-brief) and [Derive, don't default](#derive-dont-default) once, then feed that output into its plan step rather than starting a second, parallel direction — two design plans for one artefact is how a page ends up half-derived and half-default. Where its list of AI tells is shorter than [references/ai-tells.md](./references/ai-tells.md), the longer list stands; they agree on the underlying failures.
 
-### Two skills can answer to `dataviz`
+### Two skills can answer to charts
 
-This package depends on a `dataviz` skill, and some harnesses ship one of their own under the same name. **Identify by content, never by name** — the name may resolve to either, or the harness may namespace them, and which one you get is not something to assume.
+This package's `visualising-data` skill can sit beside a harness's own chart skill (Claude Code bundles `dataviz`). **Identify by content, never by name** — the names differ, but a harness can load its own version of either, so the content decides which one applies.
 
 | | Recognise it by | It leads for |
 |---|---|---|
@@ -115,7 +115,7 @@ Then apply whichever case you are in:
 
 - **Only one is visible.** Use it, whichever it is. Its guidance is sound in its own domain and the gaps are covered below — this is not a problem to work around.
 - **Both are visible.** Read each one's opening lines, match them against the table, and let **the medium** pick the leader. Where they contradict directly — legends versus direct labelling, whether a pie chart is admissible, bar geometry, shading nominal categories, how far apart series colours must sit — the medium decides outright, per the rule above.
-- **Either way, `colour` covers what neither does.** The editorial skill has no categorical/sequential/diverging vocabulary and no colour-vision-deficiency method; the product one is absent outside its own harness. Load `colour` for encoding choice and colour-vision safety regardless of medium, and follow the leader's accessibility floors where they are stricter.
+- **Either way, `deriving-colour-palettes` covers what neither does.** The editorial skill has no categorical/sequential/diverging vocabulary and no colour-vision-deficiency method; the product one is absent outside its own harness. Load `deriving-colour-palettes` for encoding choice and colour-vision safety regardless of medium, and follow the leader's accessibility floors where they are stricter.
 
 ## Gotchas
 

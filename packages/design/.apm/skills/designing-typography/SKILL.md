@@ -1,6 +1,6 @@
 ---
-name: "typography"
-description: "Sets type by deriving the scale, measure, leading and pairing from the medium, reading distance and content instead of a default face or ratio. Use before choosing a typeface or font, building a type scale, deciding line length or line height, or diagnosing why text feels wrong — in print, on screen, in interfaces and projected. Not for colour — use colour; not for grids — use layout."
+name: "designing-typography"
+description: "Sets type by deriving the scale, measure, leading and pairing from the medium, reading distance and content instead of a default face or ratio. Use before choosing a typeface or font, building a type scale, deciding line length or line height, or diagnosing why text feels wrong — in print, on screen, in interfaces and projected. Not for colour — use deriving-colour-palettes; not for grids — use designing-page-layouts."
 metadata:
   provenance:
     adaptedFrom:
@@ -18,7 +18,7 @@ metadata:
 
 Typography exists to serve the content. Structure — hierarchy, rhythm, the relationships between sizes — matters more than which typeface carries it, and it is decided first.
 
-Get the audience, medium and register from `design-direction` before choosing anything here.
+Get the audience, medium and register from `choosing-design-direction` before choosing anything here.
 
 ## Five foundations
 
@@ -121,7 +121,7 @@ A face that answers those is a better choice than a face that is fashionable.
 
 **Restraint:** two families at most, and often one family across several weights is enough. Weight contrast within a single well-built family substitutes for pairing entirely. When pairing, pair for contrast and match x-heights so the two sit together at the same optical size.
 
-**Do not reach for the default.** The faces that appear in AI output by reflex — see `design-direction`'s tell inventory — are chosen for safety, not fit. Where the project already has a typeface, that decision is made; match it.
+**Do not reach for the default.** The faces that appear in AI output by reflex — see `choosing-design-direction`'s tell inventory — are chosen for safety, not fit. Where the project already has a typeface, that decision is made; match it.
 
 ## Hierarchy
 
@@ -138,7 +138,7 @@ The same type at the same size is correct on a page, small on a screen at arm's 
 - **Screen:** rendering, hinting and available weights vary by platform; verify rather than assume. Use relative units so a reader's own size preference still works, and scale continuously with `clamp()` rather than stepping at breakpoints — see [references/web-typography.md](./references/web-typography.md).
 - **Dark grounds make type look heavier.** Reduce weight a step on dark backgrounds, and avoid pure white on pure black — the halation makes it vibrate. Off-white on near-black reads better at the same measured contrast.
 - **Print:** the physical page sets the baseline. Justified setting requires hyphenation; without it, expect rivers.
-- **Projection:** sizing follows from room depth. `presentation` owns this.
+- **Projection:** sizing follows from room depth. `building-presentations` owns this.
 
 ## Gotchas
 
@@ -146,7 +146,7 @@ The same type at the same size is correct on a page, small on a screen at arm's 
 - **Never letterspace lowercase at reading size or larger.** It is the most common and most visible amateur tell, and no amount of it fixes a face that is wrong for the job. Below reading size is the one exception, and it is compensation rather than styling.
 - **Justified text on screen is a defect** — but not for the reason usually given. `hyphens: auto` has been supported for years; the problem is that browsers break lines greedily, one at a time, with no lookahead and no way to hand-fix a bad break across every viewport width. The rivers cannot be removed. Set ragged-right.
 - **Centred body text has no left edge to return to.** Centring is for short display lines only.
-- **Do not fix contrast failures with weight.** Thin light-grey text made bold is still low contrast. Fix the contrast — see `colour`.
+- **Do not fix contrast failures with weight.** Thin light-grey text made bold is still low contrast. Fix the contrast — see `deriving-colour-palettes`.
 
 ## Verification
 
