@@ -1,8 +1,19 @@
 # LSP Server Configuration Reference
 
-**Contents:** [Config Matrix](#config-matrix) · [APM Source Form (`apm.yml`)](#apm-source-form-apmyml) · [APM Target Behaviour (1.0.0)](#apm-target-behaviour-100) · [Field Mapping per APM Target](#field-mapping-per-apm-target) · [Native Form: Claude Code](#native-form-claude-code) · [Native Form: Copilot CLI](#native-form-copilot-cli) · [Bundle Route](#bundle-route) · [Runtime Behaviour](#runtime-behaviour)
+**Contents:** [What the Agent Gains](#what-the-agent-gains) · [Config Matrix](#config-matrix) · [APM Source Form (`apm.yml`)](#apm-source-form-apmyml) · [APM Target Behaviour (1.0.0)](#apm-target-behaviour-100) · [Field Mapping per APM Target](#field-mapping-per-apm-target) · [Native Form: Claude Code](#native-form-claude-code) · [Native Form: Copilot CLI](#native-form-copilot-cli) · [Bundle Route](#bundle-route) · [Runtime Behaviour](#runtime-behaviour)
 
 Reference for Language Server Protocol (LSP) servers that a harness starts so the agent gets code intelligence (diagnostics, definitions, references). An LSP entry makes the harness execute a local binary, so treat it as harness config, the same as an MCP server: review the command, and do not put secrets in `env`. For the decision criteria see [SKILL.md](../SKILL.md).
+
+## What the Agent Gains
+
+Declare a server only for what the harness passes on to the agent:
+
+| Harness | Gains | Limits | Source |
+|---|---|---|---|
+| Claude Code | Errors and warnings from the server after each edit or write of a file it handles, without a build step. An `LSP` tool the agent calls to jump to a definition, find references, get type information at a position, list a file's symbols, search a symbol by name across the workspace, find implementations and trace call hierarchies | The tool is read-only, so it renames nothing. It stays inactive until a plugin supplies a server, and in cloud sessions | [code-intelligence](https://code.claude.com/docs/en/plugins/code-intelligence.md#see-what-claude-gains); [tools-reference](https://code.claude.com/docs/en/tools-reference.md#lsp-tool-behavior) |
+| Copilot CLI | Navigating definitions, finding references and renaming symbols | The page names no tool and does not mention diagnostics or hover | [Add LSP servers](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/add-lsp-servers) |
+
+No vendor page says when the agent chooses the server over text search.
 
 ## Config Matrix
 
