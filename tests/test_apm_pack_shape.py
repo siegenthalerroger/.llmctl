@@ -24,6 +24,7 @@ class ShapeTest(unittest.TestCase):
 
     def test_optional_root_entries_are_accepted(self) -> None:
         write(self.bundle, ".mcp.json", "{}")
+        write(self.bundle, ".lsp.json", "{}")
         write(self.bundle, "hooks.json", "{}")
         write(self.bundle, "hooks/scripts/x.py")
         write(self.bundle, "commands/go.md")
