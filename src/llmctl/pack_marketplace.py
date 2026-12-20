@@ -634,7 +634,12 @@ class Packer:
     log: Callable = print
 
     def pack(self, package: workspace.Package, version: str, category: str) -> Path:
-        """Export, stamp, install, audit, pack and finish one bundle."""
+        """Export, stamp, install, audit, pack and finish one bundle in scratch.
+
+        The bundle is returned, not written to `plugins_dir`: `swap_bundle` puts it
+        there once every bundle of the pack has been built, so a failure leaves the
+        marketplace as it was.
+        """
         export = self.scratch / package.directory
         export_package(self.root, package.directory, export)
         stamp_version(export / "apm.yml", version)
@@ -646,7 +651,6 @@ class Packer:
                 "(update.py produces it) before packing"
             )
 
-        bundle_dir = self.plugins_dir / bundle_dir_name(package.name)
         packed = self.scratch / f"{package.directory}.packed"
         shutil.rmtree(packed, ignore_errors=True)
 
@@ -658,9 +662,9 @@ class Packer:
         apm_output = packed / apm_output_name(package.name, version)
         if not apm_output.is_dir():
             raise PackError(f"{package.name}: apm pack did not produce {apm_output}")
-        if bundle_dir.exists():
-            shutil.rmtree(bundle_dir)
-        self.plugins_dir.mkdir(parents=True, exist_ok=True)
+        bundle_dir = staged_bundle_dir(self.scratch, package)
+        shutil.rmtree(bundle_dir.parent, ignore_errors=True)
+        bundle_dir.parent.mkdir(parents=True)
         shutil.move(str(apm_output), str(bundle_dir))
         shutil.rmtree(packed, ignore_errors=True)
 
@@ -700,6 +704,24 @@ class Packer:
         except harness_layout.LayoutError as error:
             raise PackError(str(error)) from error
         return bundle_dir
+
+
+def staged_bundle_dir(scratch: Path, package: workspace.Package) -> Path:
+    """Where a bundle is built before it replaces the live one.
+
+    The bundle keeps its stable name under a folder of its own, so every message
+    and path derived from the directory's name matches the live bundle's.
+    """
+    return scratch / f"{package.directory}.staged" / bundle_dir_name(package.name)
+
+
+def swap_bundle(built: Path, live: Path) -> None:
+    """Replace the live bundle with the one built in scratch, and clear its staging folder."""
+    if live.exists():
+        shutil.rmtree(live)
+    live.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(built), str(live))
+    shutil.rmtree(built.parent, ignore_errors=True)
 
 
 # --- The marketplace tree --------------------------------------------------
@@ -989,7 +1011,7 @@ def pack_all(
     )
     marketplace.mkdir(parents=True, exist_ok=True)
 
-    packed, kept = [], []
+    packed, kept, built = [], [], []
     for package in inputs.packages:
         version = versions[package.name]
         bundle = bundle_dir_name(package.name)
@@ -997,8 +1019,11 @@ def pack_all(
             kept.append(bundle)
             continue
         log(f"[pack] {package.name} {version}")
-        packer.pack(package, version, categories[package.name])
+        built.append((bundle, packer.pack(package, version, categories[package.name])))
         packed.append(bundle)
+    # Only now does the live tree change: a bundle that failed above left it as it was.
+    for bundle, staged in built:
+        swap_bundle(staged, packer.plugins_dir / bundle)
 
     emit_catalogue(inputs.catalogue, marketplace, entries, versions)
     copy_marketplace_files(root, marketplace)
