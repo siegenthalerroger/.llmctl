@@ -604,6 +604,24 @@ def bundle_is_current(plugins_dir: Path, name: str, version: str) -> bool:
     return packed_version(plugins_dir / bundle_dir_name(name)) == version
 
 
+def will_pack(plugins_dir: Path, name: str, version: str, repack: set[str]) -> bool:
+    """Whether a pack builds `name` afresh: it is asked for, or its bundle is not current.
+
+    The one decision both the preview and the pack read, so they cannot disagree.
+    """
+    return name in repack or not bundle_is_current(plugins_dir, name, version)
+
+
+def pack_plan(
+    plugins_dir: Path, versions: dict[str, str], repack: set[str]
+) -> list[tuple[str, str, str]]:
+    """(state, name, version) per package in `versions` order: "pack" or "keep"."""
+    return [
+        ("pack" if will_pack(plugins_dir, name, version, repack) else "keep", name, version)
+        for name, version in versions.items()
+    ]
+
+
 @dataclass(frozen=True, kw_only=True)
 class Packer:
     """The parts of a pack run that are the same for every package."""
@@ -975,9 +993,7 @@ def pack_all(
     for package in inputs.packages:
         version = versions[package.name]
         bundle = bundle_dir_name(package.name)
-        if package.name not in repack and bundle_is_current(
-            packer.plugins_dir, package.name, version
-        ):
+        if not will_pack(packer.plugins_dir, package.name, version, repack):
             kept.append(bundle)
             continue
         log(f"[pack] {package.name} {version}")
@@ -1129,9 +1145,8 @@ def main(
             if package:
                 repack = {p.name for p in workspace.select(ws, package)}
             if dry_run:
-                for name in sorted(versions):
-                    state = "pack" if name in repack else "keep"
-                    print(f"[{state}] {name} {versions[name]}")
+                for state, name, version in pack_plan(marketplace / "plugins", versions, repack):
+                    print(f"[{state}] {name} {version}")
                 print("\n[dry-run] no files written")
                 return
             releases, pi_sections = preview_changelogs(ws, root, plans)
