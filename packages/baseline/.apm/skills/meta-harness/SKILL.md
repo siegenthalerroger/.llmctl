@@ -23,6 +23,7 @@ metadata:
       # LSP servers — .lsp.json, lspServers, Copilot lsp.json, apm.yml dependencies.lsp
       - "https://code.claude.com/docs/en/plugins-reference"
       - "https://code.claude.com/docs/en/plugins/code-intelligence"
+      - "https://code.claude.com/docs/en/tools-reference"
       - "https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/add-lsp-servers"
       # Plugins — plugin.json, bundle layout
       - "https://code.claude.com/docs/en/plugins/overview"
