@@ -32,6 +32,7 @@ GOLDEN = Path(__file__).parent / "golden" / "marketplace"
 NAME, VERSION = "llmctl-demo", "2026.12.1"
 BUNDLE = pack_marketplace.bundle_dir_name(NAME)
 APM_OUTPUT = pack_marketplace.apm_output_name(NAME, VERSION)
+NEXT = "2026.12.2"
 
 MANIFEST = """\
 name: llmctl-demo
@@ -85,12 +86,22 @@ CANNED_BUNDLE = {
 }
 
 
-def fake_run(args: list[str], cwd: Path | str) -> None:
-    """Stand in for `apm pack -o <dir>`; any other command is a new dependency of the test."""
-    if args[:3] != ["apm", "pack", "-o"]:
-        raise AssertionError(f"unexpected command in {cwd}: {args}")
-    for rel, text in CANNED_BUNDLE.items():
-        write(Path(args[3]) / APM_OUTPUT, rel, text)
+def canned_run(version: str) -> Callable[[list[str], Path | str], None]:
+    """A stand-in `apm pack -o <dir>` that writes the canned bundle under `version`'s folder.
+
+    Any other command is a new dependency of the test, so it fails loudly.
+    """
+
+    def run(args: list[str], cwd: Path | str) -> None:
+        if args[:3] != ["apm", "pack", "-o"]:
+            raise AssertionError(f"unexpected command in {cwd}: {args}")
+        for rel, text in CANNED_BUNDLE.items():
+            write(Path(args[3]) / pack_marketplace.apm_output_name(NAME, version), rel, text)
+
+    return run
+
+
+fake_run = canned_run(VERSION)
 
 
 def make_workspace(root: Path) -> workspace.Package:
@@ -113,7 +124,9 @@ def tree(top: Path) -> dict[str, str]:
     }
 
 
-def pack(tmp: Path, run: Callable[[list[str], Path | str], None]) -> list[str]:
+def pack(
+    tmp: Path, run: Callable[[list[str], Path | str], None], version: str = VERSION
+) -> list[str]:
     """Pack the one package into tmp/marketplace with `run` as `apm pack`; return the log."""
     package = make_workspace(tmp / "ws")
     logged: list[str] = []
@@ -130,7 +143,8 @@ def pack(tmp: Path, run: Callable[[list[str], Path | str], None]) -> list[str]:
         mock.patch.object(pack_marketplace, "audit_export"),
         mock.patch.object(pack_marketplace, "run", side_effect=run),
     ):
-        packer.pack(package, VERSION, "Development")
+        built = packer.pack(package, version, "Development")
+    pack_marketplace.swap_bundle(built, tmp / "marketplace" / "plugins" / BUNDLE)
     return logged
 
 
@@ -163,6 +177,22 @@ class GoldenBundleTest(unittest.TestCase):
 
 
 class ShapeChangeTest(unittest.TestCase):
+    def test_a_failed_replacement_leaves_the_live_bundle_as_it_was(self) -> None:
+        def moved_manifest(args: list[str], cwd: Path | str) -> None:
+            canned_run(NEXT)(args, cwd)
+            bundle = Path(args[3]) / pack_marketplace.apm_output_name(NAME, NEXT)
+            write(bundle, ".agent-plugin/plugin.json", (bundle / "plugin.json").read_text())
+            (bundle / "plugin.json").unlink()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pack(root, fake_run)
+            live = tree(root / "marketplace" / "plugins")
+            self.assertTrue(live[f"{BUNDLE}/.claude-plugin/plugin.json"])
+            with self.assertRaises(pack_marketplace.PackError):
+                pack(root, moved_manifest, version=NEXT)
+            self.assertEqual(tree(root / "marketplace" / "plugins"), live)
+
     def test_a_changed_apm_layout_stops_the_pack_and_says_what_to_do(self) -> None:
         def moved_manifest(args: list[str], cwd: Path | str) -> None:
             fake_run(args, cwd)
