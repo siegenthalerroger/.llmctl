@@ -148,6 +148,14 @@ class PiChangelogTest(unittest.TestCase):
         self.assertEqual(sections[0].version, "2026.3.1")
         self.assertEqual([r.version for r in sections[0].releases], ["2026.3.1"])
 
+    def test_releases_made_in_one_run_share_the_section_of_their_highest_version(self) -> None:
+        pending = {
+            "a": changelog.Entry("a", "2026.3.1", "2026-03-01", ""),
+            "b": changelog.Entry("b", "2026.1.3", "2026-03-01", ""),
+        }
+        shape = [(s.version, [r.name for r in s.releases]) for s in self.sections(pending=pending)]
+        self.assertEqual(shape[0], ("2026.3.1", ["a", "b"]))
+
     def test_a_pending_release_below_the_version_joins_the_current_section(self) -> None:
         pending = {"b": changelog.Entry("b", "2026.1.3", "2026-03-01", "B 2026.1.3")}
         sections = self.sections(pending=pending)
