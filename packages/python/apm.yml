@@ -21,3 +21,13 @@ dependencies:
     # governs how the source reads and `python-scripts` governs the single-file form.
     - trailofbits/skills/plugins/modern-python/skills/modern-python#123037ec8aed26f0d86327cc39137ee5043e5deb
   mcp: []
+  # ty is the type checker this package standardises on. `uvx` fetches it on the
+  # first start, so uv is the only prerequisite. ruff is left out: the ruff
+  # format hook already covers it, and a second server claiming `.py` is unresolved.
+  lsp:
+    - name: ty
+      command: uvx
+      args: ["ty", "server"]
+      extensionToLanguage:
+        ".py": python
+        ".pyi": python
