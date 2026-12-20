@@ -187,11 +187,15 @@ So `.yaml` must map to `helm` for helm_ls to proxy yaml-language-server. Mapped 
 | (c) same manifest with `# yaml-language-server: $schema=` modeline | `Yamlls: Missing property "selector"` | not run | `Missing property "selector"` |
 | (d) GitHub workflow missing `runs-on` | `Yamlls: Missing property "runs-on"`, schema `GitHub Workflow` | no diagnostic | `Missing property "runs-on"`, schema `GitHub Workflow` |
 | (d) GitHub workflow with a flow-sequence syntax error | `Yamlls: Flow sequence ...`, line 3 | not run | `Flow sequence ...`, line 3 |
+| (e) valid non-chart YAML that contains `{{`: GitHub workflow with `${{ github.sha }}`, PrometheusRule with `{{ $labels.instance }}`, Ansible play with `{{ var \| upper }}` and `{% if %}` | no diagnostic | not run | no diagnostic |
+| (e) valid `kustomization.yaml`, Compose file, multi-document manifest | no diagnostic; hover on `resources` returns the kustomization schema text | not run | no diagnostic; same hover |
+| (f) `values.yaml` in a chart | hover names the schema helm-ls generates from the chart's values; references on a key list the templates that use it; go-to-definition from `.Values.x` in a template lands on the key | not run | no hover, no references |
 
 Notes on the table:
 
 - Without yaml-language-server on PATH, helm_ls starts and a chart template gets no diagnostics. With only `npx` on PATH, the result is the same.
 - helm_ls's own parse error for a broken values file lands on line 1, yaml-language-server's on line 2. The ID does not change this.
+- In a YAML file outside a chart, completion offers Go template snippets (`{{- /* */ -}}` and the like) that do not belong there. That is the one thing helm_ls adds to a non-chart file; it reports no false diagnostic on any format in the table.
 - A plain manifest gets no schema from either server unless it carries a modeline. helm_ls's default `kubernetes = "templates/**"` mapping applies to files under a `templates/` directory, which the plain manifest is not.
 - helm-ls's README (read from `master`, not v0.5.5) calls the yaml-language-server integration experimental and notes that broken template syntax, such as while typing, shows as yaml-language-server errors.
 
