@@ -16,6 +16,7 @@ Plugins spec section 8). What a bundle holds, who reads it and what writes it:
     ├── skills/<prompt>/            every harness but Claude      write_prompt_skills
     ├── com.github.copilot/         Copilot only
     │   ├── agents/*.agent.md                                     write_copilot_agents
+    │   ├── lsp.json                                              write_lsp_servers
     │   ├── rules/                                                copy_copilot_rules
     │   └── hooks/hooks.json                                      write_copilot_hooks
     └── com.openai/agents/*.toml    Codex (not yet: #18988)       write_codex_agents
@@ -66,6 +67,7 @@ __all__ = [
     "write_copilot_hooks",
     "write_harness_components",
     "write_json",
+    "write_lsp_servers",
     "write_prompt_skills",
 ]
 
@@ -81,7 +83,10 @@ __all__ = [
 #   2  the root manifest declares the bundle's hooks for Codex; each prompt is
 #      also a user-invoked skill, and com.github.copilot/commands/ is gone;
 #      the Claude manifest carries MCP secrets as sensitive userConfig
-LAYOUT = 2
+#   3  the Claude manifest declares the bundle's language servers inline, where
+#      `.lsp.json` at the root is gone; Copilot CLI reads its own namespace's
+#      `lsp.json`, since the root plugin.json declares the Agent Plugins 1.0 schema
+LAYOUT = 3
 
 AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 AGENT_PLUGINS_MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
@@ -427,6 +432,56 @@ def write_claude_mcp_secrets(bundle_dir: Path, sources: Sequence[Mapping[str, An
     manifest["userConfig"] = options
     manifest["mcpServers"] = servers
     write_json(bundle_dir / ".claude-plugin" / "plugin.json", manifest)
+
+
+# --- Language servers ------------------------------------------------------
+
+
+def copilot_lsp_server(name: str, config: Mapping[str, Any]) -> dict[str, Any]:
+    """One `lsp.json` server in Copilot CLI's shape, from an APM `.lsp.json` entry."""
+    for key in ("command", "extensionToLanguage"):
+        if not config.get(key):
+            raise LayoutError(f"language server {name!r} has no `{key}`")
+    server: dict[str, Any] = {
+        "command": config["command"],
+        "fileExtensions": config["extensionToLanguage"],
+    }
+    for key in ("args", "env", "initializationOptions"):
+        if config.get(key):
+            server[key] = config[key]
+    return server
+
+
+def write_lsp_servers(bundle_dir: Path) -> None:
+    """Move APM's root `.lsp.json` into the Claude manifest and write Copilot's `lsp.json`.
+
+    Claude Code reads `lspServers` inline from plugin.json, where its validator
+    checks every key. Copilot reads only `com.github.copilot/lsp.json` once the
+    root plugin.json declares the Agent Plugins schema, and it warns about a root
+    `.lsp.json` it cannot read, so the Claude file goes.
+    """
+    source = bundle_dir / ".lsp.json"
+    if not source.is_file():
+        return
+    with source.open(encoding="utf-8") as handle:
+        servers = json.load(handle) or {}
+    source.unlink()
+    manifest = read_claude_manifest(bundle_dir)
+    if "lspServers" in manifest:
+        raise LayoutError(
+            f"{bundle_dir.name}: the Claude manifest already declares lspServers; "
+            "the packer cannot move APM's .lsp.json beside them"
+        )
+    manifest["lspServers"] = servers
+    write_json(bundle_dir / ".claude-plugin" / "plugin.json", manifest)
+    write_json(
+        bundle_dir / COPILOT_NAMESPACE / "lsp.json",
+        {
+            "lspServers": {
+                name: copilot_lsp_server(name, config) for name, config in servers.items()
+            },
+        },
+    )
 
 
 # --- Agents ----------------------------------------------------------------
@@ -827,6 +882,7 @@ def write_harness_components(
     )
     write_agent_plugin_mcp(bundle_dir)
     write_claude_mcp_secrets(bundle_dir, mcp_sources)
+    write_lsp_servers(bundle_dir)
     write_copilot_agents(bundle_dir, agents, owners, log=log)
     copy_copilot_rules(bundle_dir)
     write_copilot_hooks(bundle_dir, base)

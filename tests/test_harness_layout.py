@@ -264,6 +264,66 @@ class BundleTest(unittest.TestCase):
         self.assertIn(f"{out.name}: bad.agent.md", str(caught.exception))
 
 
+LSP_SERVERS = {
+    "ty": {
+        "command": "uvx",
+        "args": ["ty", "server"],
+        "extensionToLanguage": {".py": "python", ".pyi": "python"},
+    }
+}
+
+
+class LanguageServerTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def apm_bundle(self, servers: dict) -> Path:
+        out = bundle(self.root)
+        write(out, ".lsp.json", json.dumps(servers))
+        return out
+
+    def test_claude_reads_the_servers_inline_and_the_root_file_goes(self) -> None:
+        out = self.apm_bundle(LSP_SERVERS)
+        hl.write_lsp_servers(out)
+        self.assertFalse((out / ".lsp.json").exists())
+        self.assertEqual(load(out / ".claude-plugin" / "plugin.json")["lspServers"], LSP_SERVERS)
+
+    def test_copilot_gets_its_own_shape_under_its_namespace(self) -> None:
+        out = self.apm_bundle(LSP_SERVERS)
+        hl.write_lsp_servers(out)
+        self.assertEqual(
+            load(out / "com.github.copilot" / "lsp.json"),
+            {
+                "lspServers": {
+                    "ty": {
+                        "command": "uvx",
+                        "args": ["ty", "server"],
+                        "fileExtensions": {".py": "python", ".pyi": "python"},
+                    }
+                }
+            },
+        )
+
+    def test_a_bundle_without_servers_gets_no_lsp_files(self) -> None:
+        out = bundle(self.root)
+        hl.write_lsp_servers(out)
+        self.assertFalse((out / "com.github.copilot" / "lsp.json").exists())
+        self.assertNotIn("lspServers", load(out / ".claude-plugin" / "plugin.json"))
+
+    def test_a_server_without_its_command_stops_the_pack(self) -> None:
+        out = self.apm_bundle({"ty": {"extensionToLanguage": {".py": "python"}}})
+        with self.assertRaisesRegex(hl.LayoutError, "language server 'ty' has no `command`"):
+            hl.write_lsp_servers(out)
+
+    def test_a_manifest_that_already_declares_servers_stops_the_pack(self) -> None:
+        out = self.apm_bundle(LSP_SERVERS)
+        manifest = load(out / ".claude-plugin" / "plugin.json")
+        manifest["lspServers"] = {}
+        write(out, ".claude-plugin/plugin.json", json.dumps(manifest))
+        with self.assertRaisesRegex(hl.LayoutError, "already declares lspServers"):
+            hl.write_lsp_servers(out)
+
+
 class PromptSkillTest(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))

@@ -28,7 +28,7 @@ __all__ = [
 
 REQUIRED_ROOT_FILES = frozenset({"plugin.json", "apm.lock.yaml"})
 # Present only when the package has the matching content.
-OPTIONAL_ROOT = frozenset({".claude-plugin", ".mcp.json", "hooks.json", "hooks"})
+OPTIONAL_ROOT = frozenset({".claude-plugin", ".mcp.json", ".lsp.json", "hooks.json", "hooks"})
 # Flat directories of one file suffix each; `skills` holds one directory per skill.
 COMPONENT_DIRS = {
     "agents": ".agent.md",
