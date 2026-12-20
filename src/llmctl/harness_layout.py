@@ -89,6 +89,34 @@ __all__ = [
 #   4  bundles at stable plugins/<name>/ instead of plugins/<name>-<version>/
 LAYOUT = 4
 
+# What a user or consumer must edit once a layout is released, keyed by the layout
+# that made the edit necessary. A package re-released for layouts after its last tag
+# carries every note in that range in its release notes, so the changelogs say what
+# to do as well as that the content did not change.
+LAYOUT_NOTES: dict[int, str] = {
+    4: (
+        "**Migration.** Bundles moved from `plugins/<name>-<version>/` to `plugins/<name>/`, "
+        "and nothing else about them changed. Each path that named the versioned folder "
+        "needs one edit:\n\n"
+        "- **Pi.** In `~/.pi/agent/settings.json`, change each `plugins/<name>-*/**` pattern "
+        "to `plugins/<name>/**`, and each exclusion `!plugins/<name>-<version>/…` to "
+        "`!plugins/<name>/…`. An exclusion that still names the versioned folder matches "
+        "nothing and silently stops excluding. After you update the filters and the checkout, "
+        "reload or restart Pi once: the extension it loaded before still names the "
+        "versioned folder.\n"
+        "- **Codex.** If you installed with a sparse checkout naming "
+        "`plugins/llmctl-<name>-<version>`, change that entry to `plugins/llmctl-<name>` in "
+        "`[marketplaces.llmctl-marketplace].sparse_paths` in Codex's `config.toml`, keep "
+        "`.agents/plugins`, and run `codex plugin marketplace upgrade`. Without the change "
+        'the upgrade fails with "plugin source path is not a directory", and a retry keeps '
+        "the plugin on its old version.\n"
+        "- **APM.** A consumer `apm.yml` that names a bundle here by "
+        "`plugins/llmctl-<name>-<version>` fails a fresh `apm install` without its lockfile. "
+        "Run `apm update` to accept the rewritten path. A local path dependency needs its path "
+        "edited to `plugins/llmctl-<name>`, then a reinstall."
+    ),
+}
+
 AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 AGENT_PLUGINS_MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
 # The Agent Plugins client namespaces: each client's `extensions` key in the
