@@ -152,6 +152,43 @@ README = """\
 """
 
 
+class PackPlanTest(unittest.TestCase):
+    """The preview and the pack read one decision: keep, or pack afresh."""
+
+    def setUp(self) -> None:
+        self.plugins = Path(self.enterContext(tempfile.TemporaryDirectory())) / "plugins"
+        self.pack("llmctl-current", "2026.12.1")
+        self.pack("llmctl-stale", "2026.11.1")
+        write(self.plugins, "llmctl-old-2026.12.1/.claude-plugin/plugin.json", "{}")
+        self.versions = {
+            "llmctl-current": "2026.12.1",
+            "llmctl-stale": "2026.12.2",
+            "llmctl-old": "2026.12.1",
+        }
+
+    def pack(self, folder: str, version: str) -> None:
+        write(
+            self.plugins,
+            f"{folder}/.claude-plugin/plugin.json",
+            json.dumps({"name": folder, "version": version}),
+        )
+
+    def test_an_unselected_stale_bundle_is_packed_in_the_preview_too(self) -> None:
+        plan = pack_marketplace.pack_plan(self.plugins, self.versions, repack=set())
+        self.assertEqual(
+            plan,
+            [
+                ("keep", "llmctl-current", "2026.12.1"),
+                ("pack", "llmctl-stale", "2026.12.2"),
+                ("pack", "llmctl-old", "2026.12.1"),
+            ],
+        )
+
+    def test_a_selected_bundle_is_packed_even_when_current(self) -> None:
+        plan = pack_marketplace.pack_plan(self.plugins, self.versions, repack={"llmctl-current"})
+        self.assertEqual(plan[0], ("pack", "llmctl-current", "2026.12.1"))
+
+
 class ReadmePluginTableTest(unittest.TestCase):
     def test_a_table_matching_the_catalogue_passes(self) -> None:
         pack_marketplace.check_readme_plugin_table(README, ["llmctl-a", "llmctl-b"])
