@@ -216,9 +216,9 @@ class DoctorTest(_Home):
     def pi_clone(self, entry: object) -> None:
         clone = self.home / ".pi/agent/git/github.com/o/r"
         for name in ("llmctl-baseline", "llmctl-travel"):
-            bundle(clone / f"plugins/{name}-1")
-            write(clone, f"plugins/{name}-1/.claude-plugin/plugin.json", json.dumps({"name": name}))
-            write(clone, f"plugins/{name}-1/skills/s/SKILL.md", "x")
+            bundle(clone / f"plugins/{name}")
+            write(clone, f"plugins/{name}/.claude-plugin/plugin.json", json.dumps({"name": name}))
+            write(clone, f"plugins/{name}/skills/s/SKILL.md", "x")
         extensions = ["./pi/extensions/llmctl-baseline.ts", "./pi/extensions/llmctl-travel.ts"]
         write(clone, "package.json", json.dumps({"pi": {"extensions": extensions}}))
         write(self.home, ".pi/agent/settings.json", json.dumps({"packages": [entry]}))
@@ -233,7 +233,7 @@ class DoctorTest(_Home):
         self.assertEqual(self.pi_rows(), {"llmctl-baseline": expected, "llmctl-travel": expected})
 
     def test_a_pi_filter_selecting_only_travel_leaves_baseline_out(self) -> None:
-        travel = "plugins/llmctl-travel-*/**"
+        travel = "plugins/llmctl-travel/**"
         self.pi_clone(
             {
                 "source": "git:github.com/o/r",
@@ -245,7 +245,7 @@ class DoctorTest(_Home):
         self.assertEqual(list(self.pi_rows()), ["llmctl-travel"])
 
     def test_a_pi_filter_without_extensions_listed_keeps_them_all(self) -> None:
-        travel = "plugins/llmctl-travel-*/**"
+        travel = "plugins/llmctl-travel/**"
         self.pi_clone({"source": "git:github.com/o/r", "skills": [travel], "prompts": []})
         rows = self.pi_rows()
         self.assertEqual(rows["llmctl-baseline"]["always_on"], "extension")  # its extension loads
@@ -263,7 +263,7 @@ class DoctorTest(_Home):
         self.assertEqual(doctor.pi_filter(["b/*", "+a/y"], paths), ["b/x", "a/y"])
 
     def test_pi_delivery_follows_the_package_extensions(self) -> None:
-        pi_bundle = bundle(self.home / "clone/plugins/llmctl-baseline-1")
+        pi_bundle = bundle(self.home / "clone/plugins/llmctl-baseline")
         row = {"plugin": "llmctl-baseline", "path": str(pi_bundle)}
         with_extension = {"extensions": ["pi/extensions/llmctl-baseline.ts"]}
         self.assertEqual(
@@ -598,14 +598,24 @@ class McpAndTrustTest(unittest.TestCase):
         self.assertIn("modified", unchecked[0])
 
 
+def write_bundle(root: Path, name: str, version: str) -> None:
+    """A bundle's Claude manifest, the only place its name and version are written."""
+    write(
+        root,
+        f"plugins/{name}/.claude-plugin/plugin.json",
+        json.dumps({"name": name, "version": version}),
+    )
+
+
 class CodexRolesTest(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        write(self.root, "plugins/a-1.0/com.openai/agents/plan.toml", ROLE_TOML)
+        write_bundle(self.root, "a", "1.0")
+        write(self.root, "plugins/a/com.openai/agents/plan.toml", ROLE_TOML)
         write(self.root, "codex/agents/gone.toml", "stale")
 
     def test_roles_get_a_stable_marked_copy_and_stale_ones_go(self) -> None:
-        stems = install_markers.write_codex_roles(self.root, ["a-1.0"], MARKET)
+        stems = install_markers.write_codex_roles(self.root, ["a"], MARKET)
         self.assertEqual(stems, ["plan"])
         text = (self.root / "codex/agents/plan.toml").read_text(encoding="utf-8")
         match = doctor.ROLE_RE.match(text)
@@ -613,10 +623,19 @@ class CodexRolesTest(unittest.TestCase):
         self.assertIn(f"~/.codex/.tmp/marketplaces/{MARKET}/codex/agents/plan.toml", text)
         self.assertFalse((self.root / "codex/agents/gone.toml").exists())
 
+    def test_a_plugin_whose_name_has_dashes_takes_name_and_version_from_its_manifest(self) -> None:
+        write_bundle(self.root, "llmctl-demo", "2026.12.1")
+        write(self.root, "plugins/llmctl-demo/com.openai/agents/demo.toml", ROLE_TOML)
+        install_markers.write_codex_roles(self.root, ["llmctl-demo"], MARKET)
+        text = (self.root / "codex/agents/demo.toml").read_text(encoding="utf-8")
+        match = doctor.ROLE_RE.match(text)
+        self.assertEqual((match["plugin"], match["version"]), ("llmctl-demo", "2026.12.1"))
+
     def test_two_plugins_with_one_role_name_fail(self) -> None:
-        write(self.root, "plugins/b-1.0/com.openai/agents/plan.toml", ROLE_TOML)
+        write_bundle(self.root, "b", "1.0")
+        write(self.root, "plugins/b/com.openai/agents/plan.toml", ROLE_TOML)
         with self.assertRaisesRegex(ValueError, "both a and b"):
-            install_markers.write_codex_roles(self.root, ["a-1.0", "b-1.0"], MARKET)
+            install_markers.write_codex_roles(self.root, ["a", "b"], MARKET)
 
 
 if __name__ == "__main__":

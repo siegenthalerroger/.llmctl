@@ -15,7 +15,7 @@ from .support import write
 
 def bundle(root: Path, name: str, *, skills: dict[str, str], instructions: dict[str, str]) -> Path:
     """A packed bundle named `name` holding these SKILL.md and instruction texts."""
-    directory = root / f"{name}-0.0.0"
+    directory = root / name
     write(directory, ".claude-plugin/plugin.json", json.dumps({"name": name}))
     for skill, text in skills.items():
         write(directory, f"skills/{skill}/SKILL.md", text)

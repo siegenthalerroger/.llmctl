@@ -15,6 +15,7 @@ CONTRIBUTING.md#releasing.
 
 from __future__ import annotations
 
+import json
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -81,9 +82,9 @@ def unfinished(ws: Path, marketplace: Path, packages: Sequence[Package]) -> list
     an unreachable origin would otherwise read as nothing published.
 
     A tag origin lacks still counts as published when the clone's HEAD holds its
-    bundle and the clone has no such tag either: that is a release cut before the
-    marketplace was tagged, and re-pushing it would make a healthy marketplace
-    look unfinished on every run.
+    bundle at the tag's version and the clone has no such tag either: that is a
+    release cut before the marketplace was tagged, and re-pushing it would make a
+    healthy marketplace look unfinished on every run.
     """
     listing = git(["ls-remote", "--tags", "--refs", "origin"], marketplace)
     published = {line.rpartition("refs/tags/")[2] for line in listing.splitlines()}
@@ -92,12 +93,21 @@ def unfinished(ws: Path, marketplace: Path, packages: Sequence[Package]) -> list
         tag = versionlib.last_tag(ws, package.name)
         if not tag or tag in published:
             continue
-        bundle = pack_marketplace.bundle_dir_name(package.name, versionlib.version_of(tag))
         tagged = bool(git(["tag", "--list", tag], marketplace))
-        bundled = bool(git(["ls-tree", "--name-only", "HEAD", f"plugins/{bundle}"], marketplace))
-        if tagged or not bundled:
+        if tagged or committed_version(package.name, marketplace) != versionlib.version_of(tag):
             found.append(tag)
     return found
+
+
+def committed_version(name: str, marketplace: Path) -> str:
+    """The version HEAD's bundle of `name` declares; "" when HEAD holds no bundle for it."""
+    bundle = pack_marketplace.bundle_dir_name(name)
+    manifest = git(
+        ["show", f"HEAD:plugins/{bundle}/.claude-plugin/plugin.json"], marketplace, check=False
+    )
+    if not manifest:
+        return ""
+    return str(json.loads(manifest).get("version", ""))
 
 
 def commit_of(ws: Path, tag: str) -> str:

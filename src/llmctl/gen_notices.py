@@ -24,8 +24,8 @@ import typer
 from ruamel.yaml import YAML
 
 from . import github as githublib
+from . import install_markers, workspace
 from . import provenance as prov
-from . import workspace
 from .workspace import Log
 
 UNRECORDED = "UNRECORDED"
@@ -159,11 +159,14 @@ def collect(marketplace: str | Path) -> list[dict]:
         return []
     bundles = []
     for child in sorted(plugins.iterdir()):
-        entry, path = child.name, str(child)
+        path = str(child)
         if child.is_dir():
+            name, version = install_markers.bundle_identity(child)
+            # The notices keep the `name-version` heading they have always had, so the
+            # file reads the same from one release to the next.
             bundles.append(
                 {
-                    "name": entry,
+                    "release": f"{name}-{version}",
                     "dir": path,
                     "deps": read_lock_dependencies(path),
                     "files": bundle_provenance(path),
@@ -372,7 +375,7 @@ def render(bundles: list[dict], licenses: dict) -> str:
     for bundle in bundles:
         notices, exceptions = bundle_rows(bundle, licenses, ack)
         if notices or exceptions:
-            bundle_section(w, bundle["name"], notices, exceptions)
+            bundle_section(w, bundle["release"], notices, exceptions)
 
     notice_files_section(w, bundles, licenses)
     acknowledgements_section(w, ack, licenses)

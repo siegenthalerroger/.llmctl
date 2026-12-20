@@ -5,7 +5,7 @@ rest. Client files live under a directory named for the client's namespace
 (`COPILOT_NAMESPACE`, `CODEX_NAMESPACE`), which other clients ignore (Agent
 Plugins spec section 8). What a bundle holds, who reads it and what writes it:
 
-    plugins/<name>-<version>/
+    plugins/<name>/
     ├── .claude-plugin/plugin.json  Claude Code, Desktop, Cowork  APM, moved by relocate_manifest
     ├── .codex-plugin/plugin.json   Codex predating Agent Plugins write_codex_manifest
     ├── plugin.json                 Copilot CLI, current Codex    write_agent_plugin_manifest
@@ -86,7 +86,8 @@ __all__ = [
 #   3  the Claude manifest declares the bundle's language servers inline, where
 #      `.lsp.json` at the root is gone; Copilot CLI reads its own namespace's
 #      `lsp.json`, since the root plugin.json declares the Agent Plugins 1.0 schema
-LAYOUT = 3
+#   4  bundles at stable plugins/<name>/ instead of plugins/<name>-<version>/
+LAYOUT = 4
 
 AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 AGENT_PLUGINS_MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
