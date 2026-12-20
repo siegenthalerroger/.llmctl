@@ -36,20 +36,16 @@ dependencies:
       transport: http
       url: https://knowledge-mcp.global.api.aws
 
-  # Language servers. Helm templates are .yaml files too, so helm_ls takes only
-  # .tpl (helper templates): yaml-language-server owns .yaml and .yml, and a
-  # template file in a chart gets its YAML checks but not Helm's.
+  # Language servers. helm_ls takes the YAML files as well as .tpl: it runs
+  # yaml-language-server on them itself, and it alone understands chart templates.
+  # It starts yaml-language-server by name, so that binary must be on PATH.
   lsp:
-    - name: yaml
-      command: npx
-      args: ["-y", "yaml-language-server", "--stdio"]
-      extensionToLanguage:
-        ".yaml": yaml
-        ".yml": yaml
     - name: helm
       command: helm_ls
       args: ["serve"]
       extensionToLanguage:
+        ".yaml": helm
+        ".yml": helm
         ".tpl": helm
     - name: opentofu
       command: tofu-ls
