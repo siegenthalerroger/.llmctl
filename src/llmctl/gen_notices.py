@@ -143,7 +143,7 @@ def bundle_provenance(bundle_dir: str) -> list[BundleFile]:
         for dirpath, dirnames, filenames in os.walk(top):
             dirnames.sort()
             for name in sorted(filenames):
-                if not name.endswith(".md"):
+                if not prov.is_content(name):
                     continue
                 path = str(Path(dirpath) / name)
                 record = prov.parse(path)
