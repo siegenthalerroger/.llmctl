@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from . import bundle_inputs, workspace
+from . import bundle_inputs, harness_layout, workspace
 from . import commits as commitlib
 from . import versions as versionlib
 from .versions import Forced, LayoutChange, McpServerChanges, Plan
@@ -27,6 +27,7 @@ __all__ = [
     "build",
     "extract_release_notes",
     "group_of",
+    "migration_notes",
     "pull_request_sections",
     "reason_paragraph",
     "tag_plan",
@@ -77,6 +78,8 @@ def build(
     is one pull request, not two lookups.
     """
     lines = [reason_paragraph(plan), ""]
+    for text in migration_notes(plan.layout):
+        lines += [text, ""]
     grouped = {key: [] for key, _ in GROUPS}
     for commit in plan.commits:
         grouped[group_of(commit)].append(commit)
@@ -99,6 +102,17 @@ def build(
             lines.append(text)
             lines.append("")
     return "\n".join(lines).rstrip() + "\n"
+
+
+def migration_notes(layout: LayoutChange | None) -> list[str]:
+    """The steps a user takes for each layout the release moved through, oldest first."""
+    if layout is None:
+        return []
+    return [
+        harness_layout.LAYOUT_NOTES[number].rstrip()
+        for number in range(layout.previous + 1, layout.current + 1)
+        if number in harness_layout.LAYOUT_NOTES
+    ]
 
 
 def reason_paragraph(plan: Plan) -> str:
@@ -180,11 +194,7 @@ def tag_plan(ws: Path, package: Package, tag: str) -> versionlib.Plan:
             previous,
             servers_at=lambda ref: bundle_inputs.mcp_servers_at(ws, ref),
         )
-    layout = None
-    if previous and not commits and changes is None:
-        before, after = versionlib.layout_of(ws, previous), versionlib.layout_of(ws, tag)
-        if before < after:
-            layout = versionlib.LayoutChange(previous=before, current=after)
+    layout = _layout_between(ws, previous, tag) if previous else None
     # A tag that exists was released for some reason; without commits, a server
     # change or a layout change it was a forced one.
     reason = (
@@ -197,7 +207,16 @@ def tag_plan(ws: Path, package: Package, tag: str) -> versionlib.Plan:
         next=versionlib.version_of(tag),
         reason=reason,
         mismatches=[],
+        layout=layout,
     )
+
+
+def _layout_between(ws: Path, previous: str, tag: str) -> versionlib.LayoutChange | None:
+    """The layout change a release made over `previous`, None when the layout did not move."""
+    before, after = versionlib.layout_of(ws, previous), versionlib.layout_of(ws, tag)
+    if before >= after:
+        return None
+    return versionlib.LayoutChange(previous=before, current=after)
 
 
 def _package_at(ws: Path, package: Package, tag: str) -> Package:

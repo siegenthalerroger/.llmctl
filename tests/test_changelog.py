@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from llmctl import changelog, harness_layout, workspace
+from llmctl import changelog, harness_layout, release_notes, workspace
 from llmctl import versions as versionlib
 
 from .support import commit_all, write
@@ -189,3 +189,64 @@ class PiChangelogTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LayoutMigrationNotesTest(unittest.TestCase):
+    """Package `a` was last tagged at layout 3; its release now moves it to layout 4."""
+
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        write(self.root, "packages/a/apm.yml", "name: a\nversion: 0.0.0\n")
+        write(self.root, "apm.marketplace.yml", "name: stable\nmarketplace: {}\n")
+        commit_all(self.root, "2026-01-01T00:00:00Z")
+        message = versionlib.tag_message("a", "2026.1.1").replace(
+            f"{versionlib.LAYOUT_TRAILER}: {harness_layout.LAYOUT}",
+            f"{versionlib.LAYOUT_TRAILER}: {harness_layout.LAYOUT - 1}",
+        )
+        git(self.root, "tag", "-a", "a@2026.1.1", "-m", message)
+
+    def release_entries(self) -> list[changelog.Entry]:
+        (plan,) = versionlib.plan(self.root, ref="HEAD", fetch=False)[0]
+        notes = release_notes.build(plan)
+        return [changelog.Entry("a", plan.next, "2026-12-20", notes)]
+
+    def pi_text(self, entries: list[changelog.Entry]) -> str:
+        section = changelog.PiSection("2026.12.1", "2026-12-20", tuple(entries))
+        return changelog.render_pi([section])
+
+    def test_a_layout_only_release_says_how_to_migrate(self) -> None:
+        text = changelog.render(self.release_entries())
+        self.assertIn("no content change", text)
+        self.assertIn("**Migration.**", text)
+        self.assertIn("`!plugins/<name>-<version>/…` to `!plugins/<name>/…`", text)
+        self.assertIn("reload or restart Pi once", text)
+        self.assertIn("`[marketplaces.llmctl-marketplace].sparse_paths`", text)
+        self.assertIn("`apm update`", text)
+
+    def test_the_pi_changelog_section_carries_the_exclusion_steps(self) -> None:
+        text = self.pi_text(self.release_entries())
+        section = text.split("## 2026.12.1", 1)[1]
+        self.assertIn("### a 2026.12.1", section)
+        self.assertIn("An exclusion that still names the versioned folder", section)
+        self.assertIn("`plugins/<name>-*/**` pattern to `plugins/<name>/**`", section)
+        self.assertEqual(text.count("\n## "), 1)
+
+    def test_a_release_with_commits_still_says_how_to_migrate(self) -> None:
+        write(self.root, "packages/a/x.md", "x")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-qm", "feat(a): add x")
+        text = changelog.render(self.release_entries())
+        self.assertIn("**Migration.**", text)
+        self.assertIn("- feat(a): add x", text)
+
+    def test_a_layout_already_current_adds_no_migration(self) -> None:
+        git(self.root, "tag", "-d", "a@2026.1.1")
+        git(
+            self.root,
+            "tag",
+            "-a",
+            "a@2026.1.1",
+            "-m",
+            versionlib.tag_message("a", "2026.1.1"),
+        )
+        self.assertEqual(versionlib.plan(self.root, ref="HEAD", fetch=False)[0], [])
