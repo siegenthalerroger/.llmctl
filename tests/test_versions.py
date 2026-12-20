@@ -341,6 +341,39 @@ class LayoutChangePlanTest(_TaggedPackages):
         plans = self.change_b(manifest("b", "docs", "other"))
         self.assertIsInstance(plans["b"].reason, versionlib.Commits)
 
+    def test_a_partial_release_plans_every_package_an_old_layout_moves(self) -> None:
+        self.retag("a", layout=harness_layout.LAYOUT - 1)
+        self.retag("c", layout=harness_layout.LAYOUT - 1)
+        plans = self.plans(only=["a"])
+        self.assertEqual(set(plans), {"a", "c"})
+        self.assertEqual(plans["c"].previous, "c@2026.1.1")
+        self.assertNotEqual(plans["c"].next, "2026.1.1")
+        self.assertEqual(plans["c"].layout, plans["a"].layout)
+
+    def test_a_partial_release_leaves_out_a_package_the_layout_does_not_move(self) -> None:
+        self.retag("a", layout=harness_layout.LAYOUT - 1)
+        self.assertEqual(set(self.plans(only=["a"])), {"a"})
+
+    def test_a_partial_release_still_releases_an_unselected_package_with_commits(self) -> None:
+        self.retag("a", layout=harness_layout.LAYOUT - 1)
+        self.retag("c", layout=harness_layout.LAYOUT - 1)
+        write(self.root, "packages/c/apm.yml", manifest("c", "search"))
+        git(self.root, "commit", "-qam", "feat(c): add a server")
+        plans = self.plans(only=["a"])
+        self.assertIsInstance(plans["c"].reason, versionlib.Commits)
+        self.assertEqual(
+            plans["c"].layout,
+            versionlib.LayoutChange(
+                previous=harness_layout.LAYOUT - 1, current=harness_layout.LAYOUT
+            ),
+        )
+
+    def test_a_release_with_commits_still_carries_the_layout_change(self) -> None:
+        self.retag("b", layout=harness_layout.LAYOUT - 1)
+        plans = self.change_b(manifest("b", "docs", "other"))
+        self.assertIsInstance(plans["b"].reason, versionlib.Commits)
+        self.assertEqual(plans["b"].layout.previous, harness_layout.LAYOUT - 1)
+
     def test_a_release_tag_records_the_current_layout(self) -> None:
         self.assertEqual(versionlib.layout_of(self.root, "a@2026.1.1"), harness_layout.LAYOUT)
 
