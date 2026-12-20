@@ -97,5 +97,95 @@ class ChangelogTest(unittest.TestCase):
         self.assertIn("No release has been recorded yet.", changelog.render([]))
 
 
+def tag_on(root: Path, name: str, version: str, notes: str, day: str) -> None:
+    """Tag `name@version` at HEAD, dated `day` (YYYY-MM-DD), with `notes` recorded."""
+    dated = {
+        "GIT_COMMITTER_DATE": f"{day}T00:00:00Z",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@example.com",
+    }
+    with mock.patch.dict(os.environ, dated):
+        workspace.tag(root, f"{name}@{version}", versionlib.tag_message(name, version, notes))
+
+
+class PiChangelogTest(unittest.TestCase):
+    """Releases of `a` and `b`: the Pi package was at 2026.1.1, then 2026.2.1 on Feb 3.
+
+    b's 2026.1.2 on Feb 4 is made while the package is at 2026.2.1, so it belongs to
+    that section rather than moving the package anywhere.
+    """
+
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        write(self.root, "packages/a/apm.yml", "name: a\nversion: 0.0.0\n")
+        write(self.root, "packages/b/apm.yml", "name: b\nversion: 0.0.0\n")
+        commit_all(self.root, "2026-01-01T00:00:00Z")
+        tag_on(self.root, "a", "2026.1.1", "A 2026.1.1", "2026-01-01")
+        tag_on(self.root, "b", "2026.1.1", "B 2026.1.1", "2026-01-05")
+        tag_on(self.root, "a", "2026.2.1", "## Release notes\n\nA 2026.2.1", "2026-02-03")
+        tag_on(self.root, "b", "2026.1.2", "B 2026.1.2", "2026-02-04")
+        self.packages = workspace.packages(self.root, ref="HEAD")
+
+    def sections(self, **kwargs: object) -> list[changelog.PiSection]:
+        return changelog.pi_sections(self.root, self.packages, **kwargs)  # type: ignore[arg-type]
+
+    def test_one_section_per_version_the_package_reached_newest_first(self) -> None:
+        shape = [(s.version, [(r.name, r.version) for r in s.releases]) for s in self.sections()]
+        self.assertEqual(
+            shape,
+            [
+                ("2026.2.1", [("b", "2026.1.2"), ("a", "2026.2.1")]),
+                ("2026.1.1", [("b", "2026.1.1"), ("a", "2026.1.1")]),
+            ],
+        )
+
+    def test_a_section_is_dated_by_the_release_that_reached_its_version(self) -> None:
+        self.assertEqual([s.date for s in self.sections()], ["2026-02-03", "2026-01-01"])
+
+    def test_a_pending_release_that_raises_the_version_starts_a_section(self) -> None:
+        pending = {"a": changelog.Entry("a", "2026.3.1", "2026-03-01", "A 2026.3.1")}
+        sections = self.sections(pending=pending)
+        self.assertEqual(sections[0].version, "2026.3.1")
+        self.assertEqual([r.version for r in sections[0].releases], ["2026.3.1"])
+
+    def test_a_pending_release_below_the_version_joins_the_current_section(self) -> None:
+        pending = {"b": changelog.Entry("b", "2026.1.3", "2026-03-01", "B 2026.1.3")}
+        sections = self.sections(pending=pending)
+        self.assertEqual(sections[0].version, "2026.2.1")
+        self.assertEqual(sections[0].releases[0].version, "2026.1.3")
+
+    def test_the_newest_section_is_the_version_the_package_would_carry(self) -> None:
+        pending = {"a": changelog.Entry("a", "2026.3.1", "2026-03-01", "A 2026.3.1")}
+        latest = {"a": "2026.3.1", "b": "2026.1.2"}
+        newest = max(latest.values(), key=versionlib.version_key)
+        self.assertEqual(self.sections(pending=pending)[0].version, newest)
+
+    def test_the_limit_keeps_the_newest_sections(self) -> None:
+        self.assertEqual([s.version for s in self.sections(limit=1)], ["2026.2.1"])
+
+    def test_notes_come_from_the_tag_and_are_demoted_under_the_plugin(self) -> None:
+        text = changelog.render_pi(self.sections())
+        self.assertIn("## 2026.2.1 (2026-02-03)\n", text)
+        self.assertIn("### a 2026.2.1 (2026-02-03)\n\n#### Release notes\n\nA 2026.2.1\n", text)
+
+    def test_only_the_version_headings_start_with_two_hashes(self) -> None:
+        # Pi splits its changelog on every line starting "## ", so no note may add one.
+        text = changelog.render_pi(self.sections())
+        self.assertEqual(
+            [line for line in text.splitlines() if line.startswith("## ")],
+            ["## 2026.2.1 (2026-02-03)", "## 2026.1.1 (2026-01-01)"],
+        )
+
+    def test_no_release_says_so_in_the_pi_file(self) -> None:
+        self.assertIn("No release has been recorded yet.", changelog.render_pi([]))
+
+    def test_write_pi_creates_the_file_inside_the_pi_directory(self) -> None:
+        marketplace = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        changelog.write_pi(marketplace, self.sections())
+        written = marketplace / changelog.PI_CHANGELOG
+        self.assertEqual(written.read_text(encoding="utf-8"), changelog.render_pi(self.sections()))
+        self.assertEqual(changelog.PI_CHANGELOG, "pi/CHANGELOG.md")
+
+
 if __name__ == "__main__":
     unittest.main()

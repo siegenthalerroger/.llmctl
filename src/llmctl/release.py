@@ -243,6 +243,7 @@ def pack(
                 {p.name for p in plans},
                 scratch=scratch,
                 releases=changelog.history(ws, workspace.packages(root), pending=pending),
+                pi_sections=changelog.pi_sections(ws, workspace.packages(root), pending=pending),
             )
     except pack_marketplace.PackError as exc:
         raise pack_marketplace.PackError(f"{exc}\nNothing was committed or tagged.") from exc
