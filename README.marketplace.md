@@ -38,8 +38,8 @@ Each plugin carries a calendar version, `YYYY.M.N` — the year, the month, and 
 `llmctl-python` and `llmctl-ops` declare language servers, which the assistant starts so it sees type and schema errors after an edit. Each binary must be on the `PATH` of the shell that starts the assistant:
 
 - Python: `uv`. The `ty` server starts through `uvx`.
-- Ops YAML: Node.js and `npm`. The `yaml-language-server` starts through `npx`.
-- Ops Helm (`helm_ls`) and OpenTofu (`tofu-ls`): install each from its own release, since neither is on npm.
+- Ops Helm and YAML: `helm_ls` serves the YAML files and `.tpl` templates. Install it from its own release, since it is not on npm. Install `yaml-language-server` from npm with `npm install -g yaml-language-server`: `helm_ls` starts it by name, so `npx` is not enough.
+- Ops OpenTofu: `tofu-ls` from its own release, since it is not on npm.
 
 Claude Code lists a missing binary under Errors in `/plugin`, and does not start language servers in cloud sessions. Copilot CLI's behaviour with a missing binary was not observed.
 
