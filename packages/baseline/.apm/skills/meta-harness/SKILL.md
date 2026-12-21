@@ -68,6 +68,8 @@ If the artifact is not something the harness runs or installs, it belongs in [`m
 
 **Verify enforcement in the runtime.** A hook provides a lifecycle entry point, not a universal blocking guarantee: trust, supported decisions, failures and timeouts differ by harness. Codex skips untrusted non-managed definitions; Copilot hook timeouts fail open; a Claude Code hook that crashes or times out lets the action through unless it sets `onFailure: block`. Use deterministic code for hard checks and test the rejection path, the crash path included. Prompt/agent hook decisions still depend on a model. See [hooks.md](./references/hooks.md).
 
+**A blocking hook must stop a real failure.** Agents run sandboxed, and a guard a determined agent can route around adds friction, not safety. Add a hook that denies or blocks only for a mistake an honest agent makes and the hook reliably catches; otherwise leave it out.
+
 Do not use a hook to steer behaviour, and do not add an MCP server for a capability a built-in tool already covers.
 
 ## 2) Route to the detail
