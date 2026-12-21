@@ -1,5 +1,6 @@
 ---
-description: "Converts language server definitions — names, pasted LSP config or a path to one — into an apm.yml dependencies.lsp block. Use when asked to add a language server (LSP) to a repository managed with APM. Not for the per-harness files (.lsp.json, .github/lsp.json), which APM generates."
+description: "Converts language server definitions — server names, a pasted LSP config or a path to one — into an apm.yml dependencies.lsp block."
+disable-model-invocation: true
 argument-hint: "name language servers, paste an LSP config, or give a path to one"
 ---
 
