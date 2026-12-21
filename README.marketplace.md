@@ -36,9 +36,10 @@ Each plugin carries a calendar version, `YYYY.M.N` — the year, the month, and 
 
 ## Language servers
 
-`llmctl-python` and `llmctl-ops` declare language servers, which the assistant starts so it sees type and schema errors after an edit. Each binary must be on the `PATH` of the shell that starts the assistant:
+`llmctl-python`, `llmctl-go` and `llmctl-ops` declare language servers, which the assistant starts so it sees type and schema errors after an edit. Each binary must be on the `PATH` of the shell that starts the assistant:
 
 - Python: `uv`. The `ty` server starts through `uvx`.
+- Go: `gopls`, from `go install golang.org/x/tools/gopls@latest`.
 - Ops Helm and YAML: `helm_ls` serves the YAML files and `.tpl` templates. Install it from its own release, since it is not on npm. Install `yaml-language-server` from npm with `npm install -g yaml-language-server`: `helm_ls` starts it by name, so `npx` is not enough.
 - Ops OpenTofu: `tofu-ls` from its own release, since it is not on npm.
 
