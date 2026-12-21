@@ -325,21 +325,26 @@ github.com/apljacob/travel-agent:
     local files stay CC-BY-SA-4.0. Its prose must not be carried across.
 
 # --- packages/go: pinned APM dependencies -----------------------------------
-# Each `holder` is the copyright line of the LICENSE APM installed beside the
+# The `holder` is the copyright line of the LICENSE APM installed beside the
 # consumed skill, read at the pinned commit.
+
+github.com/ashwingopalsamy/golangskills.com:
+  spdx: Apache-2.0
+  holder: "Copyright 2026 Ashwin Gopalsamy"
+  license_url: https://github.com/ashwingopalsamy/golangskills.com/blob/main/LICENSE
+  note: >-
+    No NOTICE file. The repository's THIRD_PARTY_NOTICES.md states the skills
+    are original writing and incorporate no third-party prose, so nothing
+    further has to travel.
+
+# --- packages/go: adapted sources -------------------------------------------
+# Upstream Go skills reviewed for the package but not shipped. Each `holder` was
+# read from the LICENSE at the commit go-standards or go-tooling cites.
 
 github.com/spf13/go-skills:
   spdx: MIT
   holder: "Copyright (c) 2026 Steve Francia"
   license_url: https://github.com/spf13/go-skills/blob/main/LICENSE
-  note: >-
-    Each consumed skill directory ships a `.claude-plugin/plugin.json`, so APM
-    0.42 deploys it as a native plugin rather than a skill.
-
-github.com/xobotyi/cc-foundry:
-  spdx: MIT
-  holder: "Copyright (c) 2026 Anton Zinovyev"
-  license_url: https://github.com/xobotyi/cc-foundry/blob/master/LICENSE
 
 github.com/samber/cc-skills-golang:
   spdx: MIT
@@ -351,20 +356,6 @@ github.com/leeovery/agentic-skills:
   holder: "Copyright (c) 2025 Lee Overy"
   license_url: https://github.com/leeovery/agentic-skills/blob/main/LICENSE
 
-github.com/ngicks/agents-package:
-  spdx: MIT
-  holder: "Copyright (c) 2026 ngicks"
-  license_url: https://github.com/ngicks/agents-package/blob/main/LICENSE
-
-github.com/ashwingopalsamy/golangskills.com:
-  spdx: Apache-2.0
-  holder: "Copyright 2026 Ashwin Gopalsamy"
-  license_url: https://github.com/ashwingopalsamy/golangskills.com/blob/main/LICENSE
-  note: >-
-    No NOTICE file. The repository's THIRD_PARTY_NOTICES.md states the skills
-    are original writing and incorporate no third-party prose, so nothing
-    further has to travel.
-
 github.com/sayeed1999/agent-skills:
   spdx: MIT
   holder: "Copyright (c) 2026 Md. Sayeed Rahman"
@@ -374,22 +365,3 @@ github.com/cosmix/loom:
   spdx: MIT
   holder: "Copyright (c) 2026 Dimosthenis Kaponis"
   license_url: https://github.com/cosmix/loom/blob/main/LICENSE
-
-github.com/ardanlabs/skills:
-  spdx: Apache-2.0
-  holder: "Ardan Labs"
-  license_url: https://github.com/ardanlabs/skills/blob/main/LICENSE
-  note: >-
-    The LICENSE is the bare Apache-2.0 text with no copyright line; the holder
-    above is attribution, taken from the repository owner, not a quoted
-    notice. No NOTICE file.
-
-# --- packages/go: adapted sources -------------------------------------------
-
-github.com/golang/tools:
-  spdx: BSD-3-Clause
-  holder: "Copyright 2009 The Go Authors."
-  license_url: https://github.com/golang/tools/blob/master/LICENSE
-  note: >-
-    The go-gopls skill adapts the model instructions gopls ships for its MCP
-    server (gopls/internal/mcp/instructions.md at the gopls/v0.25.0 tag).
