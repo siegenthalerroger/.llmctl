@@ -1,6 +1,6 @@
 ---
 name: "go-scripts"
-description: "Single-file Go program discipline: a stdlib-only file run with go run or the sh polyglot line, a run/main split for exit codes, flag and signal handling, and the criteria for moving the file into a module. ALWAYS invoke before creating or editing a standalone .go file that is run rather than imported, such as automation, a one-off, a helper or a CI step. Do not add a third-party import to a single file, promise an executable or self-contained file, or tell the user to go get anything first; a dependency goes into a module. Source conventions belong to go-standards; modules, lint, CI and release to go-tooling. Keywords: script, standalone, one-off, go run, shebang, polyglot, single file, exit code, flag, signal, go:build ignore."
+description: "Single-file Go programs run with go run or the sh polyglot line: stdlib-only imports, a run/main split for exit codes, flag and signal handling, dry-run gating, and the move into a module. Use when writing or editing a standalone .go file that is run rather than imported, such as automation, a one-off tool, a helper or a CI step. Not for packages a module builds or imports — use go-tooling for modules and CI, go-standards for source style."
 metadata:
   provenance:
     authoritativeSpec:
@@ -17,7 +17,8 @@ A single-file Go program is a self-contained artifact: someone copies the file, 
 ## 1. Dependencies: stdlib only
 
 - **A single file imports only the standard library.** The toolchain has no inline dependency metadata: golang/go#61788 was closed as a duplicate of #36513, and no accepted proposal exists.
-- **Anything with a third-party import lives in a module.** Put a `//go:build ignore` helper under `scripts/` in the module and run it from the module root with `go run ./scripts/name.go`. Its versions come from the module's `go.mod` and `go.sum`. A helper with heavy dependencies gets its own `cmd/` package instead.
+- **Anything with a third-party import lives in a module.** Put the helper under `scripts/` in the module with the build tag `//go:build helper`, and run it from the module root with `go run ./scripts/name.go`. Its versions come from the module's `go.mod` and `go.sum`. A helper with heavy dependencies gets its own `cmd/` package instead.
+- **Do not use `//go:build ignore` for a helper that imports a module.** `go mod tidy` skips ignore-tagged files, so it deletes the `require` the helper needs, and the next `go run` fails with "replaced but not required" (reproduced on Go 1.27.5 with two local modules). Use `ignore` only when the module's other code already requires every import the helper uses.
 - **Never write "run go get first".** A file that needs a `go get` is a module.
 
 ## 2. Invocation
@@ -25,6 +26,7 @@ A single-file Go program is a self-contained artifact: someone copies the file, 
 - **Go rejects a `#!` line** (`illegal character U+0023 '#'`), so a `.go` file cannot be executed directly: `./script.go` exits 126. Do not set the executable bit on one.
 - **Run it with `go run script.go`**, which works in any directory with stdlib imports.
 - **For `sh script.go`, use the polyglot first line** from [script-template.md](./references/script-template.md). Leave a blank line between it and the `package` clause: gofmt otherwise attaches the line to the package doc and rewrites it.
+- **Check a standalone file by name:** `go vet file.go`, then `go run file.go`. A file outside a module has no `./...` to test.
 - Third-party shebang runners (gos, gorun, scriptisto, yaegi) were not run; gos needs a `#!` line that Go itself rejects, and yaegi does not support modules.
 
 ## 3. Exit codes
@@ -63,6 +65,7 @@ Then apply [go-tooling](../go-tooling/SKILL.md): lint, `go vet`, `go build -trim
 
 - [ ] Imports are stdlib only; no `go get` instructions
 - [ ] No `#!` line and no executable bit; invoked as `go run` or `sh` with the polyglot line
+- [ ] A helper that imports a module uses `//go:build helper`, not `ignore`, and `go mod tidy -diff` passes
 - [ ] Blank line between the polyglot line and `package`
 - [ ] `main` calls `os.Exit(run(...))`; defers live in `run`
 - [ ] `flag.ContinueOnError`; usage errors exit 2
@@ -72,5 +75,5 @@ Then apply [go-tooling](../go-tooling/SKILL.md): lint, `go vet`, `go build -trim
 
 ## References
 
-- [script-template.md](./references/script-template.md): the compile-checked template and the `//go:build ignore` helper pattern
+- [script-template.md](./references/script-template.md): the compile-checked template and the `//go:build helper` module helper pattern
 - [go-tooling](../go-tooling/SKILL.md): modules, lint, CI and release once a script graduates

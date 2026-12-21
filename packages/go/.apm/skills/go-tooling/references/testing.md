@@ -16,7 +16,8 @@ metadata:
 
 ## Flags
 
-- `go test -race -shuffle=on -count=1 ./...` is the baseline. `-race` surfaces data races, `-shuffle=on` exposes order dependence, and `-count=1` bypasses the test cache.
+- `go test -race -shuffle=on -count=1 ./...` is the full suite, run only where [SKILL.md](../SKILL.md#policy) places it. `-race` surfaces data races, `-shuffle=on` exposes order dependence, and `-count=1` bypasses the test cache.
+- While iterating, run the changed packages: `go test -count=1 ./pkg/changed`.
 - `-race` makes `-covermode` default to `atomic`.
 - Set `-vet=off` only to isolate a vet failure while debugging. Do not disable it in CI.
 - `go test -run xxx -bench . -benchtime=1x ./...` compiles and runs each benchmark once; it is a cheap CI check that benchmarks still build.
@@ -111,7 +112,9 @@ func FuzzFormat(f *testing.F) {
 ## Benchmarks
 
 - Use `for b.Loop() { ... }` (Go 1.24). It no longer blocks inlining as of Go 1.26, and it replaces `for i := 0; i < b.N; i++`.
-- Compare changes with `go test -run xxx -bench . -count=10 > new.txt` and `benchstat old.txt new.txt`. Ten runs is the minimum for a stable comparison.
+- Compare changes with `go test -run xxx -bench . -benchmem -count=10 > new.txt` and `benchstat old.txt new.txt`. Ten runs is the minimum for a stable comparison.
+- Profile a benchmark with `go test -run xxx -bench BenchmarkName -cpuprofile cpu.out`, then `go tool pprof cpu.out`.
+- Profile a running local service through its `net/http/pprof` endpoint with `go tool pprof http://localhost:6060/debug/pprof/profile?seconds=30`.
 
 ## Examples
 
@@ -120,9 +123,9 @@ func FuzzFormat(f *testing.F) {
 
 ## Assertions
 
-- The Go wiki advises against assertion libraries: compare whole values, print diffs, and keep got-before-want order.
-- Use `cmp.Diff` from `github.com/google/go-cmp` or plain comparisons for new code.
-- testify is acceptable where the repository already depends on it; enable `testifylint` with it.
+- Respect the project's existing assertion library. Where it has none, the Go wiki advises against assertion libraries: compare whole values, print diffs, and keep got-before-want order.
+- When a project adopts a test helper library, choose one that is widely adopted, well supported and continuously developed, and prefer one that supports declarative table-driven test cases.
+- Where the project already depends on testify, enable `testifylint` with it.
 
 ## Integration tests
 

@@ -6,6 +6,7 @@ metadata:
       - "https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference"
       - "https://github.com/actions/setup-go"
       - "https://github.com/golangci/golangci-lint-action"
+      - "https://github.com/goreleaser/goreleaser-action"
       - "https://taskfile.dev/docs/reference/schema"
       - "https://docs.renovatebot.com/modules/manager/gomod/"
 ---
@@ -40,7 +41,7 @@ The templates are [ci.yml](../templates/ci.yml) and [release.yml](../templates/r
 | actions/checkout | v7.0.1 | |
 | actions/setup-go | v7.1.0 | Node 24 runtime |
 | golangci/golangci-lint-action | v9.3.0 | v10.0.0 was published 2026-12-19 and its README still shows v9; move to v10 after its examples and follow-up commits settle |
-| goreleaser/goreleaser-action | v7.3.0 | use `version: "~> v2"` or an exact release |
+| goreleaser/goreleaser-action | v7.3.0 | `version:` takes an exact release (`v2.20.6`) or a range; a range resolves to the highest match, so pin the exact release |
 | actions/attest | v4.2.2 | |
 
 Resolve each SHA with `git ls-remote https://github.com/OWNER/REPO 'refs/tags/vX.Y.Z*'`. Use the `^{}` line for an annotated tag; that is the commit.

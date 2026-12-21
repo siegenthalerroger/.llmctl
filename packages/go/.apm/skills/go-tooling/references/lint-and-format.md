@@ -25,7 +25,6 @@ metadata:
 - Pin the binary to v2.16.0 and install it from the release or a container. CI installs it through `golangci/golangci-lint-action` with `version: v2.16.0`.
 - The config starts with `version: "2"`. Formatters live under `formatters:`, and `issues.exclude-*` became `linters.exclusions`.
 - `golangci-lint run` lints; `golangci-lint fmt` formats; `golangci-lint config verify` validates the config against the schema.
-- `golangci-lint migrate` converts a v1 config. It writes a `.bck` backup and drops comments, so review the result.
 - `linters.default: standard` enables errcheck, govet, ineffassign, staticcheck and unused. `gosimple` and `stylecheck` are merged into staticcheck.
 - Adopt linters in tiers. Enable a new linter, fix or exclude its findings in one commit, then move to the next tier.
 - Legacy repositories with many existing findings adopt with `issues.new-from-rev` so only new code is flagged. Remove it once the baseline is clean.
@@ -68,7 +67,7 @@ Leave these off by default because they are opinionated or noisy: wrapcheck, var
 
 - staticcheck runs through golangci's `staticcheck` linter. Standalone use is only needed outside golangci.
 - gopls runs the editor-side analyzers, including a modernize suite; its defaults differ from `go fix`.
-- The `gopls` MCP server (`gopls mcp`) is experimental in its docs; check its status before wiring it into an agent.
+- gopls is the Go language server; the harness reports its diagnostics after edits.
 
 ## Linting tests and generated code
 

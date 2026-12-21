@@ -15,6 +15,7 @@ metadata:
 ## go and toolchain
 
 - The `go` line is the minimum language version and the floor every dependent inherits. Dependencies can raise it: `go get dep@version` may bump the module's `go` line.
+- Choose the value by module kind. An application uses the release its deployment and build environment require. A library uses the oldest Go release its supported consumers use, by default the oldest supported release.
 - The `toolchain` line names the release to prefer. It takes precedence over `go` when choosing a toolchain, and is implicitly `go<V>` when absent.
 - Toolchains refuse to build a module whose `go` line is newer than themselves.
 - `GOTOOLCHAIN=local` always uses the bundled toolchain. `auto` (the default) may download one. Set `local` in CI.

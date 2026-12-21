@@ -1,5 +1,5 @@
 ---
-description: "Raises a Go module's go directive to a verified supported release in its own commit, runs go fix and the full check set, and reports deliberately deferred modernizations. Do not raise the directive to an unsupported or pre-release version, and do not fold it into a feature change; the rules live in go-tooling."
+description: "Raises a Go module's go directive to a target release in its own commit, runs go fix and the check set. Not for feature changes, unsupported or pre-release targets, or downgrades; go-tooling holds the directive rules."
 argument-hint: "target Go release, e.g. 1.27.5"
 input: [version]
 metadata:
@@ -18,11 +18,12 @@ Load [go-tooling](../skills/go-tooling/SKILL.md) before the first step. Its Modu
 ## Inputs
 
 - `${input:version}`: a Go release such as `1.27.5`. When it is missing, stop and ask once for it, listing the supported releases found in step 1.
+- The target depends on the module kind: an application uses the release its deployment and build environment require; a library uses the oldest release its supported consumers use, by default the oldest supported release.
 - The working directory must be the module root, or a directory containing the module the user names.
 
 ## Constraints
 
-- The directive commit changes only `go.mod` (`go` and, for applications, `toolchain`). CI Go versions and `Dockerfile` `GO_VERSION` follow in their own commit.
+- The directive commit changes only `go.mod` and `go.sum`. CI Go versions and `Dockerfile` `GO_VERSION` follow in their own commit.
 - Do not edit a `go` line to unlock a modernizer. `go fix` already skips files the directive does not allow.
 - Make only the commits the steps name, in the repository's conventional-commit format.
 - Stop before step 2 when the working tree holds changes unrelated to this bump.
@@ -30,8 +31,11 @@ Load [go-tooling](../skills/go-tooling/SKILL.md) before the first step. Its Modu
 ## Steps
 
 1. **Confirm the target.** Read [go.dev/doc/devel/release](https://go.dev/doc/devel/release). `${input:version}` must be the current stable release, or the oldstable release, at its latest patch. A release candidate or a release below oldstable fails this step: stop and list the supported releases.
-2. **Locate the module.** Find the `go.mod` files in scope. With more than one module and no named target, ask one question naming them.
-3. **Raise the directive.** Run `go get go@${input:version}` and `go mod tidy`. Applications set `toolchain go${input:version}`; libraries have no `toolchain` line. Commit `go.mod` and `go.sum` alone as `build: raise go directive to ${input:version}`.
+2. **Locate the module and compare the floor.** Find the `go.mod` files in scope; with more than one module and no named target, ask one question naming them. Read the current `go` line with `go mod edit -json`, then compare it with the target before any `go get`:
+   - Equal: return without changes.
+   - Target lower than the current line: stop and report. This workflow never lowers the floor: `go get go@<lower>` can downgrade or remove dependencies.
+   - Target higher: continue.
+3. **Raise the directive.** Run `go get go@${input:version}` and `go mod tidy`. Do not add a `toolchain` line: Go infers the matching toolchain, and `go mod tidy` removes a `toolchain` line that repeats the `go` line. Keep an existing `toolchain` line only when it states a deliberately different preference. Commit `go.mod` and `go.sum` alone as `build: raise go directive to ${input:version}`.
 4. **Apply the fixers.** Run `go fix -diff ./...` and review it, then `go fix ./...`. Repeat until a run changes nothing. Read every hunk; a fix that changes behaviour is reverted and reported. Commit the result alone as `refactor: apply go fix for ${input:version}`.
 5. **Verify.** Run, in this order: `go build ./...`, `go vet ./...`, `go test -race -shuffle=on -count=1 ./...`, the repository's golangci-lint configuration run with its pinned binary, `go mod tidy -diff`, `go mod verify`, and `go tool govulncheck ./...` when a `govulncheck` tool line exists. Each check must pass on the final commit.
 6. **Update the follow-ons.** Set the Go version in CI workflow matrices (`go-version`) and `Dockerfile` `GO_VERSION` to `${input:version}` or to the `oldstable`/`stable` aliases the repository uses. `setup-go` reads `go.mod`, so a `go-version-file` workflow needs no edit. Commit as `ci: move Go version to ${input:version}`.
@@ -44,7 +48,7 @@ Load [go-tooling](../skills/go-tooling/SKILL.md) before the first step. Its Modu
 
 ## Done when
 
-- The directive, and the toolchain line for an application, equal the target.
+- The `go` directive equals the target. No `toolchain` line remains unless it states a deliberately different preference.
 - Every step-5 check passes on the final commit.
 - CI matrices and the Dockerfile name the target.
 - The report below is delivered.
