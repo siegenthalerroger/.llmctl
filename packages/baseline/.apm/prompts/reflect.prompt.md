@@ -13,6 +13,8 @@ This runs with file read and edit tools and, for a new or rewritten file, a suba
 
 1. **Name the learnings.** For each one, identify the customization file that should have prevented it and what type it belongs in — a skill for knowledge or a task, an always-on instruction for behaviour that applies to every request (how replies are written, when to ask, check or push back), a path-scoped instruction only to force a skill to load, a prompt for an entry point, a hook for a deterministic guardrail. Prefer a skill. A lesson about always-on behaviour usually means correcting or narrowing the rule that misfired rather than adding one: every always-on line costs adherence in every session, on every model family.
 
+   A learning that the agent lacked a capability, not guidance, is no steering file: an external API, registry or documentation lookup is an MCP server, and code intelligence for a language is a language server, both declared in `apm.yml`. Do not write that block here. Recommend the command that produces it (Output), because only the user starts `/setup-mcp` and `/setup-lsp`.
+
 2. **Classify each target file by its path**, using the path it was actually loaded from:
 
    | Path shape | What it is | Where the fix goes |
@@ -43,5 +45,6 @@ This runs with file read and edit tools and, for a new or rewritten file, a suba
 ## Output
 
 - One line per learning: what went wrong, the file that now prevents it, and where in the chain that file lives.
+- For a missing capability: the command for the user to run, `/setup-mcp` for an MCP server or `/setup-lsp` for a language server, with the server to give it and the `apm.yml` it belongs in.
 - For anything traced past this repository: the upstream, the hop it was found at, and whether it was raised, shadowed, or deferred.
 - Nothing at all when the conversation produced no generalizable lesson. A rule added for a mistake that has happened once costs more than it saves.
