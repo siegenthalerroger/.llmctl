@@ -49,7 +49,7 @@ This skill owns the `modelProfile` semantics and the resolution maps. Two author
 | `.apm/skills/meta-update-models/SKILL.md` | Step 1 profile example, Part A maps, Part B filter rules |
 | `packages/baseline/.apm/skills/meta-steering/references/agent-guide.md` | Model field section (defers to this skill) |
 | `packages/baseline/.apm/skills/meta-steering/references/agent-frontmatter.md` | `metadata.modelProfile` schema table + `model`/`effort`/`reasoning-effort`/`metadata.models` field docs |
-| `src/llmctl/agent_render.py` | The value vocabularies the gate and the packer enforce (`CLAUDE_MODEL`, `MODEL_ID`, `EFFORTS`, the effort levels per harness) — code, so change it with its tests |
+| `src/llmctl/agent_vocabulary.py` | The value vocabularies the gate and the packer enforce (`CLAUDE_MODEL`, `MODEL_ID`, `EFFORTS`, the effort levels per harness) — code, so change it with its tests |
 
 `CONTRIBUTING.md` only points here; it restates nothing. Before starting, catch any other location with `grep -rn "specialisation" --include='*.md' packages .apm CONTRIBUTING.md` — the deploy mirrors and `apm_modules/` are copies, not locations.
 
