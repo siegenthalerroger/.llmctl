@@ -29,7 +29,7 @@ from urllib.parse import unquote
 
 import typer
 
-from . import agent_render, markdown_links, workspace
+from . import agent_lint, agent_source, markdown_links, workspace
 from . import provenance as prov
 
 Kind = Literal["skill", "agent", "prompt", "instruction"]
@@ -221,20 +221,20 @@ def compatibility_rules(frontmatter: str) -> list[str]:
     return []
 
 
-def agent_rules(text: str, *, stem: str) -> agent_render.Findings:
-    """What packing this agent would refuse or warn about (`agent_render.lint`),
+def agent_rules(text: str, *, stem: str) -> agent_lint.Findings:
+    """What packing this agent would refuse or warn about (`agent_lint.lint`),
     plus the keys of VS Code's removed Local harness.
 
     Unlike the rest of this module these need parsed values, so the file is
     parsed the way the packer parses it.
     """
     try:
-        agent = agent_render.parse_agent(text, stem=stem)
-    except agent_render.RenderError as error:
-        return agent_render.Findings((str(error),))
-    findings = agent_render.lint(agent)
+        agent = agent_source.parse_agent(text, stem=stem)
+    except agent_source.RenderError as error:
+        return agent_lint.Findings((str(error),))
+    findings = agent_lint.lint(agent)
     removed = tuple(removed_agent_key_rules(agent.meta))
-    return agent_render.Findings(findings.errors + removed, findings.warnings)
+    return agent_lint.Findings(findings.errors + removed, findings.warnings)
 
 
 def removed_agent_key_rules(meta: Mapping[str, object]) -> list[str]:
@@ -361,7 +361,7 @@ def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[s
 
     if kind == "agent":
         errors.extend(body_link_rules(path, text))
-        findings = agent_rules(text, stem=agent_render.agent_stem(Path(path)))
+        findings = agent_rules(text, stem=agent_source.agent_stem(Path(path)))
         errors.extend(findings.errors)
         warnings.extend(findings.warnings)
 

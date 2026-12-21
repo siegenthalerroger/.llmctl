@@ -36,7 +36,7 @@ from typing import Any
 
 from ruamel.yaml import YAML
 
-from . import agent_render, markdown_links, workspace
+from . import agent_render, agent_source, agent_vocabulary, markdown_links, workspace
 from .workspace import Log
 
 __all__ = [
@@ -310,7 +310,7 @@ class McpServerOwners:
 
 def _reads_as_claude_plugin_server(name: str) -> bool:
     """Whether an agent's `mcp__<name>...` would start like Claude Code's plugin tool names."""
-    return f"mcp__{name}__".startswith(agent_render.CLAUDE_PLUGIN_TOOL_PREFIX)
+    return f"mcp__{name}__".startswith(agent_vocabulary.CLAUDE_PLUGIN_TOOL_PREFIX)
 
 
 def _claim_server(owners: dict[str, str], name: str, package: str) -> None:
@@ -524,7 +524,7 @@ class AgentFile:
     """One agent file in a bundle's `agents/`, parsed."""
 
     path: Path
-    agent: agent_render.Agent
+    agent: agent_source.Agent
 
     @property
     def label(self) -> str:
@@ -538,7 +538,7 @@ class AgentTarget:
 
     directory: Path
     suffix: str
-    render: Callable[[agent_render.Agent], agent_render.Rendered]
+    render: Callable[[agent_source.Agent], agent_render.Rendered]
     rewrites_links: bool  # a Markdown copy; its relative links are rewritten for the new place
 
 
@@ -553,15 +553,15 @@ def read_agents(source_dir: Path) -> list[AgentFile]:
     found: list[AgentFile] = []
     by_stem: dict[str, Path] = {}
     for path in sorted(source_dir.glob("*.md")):
-        stem = agent_render.agent_stem(path)
+        stem = agent_source.agent_stem(path)
         if (other := by_stem.setdefault(stem, path)) != path:
             raise LayoutError(
                 f"{source_dir.parent.name}: {other.name} and {path.name} are both agent "
                 f"{stem!r}, and every harness names its copy by that; rename one"
             )
         try:
-            agent = agent_render.parse_agent(path.read_text(encoding="utf-8"), stem=stem)
-        except agent_render.RenderError as error:
+            agent = agent_source.parse_agent(path.read_text(encoding="utf-8"), stem=stem)
+        except agent_source.RenderError as error:
             raise LayoutError(f"{source_dir.parent.name}: {path.name}: {error}") from error
         found.append(AgentFile(path, agent))
     return found
@@ -585,7 +585,7 @@ def write_agent_copies(
     for source in agents:
         try:
             rendered = target.render(source.agent)
-        except agent_render.RenderError as error:
+        except agent_source.RenderError as error:
             raise LayoutError(f"{source.label}: {error}") from error
         for warning in rendered.warnings:
             log(f"       warning: {source.agent.stem}: {warning}")
@@ -610,7 +610,7 @@ def rewrite_claude_agent_tool_names(
             rendered = agent_render.render_claude(
                 source.agent, plugin_id_by_server=owners.plugin_id_by_server
             )
-        except agent_render.RenderError as error:
+        except agent_source.RenderError as error:
             raise LayoutError(f"{source.label}: {error}") from error
         if rendered.text != source.agent.source:
             source.path.write_text(rendered.text, encoding="utf-8", newline="")

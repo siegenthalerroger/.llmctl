@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from llmctl import bundle_fixups, pack_run
 from llmctl import check_references as refs
-from llmctl import pack_marketplace as pm
 
 from .support import write
 
@@ -131,16 +131,18 @@ class PluginDependenciesTest(unittest.TestCase):
         return json.loads((self.root / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
 
     def test_declared_plugins_become_claude_dependencies(self) -> None:
-        pm.apply_plugin_dependencies(self.root, ["llmctl-baseline"])
+        bundle_fixups.apply_plugin_dependencies(self.root, ["llmctl-baseline"])
         self.assertEqual(self.manifest()["dependencies"], ["llmctl-baseline"])
 
     def test_a_cross_marketplace_dependency_stops_the_pack(self) -> None:
-        with self.assertRaisesRegex(pm.PackError, "allowCrossMarketplaceDependenciesOn"):
-            pm.apply_plugin_dependencies(self.root, ["llmctl-baseline@llmctl-marketplace"])
+        with self.assertRaisesRegex(pack_run.PackError, "allowCrossMarketplaceDependenciesOn"):
+            bundle_fixups.apply_plugin_dependencies(
+                self.root, ["llmctl-baseline@llmctl-marketplace"]
+            )
         self.assertNotIn("dependencies", self.manifest())
 
     def test_no_dependencies_leaves_the_manifest_alone(self) -> None:
-        pm.apply_plugin_dependencies(self.root, [])
+        bundle_fixups.apply_plugin_dependencies(self.root, [])
         self.assertNotIn("dependencies", self.manifest())
 
 

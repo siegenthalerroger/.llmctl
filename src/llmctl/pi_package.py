@@ -29,13 +29,12 @@ import json
 import os
 import re
 import shutil
-import subprocess
 from collections.abc import Mapping, Sequence
 from importlib import resources
 from pathlib import Path
 from typing import Any, Final
 
-from . import agent_render, changelog
+from . import agent_render, changelog, proc
 from .harness_layout import (
     AgentTarget,
     LayoutError,
@@ -437,9 +436,11 @@ def node_command() -> list[str] | None:
     if not node:
         return None
     try:
-        out = subprocess.run([node, "--version"], capture_output=True, text=True, check=True)
+        out = proc.run_text([node, "--version"])
+        if out.returncode != 0:
+            return None
         major, minor = (int(part) for part in out.stdout.strip().lstrip("v").split(".")[:2])
-    except (OSError, subprocess.CalledProcessError, ValueError):
+    except (OSError, ValueError):
         return None
     if (major, minor) >= (22, 18):
         return [node]
@@ -456,11 +457,8 @@ def drive_extension(
     scenario_file = scratch / "pi-scenario.json"
     scenario_file.write_text(json.dumps(scenario), encoding="utf-8")
     with resources.as_file(harness) as harness_path:
-        result = subprocess.run(
+        result = proc.run_text(
             [*node, str(harness_path), str(extension), str(scenario_file)],
-            capture_output=True,
-            text=True,
-            check=False,
             env={**os.environ, "NODE_NO_WARNINGS": "1"},
         )
     if result.returncode != 0:

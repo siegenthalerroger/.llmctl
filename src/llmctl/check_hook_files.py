@@ -2,7 +2,7 @@
 
 The packer discovers a bundle's instructions as `instructions/*.instructions.md`
 and treats each one without `applyTo` as always-on (`always_on_text` in
-pack_marketplace.py). The SessionStart hook cannot discover: its files are named
+always_on.py). The SessionStart hook cannot discover: its files are named
 in the command, so `apm install` copies them and rewrites their paths. An
 instruction added without editing the command is never loaded where the hook
 carries it, and nothing says so.

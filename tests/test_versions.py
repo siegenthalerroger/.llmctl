@@ -9,7 +9,17 @@ import unittest
 from collections.abc import Sequence
 from pathlib import Path
 
-from llmctl import agent_render, harness_layout, pack_marketplace, release_notes, workspace
+from llmctl import (
+    agent_render,
+    agent_source,
+    harness_layout,
+    marketplace_tree,
+    pack_export,
+    pack_marketplace,
+    pack_run,
+    release_notes,
+    workspace,
+)
 from llmctl import versions as versionlib
 from llmctl.bundle_inputs import ServerPlugin
 from llmctl.workspace import WorkspaceError
@@ -248,11 +258,11 @@ class DirtyCheckoutTest(_TaggedPackages):
         write(self.root, "apm.marketplace.yml", "name: renamed\nmarketplace: {}\n")
         self.assertEqual(self.plans(), {})
 
-    def pack_inputs(self, source: pack_marketplace.PackSource) -> pack_marketplace.PackInputs:
+    def pack_inputs(self, source: pack_export.PackSource) -> pack_marketplace.PackInputs:
         scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        with pack_marketplace.pack_root(self.root, source, scratch) as root:
+        with pack_export.pack_root(self.root, source, scratch) as root:
             inputs = pack_marketplace.read_pack_inputs(root)
-        self.assertFalse((scratch / pack_marketplace.SNAPSHOT_DIR).exists())
+        self.assertFalse((scratch / pack_export.SNAPSHOT_DIR).exists())
         return inputs
 
     def test_the_release_packs_the_committed_server_owners(self) -> None:
@@ -265,7 +275,7 @@ class DirtyCheckoutTest(_TaggedPackages):
 
     def test_a_dirty_catalogue_name_does_not_reach_a_released_policy_key(self) -> None:
         write(self.root, "apm.marketplace.yml", "name: local\nmarketplace: {}\n")
-        denies_docs = agent_render.Agent.from_meta(
+        denies_docs = agent_source.Agent.from_meta(
             {"name": "R", "description": "d", "disallowedTools": "mcp__docs"},
             stem="r",
             body="Body.\n",
@@ -284,21 +294,21 @@ class DirtyCheckoutTest(_TaggedPackages):
             with self.subTest(source=source):
                 inputs = self.pack_inputs(source)
                 marketplace = Path(self.enterContext(tempfile.TemporaryDirectory()))
-                pack_marketplace.emit_catalogue(inputs.catalogue, marketplace, [], {})
+                marketplace_tree.emit_catalogue(inputs.catalogue, marketplace, [], {})
                 emitted = workspace.read_yaml(marketplace / "apm.yml")
                 self.assertEqual(emitted["name"], name)
 
     def test_an_uncommitted_package_is_not_versioned_by_a_release(self) -> None:
         write(self.root, "packages/d/apm.yml", manifest("d"))
         scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        with pack_marketplace.pack_root(self.root, "HEAD", scratch) as root:
+        with pack_export.pack_root(self.root, "HEAD", scratch) as root:
             self.assertEqual(
                 pack_marketplace.version_map(self.root, root, []),
                 {"a": "2026.1.1", "b": "2026.1.1", "c": "2026.1.1"},
             )
         with (
-            pack_marketplace.pack_root(self.root, "worktree", scratch) as root,
-            self.assertRaisesRegex(pack_marketplace.PackError, "d has never been released"),
+            pack_export.pack_root(self.root, "worktree", scratch) as root,
+            self.assertRaisesRegex(pack_run.PackError, "d has never been released"),
         ):
             pack_marketplace.version_map(self.root, root, [])
 

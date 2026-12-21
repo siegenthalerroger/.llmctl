@@ -11,8 +11,7 @@ from pathlib import Path
 from ruamel.yaml import YAML
 
 from llmctl import harness_layout as hl
-from llmctl import pack_marketplace as pm
-from llmctl import pi_package, workspace
+from llmctl import marketplace_tree, pi_package, workspace
 
 from .support import write
 
@@ -721,7 +720,7 @@ class PiPackageTest(unittest.TestCase):
     def test_sync_keeps_the_pi_package(self) -> None:
         write(self.marketplace, "package.json", "{}")
         write(self.marketplace, "pi/agents/x.md", "")
-        removed = pm.sync(self.marketplace, {"llmctl-demo", "llmctl-other"})
+        removed = marketplace_tree.sync(self.marketplace, {"llmctl-demo", "llmctl-other"})
         self.assertEqual(removed, [])
 
 

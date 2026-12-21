@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import shutil
-import subprocess
 import tempfile
 from pathlib import Path
 
@@ -18,6 +17,7 @@ import typer
 
 from . import (
     agent_plugin_schema,
+    always_on,
     bundle_budget,
     changelog,
     check_frontmatter,
@@ -27,27 +27,14 @@ from . import (
     check_references,
     gen_notices,
     pack_marketplace,
+    pack_run,
     pi_package,
+    proc,
     workspace,
 )
 from . import commits as commitlib
 from . import gates as gatelib
 from .gates import Context, Gate, Need, Outcome, fail, ok, skip
-
-
-def sh(args: list[str], cwd: Path | str) -> subprocess.CompletedProcess:
-    """errors="replace": these tools emit box-drawing and arrows, which the
-    Windows console codepage cannot decode. A gate must not die on output it
-    only prints."""
-    return subprocess.run(
-        args,
-        cwd=str(cwd),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
 
 
 def gate_tooling(ctx: Context) -> Outcome:
@@ -105,7 +92,7 @@ def gate_tooling(ctx: Context) -> Outcome:
             "unit tests",
         ),
     ):
-        result = sh(["uv", *args], project)
+        result = proc.run_text(["uv", *args], project)
         if result.returncode == 0:
             notes.append(note)
             continue
@@ -277,12 +264,10 @@ def gate_pack(ctx: Context) -> Outcome:
                 releases=changelog.history(ctx.repo, packages),
                 log=lambda *_: None,
             )
-        except pack_marketplace.PackError as exc:
+        except pack_run.PackError as exc:
             return fail(str(exc).strip().split("\n")[0][:300], error=str(exc))
 
-        payload = pack_marketplace.pack_json(
-            ["--dry-run", "--offline", "--check-versions"], marketplace
-        )
+        payload = pack_run.pack_json(["--dry-run", "--offline", "--check-versions"], marketplace)
         if not payload.get("ok", False):
             misaligned = [
                 p
@@ -309,7 +294,7 @@ def gate_pack(ctx: Context) -> Outcome:
             for bundle in bundles:
                 # --strict: a field the runtime tolerates but does not read is
                 # still a bundle that says something no harness acts on.
-                got = sh(["claude", "plugin", "validate", "--strict", "."], bundle)
+                got = proc.run_text(["claude", "plugin", "validate", "--strict", "."], bundle)
                 if got.returncode != 0:
                     detail = (got.stderr or got.stdout).strip()[:90]
                     bad.append(f"{bundle.name}: claude plugin validate: {detail}")
@@ -330,7 +315,7 @@ def gate_pack(ctx: Context) -> Outcome:
                 problems += pi_package.check_delivery(
                     marketplace,
                     name,
-                    expected=pack_marketplace.pi_delivery_expected(bundle),
+                    expected=always_on.pi_delivery_expected(bundle),
                     node=node,
                     scratch=Path(tmp),
                 )

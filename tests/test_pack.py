@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from llmctl import pack_marketplace, workspace
+from llmctl import bundle_plan, marketplace_tree, pack_install, pack_run, workspace
 
 from .support import write
 
@@ -50,8 +50,8 @@ class InstallTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             export = Path(tmp)
             write(export, "apm.yml", "name: p\nversion: 0.0.0\n")
-            with mock.patch.object(pack_marketplace, "run") as run:
-                pack_marketplace.install_reproducibly(export, "p")
+            with mock.patch.object(pack_install, "run") as run:
+                pack_install.install_reproducibly(export, "p")
         args = run.call_args.args[0]
         self.assertEqual(args[:2], ["apm", "install"])
         self.assertIn("--no-frozen", args)
@@ -61,7 +61,7 @@ class AuditTest(unittest.TestCase):
     def failures(self, audit: dict, *, subset: str = '["*"]', root_skill: bool = True) -> tuple:
         with tempfile.TemporaryDirectory() as tmp:
             export = export_with(Path(tmp), subset=subset, root_skill=root_skill)
-            return pack_marketplace.audit_failures(audit, export)
+            return pack_install.audit_failures(audit, export)
 
     def test_star_subset_on_a_root_skill_is_tolerated(self) -> None:
         audit = report(("skill-subset-consistency", False, [SUBSET_MISS]), ("drift", True, []))
@@ -103,33 +103,23 @@ class BundleCurrencyTest(unittest.TestCase):
 
     def test_a_bundle_declaring_the_version_is_kept(self) -> None:
         self.pack("llmctl-demo", "2026.12.1")
-        self.assertTrue(
-            pack_marketplace.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1")
-        )
+        self.assertTrue(bundle_plan.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1"))
 
     def test_a_bundle_declaring_another_version_is_packed_again(self) -> None:
         self.pack("llmctl-demo", "2026.11.1")
-        self.assertFalse(
-            pack_marketplace.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1")
-        )
+        self.assertFalse(bundle_plan.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1"))
 
     def test_a_missing_bundle_is_packed(self) -> None:
-        self.assertFalse(
-            pack_marketplace.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1")
-        )
+        self.assertFalse(bundle_plan.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1"))
 
     def test_a_folder_from_before_the_stable_names_does_not_count(self) -> None:
         self.pack("llmctl-demo-2026.12.1", "2026.12.1")
-        self.assertFalse(
-            pack_marketplace.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1")
-        )
+        self.assertFalse(bundle_plan.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1"))
 
     def test_a_bundle_without_a_manifest_is_packed(self) -> None:
         write(self.plugins, "llmctl-demo/skills/s/SKILL.md", "x")
-        self.assertIsNone(pack_marketplace.packed_version(self.plugins / "llmctl-demo"))
-        self.assertFalse(
-            pack_marketplace.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1")
-        )
+        self.assertIsNone(bundle_plan.packed_version(self.plugins / "llmctl-demo"))
+        self.assertFalse(bundle_plan.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1"))
 
 
 if __name__ == "__main__":
@@ -174,7 +164,7 @@ class PackPlanTest(unittest.TestCase):
         )
 
     def test_an_unselected_stale_bundle_is_packed_in_the_preview_too(self) -> None:
-        plan = pack_marketplace.pack_plan(self.plugins, self.versions, repack=set())
+        plan = bundle_plan.pack_plan(self.plugins, self.versions, repack=set())
         self.assertEqual(
             plan,
             [
@@ -185,27 +175,27 @@ class PackPlanTest(unittest.TestCase):
         )
 
     def test_a_selected_bundle_is_packed_even_when_current(self) -> None:
-        plan = pack_marketplace.pack_plan(self.plugins, self.versions, repack={"llmctl-current"})
+        plan = bundle_plan.pack_plan(self.plugins, self.versions, repack={"llmctl-current"})
         self.assertEqual(plan[0], ("pack", "llmctl-current", "2026.12.1"))
 
 
 class ReadmePluginTableTest(unittest.TestCase):
     def test_a_table_matching_the_catalogue_passes(self) -> None:
-        pack_marketplace.check_readme_plugin_table(README, ["llmctl-a", "llmctl-b"])
+        marketplace_tree.check_readme_plugin_table(README, ["llmctl-a", "llmctl-b"])
 
     def test_a_package_missing_from_the_table_fails(self) -> None:
-        with self.assertRaisesRegex(pack_marketplace.PackError, "missing llmctl-c"):
-            pack_marketplace.check_readme_plugin_table(README, ["llmctl-a", "llmctl-b", "llmctl-c"])
+        with self.assertRaisesRegex(pack_run.PackError, "missing llmctl-c"):
+            marketplace_tree.check_readme_plugin_table(README, ["llmctl-a", "llmctl-b", "llmctl-c"])
 
     def test_a_row_for_no_package_fails(self) -> None:
-        with self.assertRaisesRegex(pack_marketplace.PackError, "not in the catalogue: llmctl-b"):
-            pack_marketplace.check_readme_plugin_table(README, ["llmctl-a"])
+        with self.assertRaisesRegex(pack_run.PackError, "not in the catalogue: llmctl-b"):
+            marketplace_tree.check_readme_plugin_table(README, ["llmctl-a"])
 
     def test_a_readme_without_the_section_is_not_checked(self) -> None:
-        pack_marketplace.check_readme_plugin_table("# Marketplace\n", ["llmctl-a"])
+        marketplace_tree.check_readme_plugin_table("# Marketplace\n", ["llmctl-a"])
 
     def test_this_repositorys_readme_lists_every_package(self) -> None:
         repo = Path(__file__).resolve().parents[1]
         names = [package.name for package in workspace.packages(repo)]
-        text = (repo / pack_marketplace.README_SOURCE).read_text(encoding="utf-8")
-        pack_marketplace.check_readme_plugin_table(text, names)
+        text = (repo / marketplace_tree.README_SOURCE).read_text(encoding="utf-8")
+        marketplace_tree.check_readme_plugin_table(text, names)

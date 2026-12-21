@@ -23,7 +23,15 @@ from pathlib import Path
 
 import typer
 
-from . import changelog, pack_marketplace, release_notes, workspace
+from . import (
+    bundle_plan,
+    changelog,
+    pack_export,
+    pack_marketplace,
+    pack_run,
+    release_notes,
+    workspace,
+)
 from . import github as githublib
 from . import versions as versionlib
 from .workspace import Log, Package, WorkspaceError, git
@@ -101,7 +109,7 @@ def unfinished(ws: Path, marketplace: Path, packages: Sequence[Package]) -> list
 
 def committed_version(name: str, marketplace: Path) -> str:
     """The version HEAD's bundle of `name` declares; "" when HEAD holds no bundle for it."""
-    bundle = pack_marketplace.bundle_dir_name(name)
+    bundle = bundle_plan.bundle_dir_name(name)
     manifest = git(
         ["show", f"HEAD:plugins/{bundle}/.claude-plugin/plugin.json"], marketplace, check=False
     )
@@ -232,7 +240,7 @@ def main(
             allow_dirty=allow_dirty,
             token=githublib.token(github_token),
         )
-    except (WorkspaceError, pack_marketplace.PackError) as exc:
+    except (WorkspaceError, pack_run.PackError) as exc:
         raise workspace.die(exc) from None
 
 
@@ -242,7 +250,7 @@ def pack(
     """Pack HEAD into `marketplace` at the planned versions, the changelog included."""
     scratch = ws / "build"
     try:
-        with pack_marketplace.pack_root(ws, "HEAD", scratch) as root:
+        with pack_export.pack_root(ws, "HEAD", scratch) as root:
             versions = pack_marketplace.version_map(ws, root, plans)
             today = datetime.now(UTC).strftime("%Y-%m-%d")
             pending = {p.name: changelog.Entry(p.name, p.next, today, notes[p.name]) for p in plans}
@@ -255,8 +263,8 @@ def pack(
                 releases=changelog.history(ws, workspace.packages(root), pending=pending),
                 pi_sections=changelog.pi_sections(ws, workspace.packages(root), pending=pending),
             )
-    except pack_marketplace.PackError as exc:
-        raise pack_marketplace.PackError(f"{exc}\nNothing was committed or tagged.") from exc
+    except pack_run.PackError as exc:
+        raise pack_run.PackError(f"{exc}\nNothing was committed or tagged.") from exc
 
 
 def release(

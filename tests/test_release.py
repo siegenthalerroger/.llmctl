@@ -24,8 +24,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
+from llmctl import bundle_plan, pack_marketplace, release, versions, workspace
 from llmctl import github as githublib
-from llmctl import pack_marketplace, release, versions, workspace
 from llmctl.workspace import WorkspaceError
 
 from .support import write
@@ -84,10 +84,10 @@ def fake_pack(
     wanted = pack_marketplace.version_map(ws, ws, plans)
     planned = {plan.name for plan in plans}
     plugins = marketplace / "plugins"
-    keep = {pack_marketplace.bundle_dir_name(name) for name in wanted}
+    keep = {bundle_plan.bundle_dir_name(name) for name in wanted}
     for name, version in wanted.items():
-        bundle = pack_marketplace.bundle_dir_name(name)
-        if name in planned or not pack_marketplace.bundle_is_current(plugins, name, version):
+        bundle = bundle_plan.bundle_dir_name(name)
+        if name in planned or not bundle_plan.bundle_is_current(plugins, name, version):
             manifest = {"name": name, "version": version}
             write(plugins, f"{bundle}/.claude-plugin/plugin.json", json.dumps(manifest))
     for stale in sorted(plugins.iterdir()) if plugins.is_dir() else []:

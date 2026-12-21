@@ -9,11 +9,12 @@ Authentication: an explicit token, then GITHUB_TOKEN, GH_TOKEN, `gh auth token`.
 from __future__ import annotations
 
 import os
-import subprocess
 from datetime import UTC, datetime
 from typing import Any
 
 import httpx
+
+from . import proc
 
 API_ROOT = "https://api.github.com"
 USER_AGENT = "llmctl-scripts"
@@ -45,7 +46,7 @@ def token(explicit: str = "") -> str:
         if candidate and candidate.strip():
             return candidate.strip()
     try:
-        got = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, check=False)
+        got = proc.run_text(["gh", "auth", "token"])
     except OSError:
         return ""
     return got.stdout.strip() if got.returncode == 0 else ""
