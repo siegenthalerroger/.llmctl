@@ -203,6 +203,26 @@ class GoBuildGateTest(GoHookCase):
         self.assertEqual((done.returncode, done.stdout), (0, ""))
         self.assertEqual(self.calls(), [])
 
+    def test_a_session_started_below_the_repository_root_still_gates_its_module(self) -> None:
+        # Porcelain paths are relative to the repository root, so they must not be
+        # joined onto a launch directory that sits below it.
+        services = self.root / "services"
+        module = services / "a"
+        module.mkdir(parents=True)
+        (module / "go.mod").write_text(MODULE, encoding="utf-8")
+        (module / "a.go").write_text(SOURCE, encoding="utf-8")
+        fake(self.bin, "go", 'echo "go $* in $PWD" >> "$FAKE_LOG"')
+        done = self.hook(self.environment(CLAUDE_PROJECT_DIR=str(services)), {"cwd": str(services)})
+        self.assertEqual((done.returncode, done.stdout), (0, ""))
+        self.assertEqual(self.calls(), [f"go build ./... in {module}", f"go vet ./... in {module}"])
+
+    def test_a_changed_module_outside_the_launch_directory_is_left_alone(self) -> None:
+        services = self.root / "services"
+        services.mkdir()
+        done = self.hook(self.environment(CLAUDE_PROJECT_DIR=str(services)), {"cwd": str(services)})
+        self.assertEqual((done.returncode, done.stdout), (0, ""))
+        self.assertEqual(self.calls(), [])
+
     def test_switch_off(self) -> None:
         for value in ("go-build-gate", "all"):
             with self.subTest(value=value):

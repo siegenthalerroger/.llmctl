@@ -46,11 +46,11 @@ def budget_seconds() -> float:
         return DEFAULT_BUDGET_SECONDS
 
 
-def changed_go_paths(project: Path) -> list[Path] | None:
-    """Uncommitted Go sources and module files, or None when git cannot say."""
+def git(project: Path, *args: str) -> str | None:
+    """Stdout of a git command run in the project, or None when git cannot say."""
     try:
-        status = subprocess.run(
-            ["git", "-C", str(project), "status", "--porcelain", "--untracked-files=all"],
+        result = subprocess.run(
+            ["git", "-C", str(project), *args],
             capture_output=True,
             text=True,
             check=False,
@@ -58,12 +58,27 @@ def changed_go_paths(project: Path) -> list[Path] | None:
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
-    if status.returncode != 0:
+    return result.stdout if result.returncode == 0 else None
+
+
+def within(path: Path, project: Path) -> bool:
+    return path == project or project in path.parents
+
+
+def changed_go_paths(project: Path) -> list[Path] | None:
+    """Uncommitted Go sources and module files inside the project, or None when git cannot say."""
+    toplevel = git(project, "rev-parse", "--show-toplevel")
+    status = git(project, "status", "--porcelain", "--untracked-files=all")
+    if toplevel is None or status is None:
         return None
+    # Porcelain paths are relative to the repository root, not to the directory git ran in.
+    root = Path(toplevel.strip()).resolve()
     paths: list[Path] = []
-    for line in status.stdout.splitlines():
+    for line in status.splitlines():
         name = line[3:].split(" -> ")[-1].strip().strip('"')
-        path = project / name
+        path = root / name
+        if not within(path, project):
+            continue
         if path.suffix == ".go" or path.name in GO_INPUTS:
             paths.append(path)
     return paths
