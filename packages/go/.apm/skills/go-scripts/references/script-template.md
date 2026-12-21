@@ -73,7 +73,7 @@ Build the binary when a caller branches on the code.
 Layout: `go.mod` at the module root, `scripts/rebuild-index.go` beside the code it uses.
 
 ```go
-//go:build ignore
+//go:build helper
 
 // Command rebuild-index regenerates the index. Run from the module root:
 //
@@ -92,7 +92,8 @@ func main() {
 }
 ```
 
-- `//go:build ignore` keeps the file out of `go build ./...`, `go vet ./...` and `go test ./...`.
+- `//go:build helper` keeps the file out of `go build ./...`, `go vet ./...` and `go test ./...`, because no `-tags helper` is passed.
+- Use `helper`, not `ignore`, when the helper imports a module. `go mod tidy` ignores files tagged `ignore`, so it deletes the `require` the helper needs and the next run fails with "replaced but not required". With `helper`, tidy keeps the `require` and the run passes.
 - Its imports resolve against the module's `go.mod`, so a third-party import is versioned by the module, not by the script.
 - `go run ./scripts/rebuild-index.go` works from the module root; the helper can import `example.com/module/internal/...` packages.
-- Verified on Go 1.27.5: the stdlib-only form, and a copy that imports an internal package, both run with `go run` from the module root.
+- Verified on Go 1.27.5 with a second local module and a `replace`: `ignore` fails after `go mod tidy`; `helper` passes `go mod tidy -diff`, `go run ./scripts/helper.go` and the named-file `go run scripts/helper.go`.

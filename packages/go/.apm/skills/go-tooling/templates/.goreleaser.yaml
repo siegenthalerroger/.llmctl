@@ -15,6 +15,11 @@ builds:
     ldflags:
       - -s -w -X main.version={{ .Version }} -X main.commit={{ .Commit }} -X main.date={{ .CommitDate }}
     mod_timestamp: "{{ .CommitTimestamp }}"
+    # Runs before any publisher. Needs the govulncheck tool directive in go.mod.
+    # A reachable known vulnerability in the shipped binary exits non-zero and fails the release.
+    hooks:
+      post:
+        - 'go tool govulncheck -mode binary "{{ .Path }}"'
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
 

@@ -5,6 +5,7 @@ metadata:
       - "https://go.dev/doc/pgo"
       - "https://go.dev/doc/go1.24"
       - "https://goreleaser.com/customization/builds/go/"
+      - "https://goreleaser.com/customization/builds/hooks/"
       - "https://goreleaser.com/customization/archive/"
       - "https://goreleaser.com/customization/checksum/"
       - "https://goreleaser.com/customization/sbom/"
@@ -55,6 +56,7 @@ The template is [.goreleaser.yaml](../templates/.goreleaser.yaml).
 - Deprecated keys to avoid: `archives.format` (use `formats`), `snapshot.name_template` (use `version_template`), `brews` (use `homebrew_casks`), `dockers` (use `dockers_v2`).
 - Stamp `mod_timestamp: "{{ .CommitTimestamp }}"` and `{{ .CommitDate }}` so a rebuild of the same commit is byte-identical.
 - Local dry run: `goreleaser release --snapshot --clean`.
+- Post-build hooks run for each build target with `{{ .Path }}` set to the absolute binary path. A failing post hook fails the build before any publisher runs (GoReleaser v2.20.6, `internal/pipe/build/build.go`, "post hook failed"). The template uses this to run `govulncheck -mode binary` on each binary.
 - The workflow needs `fetch-depth: 0` for the changelog and `contents: write` for the release.
 - The main package must declare the `version`, `commit` and `date` variables that `-X` targets.
 
