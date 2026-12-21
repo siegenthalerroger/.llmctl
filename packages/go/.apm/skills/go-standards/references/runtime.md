@@ -6,16 +6,29 @@ metadata:
       - "https://go.dev/blog/go1.13-errors"
       - "https://go.dev/blog/context-and-structs"
       - "https://go.dev/blog/slog"
-      - "https://go.dev/blog/synctest"
       - "https://go.dev/blog/osroot"
       - "https://go.dev/doc/security/best-practices"
+      - "https://go.dev/doc/go1.27#runtime"
+    adaptedFrom:
+      - url: "https://github.com/leeovery/agentic-skills/blob/8fa2f27054d05ce007c37b09f60594c032543c12/go/skills/go-errors/SKILL.md#L59-L72"
+        license: MIT
+        fidelity: partly-derived
+        took: "The status mapping at the HTTP edge: one function that maps domain errors with errors.Is and errors.AsType, and returns 500 for anything unmapped."
+      - url: "https://github.com/cosmix/loom/blob/41ad00a80704553c36a93bea5eb25b1603457bd9/skills/loom-golang/SKILL.md"
+        license: MIT
+        fidelity: partly-derived
+        took: "The unexported context key type, and the rule to drain and close HTTP response bodies so connections are reused."
+      - url: "https://github.com/spf13/go-skills/blob/383c2f8916313b7f1260a6d15d92a468e4ecc89e/go/SKILL.md"
+        license: MIT
+        fidelity: partly-derived
+        took: "The bounded-concurrency example with errgroup.SetLimit, and the advice to prefer it over a hand-rolled semaphore."
 ---
 
 # Runtime Examples
 
-Worked ✅/❌ pairs for [go-standards §6](../SKILL.md#6-errors) through [§9](../SKILL.md#9-concurrency-and-context). The ✅ code compiles and its tests pass under `go 1.27.5` with a `go 1.27` directive.
+Worked ✅/❌ pairs for [go-standards §6](../SKILL.md#6-errors) through [§9](../SKILL.md#9-concurrency-and-context), plus HTTP timeouts that the core routes here. The ✅ code compiles under `go 1.27.5` with a `go 1.27` directive unless a note says otherwise.
 
-**Contents:** [Errors](#errors) · [Resources](#resources) · [Concurrency and context](#concurrency-and-context) · [Logging](#logging)
+**Contents:** [Errors](#errors) · [Resources](#resources) · [Network and HTTP](#network-and-http) · [Concurrency and context](#concurrency-and-context) · [Logging](#logging)
 
 ## Errors
 
@@ -106,6 +119,24 @@ func RunAll(steps ...func() error) error {
 }
 ```
 
+### Map domain errors at the boundary
+
+✅ The HTTP edge maps each domain error in one place. Anything unmapped is a 500, and the detail is logged there rather than sent to the client:
+
+```go
+func statusFor(err error) int {
+	if errors.Is(err, ErrNotFound) {
+		return http.StatusNotFound
+	}
+	if _, ok := errors.AsType[*ConflictError](err); ok {
+		return http.StatusConflict
+	}
+	return http.StatusInternalServerError
+}
+```
+
+Use the same shape for exit codes in a command: `main` maps errors to codes and nothing below it calls `os.Exit`.
+
 ## Resources
 
 ### Report the Close error on writes
@@ -187,7 +218,11 @@ func Grep(ctx context.Context, pattern, file string) ([]byte, error) {
 }
 ```
 
-### Set HTTP timeouts
+## Network and HTTP
+
+Read this section for any service that makes or accepts network requests.
+
+### Client timeouts and status
 
 ❌ **BAD** — `http.Get` uses `http.DefaultClient`, which never times out:
 
@@ -220,6 +255,20 @@ func Get(ctx context.Context, url string) ([]byte, error) {
 }
 ```
 
+### Drain and close response bodies
+
+A body that is not read to EOF and closed may keep its connection from being reused. `io.Copy(io.Discard, resp.Body)` drains a body the caller does not need:
+
+```go
+defer resp.Body.Close()
+if resp.StatusCode != http.StatusOK {
+	_, _ = io.Copy(io.Discard, resp.Body) // best effort: the status error is the one to report
+	return fmt.Errorf("get %s: unexpected status %s", url, resp.Status)
+}
+```
+
+### Server timeouts
+
 ✅ Servers set every timeout explicitly, because the zero `http.Server` has none:
 
 ```go
@@ -233,7 +282,11 @@ srv := &http.Server{
 }
 ```
 
+Bound each request body with `http.MaxBytesReader` before decoding it.
+
 ## Concurrency and context
+
+Ownership and shutdown reviews belong to the `go-concurrency-lifecycle` skill; this section holds the code patterns.
 
 ### Every goroutine has a waiter
 
@@ -269,11 +322,11 @@ func Run(ctx context.Context, items []string, work func(context.Context, string)
 }
 ```
 
-`WaitGroup.Go`'s function must not panic. Each loop variable is per-iteration when the `go` directive is 1.22 or later (see [idioms.md](./idioms.md)).
+The buffer is correct here only because each worker sends exactly once. A second send into a full buffer blocks as soon as the receiver has gone.
 
 ### Producers stop on context
 
-✅ The sender closes the channel it owns, and the goroutine exits when the context is done:
+✅ For a stream of values, every send races against `ctx.Done()`. The sender closes the channel it owns, and the goroutine exits when the context is done:
 
 ```go
 func Produce(ctx context.Context, n int) <-chan int {
@@ -291,6 +344,25 @@ func Produce(ctx context.Context, n int) <-chan int {
 	return out
 }
 ```
+
+### Bound concurrency
+
+✅ Use `errgroup.SetLimit` from `golang.org/x/sync/errgroup` when the module already requires that package. `Go` blocks until a slot is free, and the first error cancels the context:
+
+```go
+func FetchAll(ctx context.Context, urls []string, maxConcurrent int) error {
+	g, ctx := errgroup.WithContext(ctx)
+	g.SetLimit(maxConcurrent)
+	for _, u := range urls {
+		g.Go(func() error {
+			return fetch(ctx, u)
+		})
+	}
+	return g.Wait()
+}
+```
+
+Without that dependency, do not add it for this alone: bound the work with a buffered channel of the same capacity, and say so in a comment.
 
 ### Context is the first parameter and is never stored
 
@@ -312,6 +384,24 @@ func Lookup(ctx context.Context, id string) (string, error) {
 ```
 
 Use `context.WithCancelCause` when the reason for cancellation matters, and `context.WithoutCancel` to detach work that must outlive the request while keeping its values.
+
+### Context keys have an unexported type
+
+❌ **BAD** — a built-in key type lets any package read or shadow the value:
+
+```go
+ctx = context.WithValue(ctx, "user-id", id)
+```
+
+✅ **GOOD** — an unexported type that only this package can name:
+
+```go
+type ctxKey struct{}
+
+func WithUserID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, ctxKey{}, id)
+}
+```
 
 ### Mutex placement and typed atomics
 
@@ -346,34 +436,6 @@ func (s *Stats) Record(key string) {
 }
 
 func (s *Stats) Done() int64 { return s.done.Load() }
-```
-
-### Test time with `synctest`
-
-❌ **BAD** — a sleep makes the test slow and flaky:
-
-```go
-go func() { time.Sleep(time.Minute); close(done) }()
-time.Sleep(2 * time.Minute)
-```
-
-✅ **GOOD** — `testing/synctest` (1.25+) runs the goroutines on a fake clock:
-
-```go
-func TestSleepUsesFakeClock(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		start := time.Now()
-		done := make(chan struct{})
-		go func() {
-			time.Sleep(time.Minute)
-			close(done)
-		}()
-		<-done
-		if got, want := time.Since(start), time.Minute; got != want {
-			t.Errorf("elapsed = %v, want %v", got, want)
-		}
-	})
-}
 ```
 
 ## Logging

@@ -10,7 +10,7 @@ metadata:
 
 # Design Examples
 
-Worked ✅/❌ pairs for [go-standards §3](../SKILL.md#3-types-and-data-modelling) and [§4](../SKILL.md#4-package-and-api-boundaries). The ✅ code compiles and vets under `go 1.27.5` with a `go 1.27` directive.
+Worked ✅/❌ pairs for [go-standards §3](../SKILL.md#3-types) and [§4](../SKILL.md#4-package-and-api-boundaries). The ✅ code compiles and vets under `go 1.27.5` with a `go 1.27` directive.
 
 **Contents:** [Zero values](#zero-values) · [Closed sets](#closed-sets) · [Package and API boundaries](#package-and-api-boundaries) · [Generics](#generics) · [Optional fields](#optional-fields)
 
