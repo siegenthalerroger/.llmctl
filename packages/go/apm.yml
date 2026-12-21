@@ -1,7 +1,7 @@
 name: llmctl-go
 displayName: llmctl Go
 version: 0.0.0
-description: Ensure modern idiomatic Go with source-authoring standards, single-file program discipline, current module and golangci-lint v2 tooling, gopls-driven navigation, and curated upstream Go skills.
+description: Ensure modern idiomatic Go with source-authoring standards, single-file program discipline, current module and golangci-lint v2 tooling, and the gopls language server.
 author:
   name: siegenthalerroger
   url: https://github.com/siegenthalerroger
@@ -16,64 +16,19 @@ includes: auto
 
 dependencies:
   apm:
-    # spf13/go-skills (MIT) — Steve Francia's set: the broadest current Go
-    # skill found, gated on the module's `go` directive. `go` is the general
-    # authoring skill, `go-release` covers tagging and module publishing; the
-    # reviewer and the cobra-viper and afero library skills are taken for
-    # review and may be cut. Left behind: nothing else in the repository.
-    - spf13/go-skills/go#383c2f8916313b7f1260a6d15d92a468e4ecc89e
-    - spf13/go-skills/go-release#383c2f8916313b7f1260a6d15d92a468e4ecc89e
-    - spf13/go-skills/go-spec-reviewer#383c2f8916313b7f1260a6d15d92a468e4ecc89e
-    - spf13/go-skills/cobra-viper#383c2f8916313b7f1260a6d15d92a468e4ecc89e
-    - spf13/go-skills/afero#383c2f8916313b7f1260a6d15d92a468e4ecc89e
-    # xobotyi/cc-foundry (MIT) — a single golang skill with per-version
-    # references for Go 1.21 to 1.27. Taken without the plugin's .lsp.json.
-    - xobotyi/cc-foundry/plugins/golang/skills/golang#a112645863b7423438173367b3f8d8b1c3471b09
-    # samber/cc-skills-golang (MIT) — the most current large collection; the
-    # v2.0.0 tag is lightweight, so HEAD is pinned. Taken: the language and
-    # practice skills. Left behind: the 17 single-library skills (samber/*,
-    # wire, dig, fx, cobra, viper, testify), golang-lint (installs the v1
-    # module path), golang-project-layout and golang-how-to (both write agent
-    # config files unasked), golang-stay-updated, golang-pkg-go-dev (needs the
-    # author's own CLI).
-    - samber/cc-skills-golang/skills/golang-modernize#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
-    - samber/cc-skills-golang/skills/golang-testing#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
-    - samber/cc-skills-golang/skills/golang-error-handling#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
-    - samber/cc-skills-golang/skills/golang-concurrency#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
-    - samber/cc-skills-golang/skills/golang-context#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
-    - samber/cc-skills-golang/skills/golang-security#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
-    - samber/cc-skills-golang/skills/golang-performance#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
-    - samber/cc-skills-golang/skills/golang-troubleshooting#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
-    - samber/cc-skills-golang/skills/golang-observability#545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf
-    # leeovery/agentic-skills (MIT) — short numbered rules with a reason each,
-    # current to Go 1.27. Taken: errors, concurrency, testing. Left behind:
-    # go-quality, go-architecture, go-types, go-interfaces, go-actions.
-    - leeovery/agentic-skills/go/skills/go-errors#8fa2f27054d05ce007c37b09f60594c032543c12 # v0.2.8
-    - leeovery/agentic-skills/go/skills/go-concurrency#8fa2f27054d05ce007c37b09f60594c032543c12 # v0.2.8
-    - leeovery/agentic-skills/go/skills/go-testing#8fa2f27054d05ce007c37b09f60594c032543c12 # v0.2.8
-    # ngicks/agents-package (MIT) — the only APM-native Go skill found: a
-    # checklist for spotting pre-modern idioms during review.
-    - ngicks/agents-package/vpkg/skills/go-check-outdated-patterns#5e1d2dbae8eca30e2a8aca7f5ccb0951b710f8bf
-    # ashwingopalsamy/golangskills.com (Apache-2.0) — goroutine lifecycle and
-    # shutdown. Pinned to v0.2.0, the newest annotated tag.
+    # ashwingopalsamy/golangskills.com (Apache-2.0) — a goroutine lifecycle and
+    # shutdown review that adds a procedure go-standards does not carry. Pinned
+    # to v0.2.0, the newest annotated tag. The other upstream Go skills reviewed
+    # for this package are not shipped; the project-specific ones are listed,
+    # with pins and caveats, in go-standards' references/project-skills.md.
     - ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle#5ecddc0c30ab02ec4b4e4f97e10759d4260252f9 # v0.2.0
-    # sayeed1999/agent-skills (MIT) — context propagation review. Ships a scan
-    # script; read in the safety review.
-    - sayeed1999/agent-skills/skills/go-ctx-management#a16018f963ea77c8e300263564ef2c2957378200
-    # cosmix/loom (MIT) — a compact general Go skill.
-    - cosmix/loom/skills/loom-golang#41ad00a80704553c36a93bea5eb25b1603457bd9 # v2.0.2
-    # ardanlabs/skills (Apache-2.0) — the modern-Go feature guide, carried as
-    # prose; JetBrains' original wraps a CLI that runs `go install`, so it is
-    # not taken.
-    - ardanlabs/skills/.agents/skills/use-modern-go#864662d864cc92ad089bad8ad1dc070829feb699
-
-  # gopls in its detached stdio MCP mode: workspace, symbol search, package
-  # API, references, diagnostics, rename and vulncheck tools, all read-only
-  # since gopls v0.25. Needs gopls on PATH; scoped here so it loads only in Go
-  # projects.
-  mcp:
+  mcp: []
+  # gopls gives diagnostics after each edit, definitions and references. It
+  # must be on PATH (`go install golang.org/x/tools/gopls@latest`). Only `.go`
+  # is claimed: go.mod and go.work are left to whatever else a project runs.
+  lsp:
     - name: gopls
-      registry: false
-      transport: stdio
       command: gopls
-      args: ["mcp"]
+      args: ["serve"]
+      extensionToLanguage:
+        ".go": go
