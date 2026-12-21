@@ -16,7 +16,7 @@ metadata:
 
 # Idioms by Release
 
-Feature-to-idiom map for [go-standards §1](../SKILL.md#1-language-level-first). Each row's **Min `go`** is the `go` directive that makes the feature safe to use, because language semantics and vet checks depend on the directive as well as the toolchain. The ✅ code compiles under `go 1.27`; the loop-variable pair compiles under both directives.
+Feature-to-idiom map for [go-standards §1](../SKILL.md#1-language-level). Each row's **Min `go`** is the `go` directive that makes the feature safe to use, because language semantics and vet checks depend on the directive as well as the toolchain. The ✅ code compiles under `go 1.27`; the loop-variable pair compiles under both directives.
 
 **Contents:** [Feature table](#feature-table) · [Loop variables](#loop-variables) · [Outdated advice](#outdated-advice)
 
@@ -51,7 +51,7 @@ Feature-to-idiom map for [go-standards §1](../SKILL.md#1-language-level-first).
 | 1.25 | `sync.WaitGroup.Go` | `wg.Go(func() { ... })` | `Add(1)`, `go`, `defer Done()` | 1.25 |
 | 1.25 | `testing/synctest` GA | deterministic time in tests | `time.Sleep` in tests | 1.25 |
 | 1.25 | container-aware `GOMAXPROCS` | no tuning in containers | manual `GOMAXPROCS` or third-party packages | 1.25 |
-| 1.25 | nil-check ordering fix | check `err` before using other results | code that relied on the delayed nil dereference | 1.25 |
+| 1.25 | nil-check ordering fix | check `err` before using results that are invalid on error | code that relied on the delayed nil dereference | 1.25 |
 | 1.25 | `net.JoinHostPort` (vet `hostport`) | host and port | `fmt.Sprintf("%s:%d")` | 1.25 |
 | 1.26 | `new(expr)` | `new(yearsSince(born))`, `new("x")` | `ptr[T]` helpers and temporaries | 1.26 |
 | 1.26 | `errors.AsType[E]` | typed match with the value returned | `var e *T; errors.As(err, &e)` | 1.26 |
@@ -111,5 +111,5 @@ These patterns still appear in generated code and blog posts. Replace them when 
 | "Go has no generic methods" | generic methods on generic types | 1.27 |
 | "Go has no stdlib UUID" | `uuid` package | 1.27 |
 | "The `go` line is advisory" | a strict minimum toolchain | 1.21 |
-| Using a value before checking its `err` | check `err` immediately | 1.25 panics |
+| Using a result before checking its `err`, where the result is invalid on error | check `err` immediately; `io.Reader` results are the exception (use `n` first) | 1.25 panics |
 | `Effective Go` as the style reference | a 2009 document, not updated for later releases | n/a |
