@@ -2,7 +2,7 @@
 
 The release planner compares these between a package's last tag and the
 snapshot being released, so it reads them through the same functions the
-packer renders with (`harness_layout.McpServerOwners`, `agent_render`).
+packer renders with (`harness_layout.McpServerOwners`, `agent_source`).
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import NamedTuple
 
-from . import agent_render, harness_layout, workspace
+from . import agent_source, harness_layout, workspace
 from .workspace import WorkspaceError
 
 __all__ = ["McpServers", "ServerPlugin", "agent_copies_depend_on_servers", "mcp_servers_at"]
@@ -62,8 +62,8 @@ def agent_copies_depend_on_servers(repo: Path | str, package: workspace.Package)
     """
     for rel, text in workspace.package_files(repo, package, ".apm/agents/*.md").items():
         try:
-            agent = agent_render.parse_agent(text, stem=agent_render.agent_stem(Path(rel)))
-        except agent_render.RenderError:
+            agent = agent_source.parse_agent(text, stem=agent_source.agent_stem(Path(rel)))
+        except agent_source.RenderError:
             # Releasing it lets the pack report the error.
             return True
         if agent.restrictions.restricted:

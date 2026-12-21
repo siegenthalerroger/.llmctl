@@ -21,9 +21,8 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from llmctl import always_on, marketplace_tree, pi_package
 from llmctl import harness_layout as hl
-from llmctl import pack_marketplace as pm
-from llmctl import pi_package
 
 from .support import ROOT, write
 
@@ -119,7 +118,9 @@ class GoldenTest(unittest.TestCase):
         self.paths = pi_package.write_pi_extensions(
             self.marketplace,
             bundles,
-            instructions={b: pm.always_on_text(self.marketplace / "plugins" / b) for b in bundles},
+            instructions={
+                b: always_on.always_on_text(self.marketplace / "plugins" / b) for b in bundles
+            },
             log=self.logged.append,
         )
         pi_package.write_pi_package(
@@ -167,7 +168,7 @@ class GoldenTest(unittest.TestCase):
         self.assertFalse((self.marketplace / pi_package.EXTENSIONS_DIR).exists())
 
     def test_sync_keeps_the_extensions(self) -> None:
-        removed = pm.sync(self.marketplace, {BUNDLE, "llmctl-empty"})
+        removed = marketplace_tree.sync(self.marketplace, {BUNDLE, "llmctl-empty"})
         self.assertEqual(removed, [])
 
 
@@ -327,7 +328,7 @@ class BehaviourTest(unittest.TestCase):
         pi_package.write_pi_extensions(
             self.marketplace,
             [bundle.name],
-            instructions={bundle.name: pm.always_on_text(bundle)},
+            instructions={bundle.name: always_on.always_on_text(bundle)},
             log=lambda _: None,
         )
         return pi_package.drive_extension(
@@ -640,7 +641,7 @@ class BaselineDeliveryTest(unittest.TestCase):
         pi_package.write_pi_extensions(
             self.marketplace,
             [self.bundle.name],
-            instructions={self.bundle.name: pm.always_on_text(self.bundle)},
+            instructions={self.bundle.name: always_on.always_on_text(self.bundle)},
             log=lambda _: None,
         )
         return pi_package.check_delivery(
@@ -653,7 +654,7 @@ class BaselineDeliveryTest(unittest.TestCase):
 
     @property
     def expected(self) -> list[str]:
-        return pm.pi_delivery_expected(self.bundle)
+        return always_on.pi_delivery_expected(self.bundle)
 
     def test_each_always_on_body_and_index_line_arrives_exactly_once(self) -> None:
         bodies = [t for t in self.expected if not t.startswith("- ")]

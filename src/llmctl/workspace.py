@@ -11,7 +11,6 @@ from __future__ import annotations
 import fnmatch
 import itertools
 import re
-import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -20,6 +19,8 @@ from typing import Any, Final, TypeAlias
 
 import typer
 from ruamel.yaml import YAML
+
+from . import proc
 
 __all__ = [
     "CATALOGUE",
@@ -207,7 +208,7 @@ def git(
     never the repo being released. Output is read as bytes, so
     `strip_whitespace=False` returns a file's text exactly, CRLF included.
     """
-    result = subprocess.run(["git", *list(args)], cwd=str(cwd), capture_output=capture, check=False)
+    result = proc.run_bytes(["git", *args], cwd, capture=capture)
     if check and result.returncode != 0:
         stderr = (result.stderr or b"").decode("utf-8", "replace").strip()
         raise WorkspaceError("git {} failed in {}\n{}".format(" ".join(args), cwd, stderr))
@@ -244,13 +245,7 @@ def fetch_tags(repo: Path | str, log: Log | None = None) -> None:
     Tags are the baseline for every version plan, so a silent failure here is
     the one that measures every package from the start of history.
     """
-    result = subprocess.run(
-        ["git", "fetch", "--tags", "origin"],
-        cwd=str(repo),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = proc.run_text(["git", "fetch", "--tags", "origin"], repo)
     if result.returncode != 0 and log:
         log(
             "[warn] git fetch --tags failed ({}). Versions are derived from the "

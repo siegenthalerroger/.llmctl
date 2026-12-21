@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import check_licenses, gen_notices, pack_marketplace
+from llmctl import bundle_licenses, check_licenses, gen_notices
 from llmctl import provenance as prov
 
 from .support import SKILLS, block, frontmatter, write
@@ -173,7 +173,7 @@ class BundleTest(unittest.TestCase):
         self.assertEqual(gen_notices.unrecorded(gen_notices.render([bundle], held)), [])
 
     def test_each_files_own_licence_decides_which_texts_the_bundle_ships(self) -> None:
-        needed = pack_marketplace.licenses_needed(self.bundle, set())
+        needed = bundle_licenses.licenses_needed(self.bundle, set())
         self.assertEqual({"Apache-2.0", "MPL-2.0", "GPL-3.0"} - set(needed), set())
 
 

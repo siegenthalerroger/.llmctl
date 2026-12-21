@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import re
 import shutil
-import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple
@@ -25,7 +24,7 @@ from typing import NamedTuple
 import typer
 from ruamel.yaml import YAML
 
-from . import gen_notices, workspace
+from . import gen_notices, proc, workspace
 from . import github as githublib
 from .workspace import Log, Package, WorkspaceError, label
 
@@ -45,19 +44,7 @@ class Moved(NamedTuple):
 SEMVER_TAG_RE = re.compile(r"^refs/tags/v?\d+\.\d+\.\d+\^\{\}$")
 
 
-def apm(args: list[str], cwd: Path) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        ["apm", *args],
-        cwd=str(cwd),
-        capture_output=True,
-        text=True,
-        check=False,
-        encoding="utf-8",
-        errors="replace",
-    )
-
-
-def tail(result: subprocess.CompletedProcess, lines: int = 8) -> str:
+def tail(result: proc.TextResult, lines: int = 8) -> str:
     """The last few non-blank lines of a command's output, for an error message."""
     text = (result.stdout or "") + (result.stderr or "")
     return "\n".join([line for line in text.split("\n") if line.strip()][-lines:])
@@ -74,12 +61,7 @@ def has_annotated_semver_tag(key: tuple[str, str]) -> bool:
     *annotated* semver tag. `git ls-remote --tags` dereferences an annotated tag
     into a second `^{}` row, which is exactly that distinction.
     """
-    result = subprocess.run(
-        ["git", "ls-remote", "--tags", remote_url(key)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = proc.run_text(["git", "ls-remote", "--tags", remote_url(key)])
     if result.returncode != 0:
         return False
     return any(
@@ -91,12 +73,7 @@ def has_annotated_semver_tag(key: tuple[str, str]) -> bool:
 
 def remote_head(key: tuple[str, str]) -> str:
     """The commit the upstream's default branch is on."""
-    result = subprocess.run(
-        ["git", "ls-remote", remote_url(key), "HEAD"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = proc.run_text(["git", "ls-remote", remote_url(key), "HEAD"])
     if result.returncode != 0:
         raise WorkspaceError(
             "git ls-remote {} failed: {}".format(remote_url(key), (result.stderr or "").strip())
@@ -156,7 +133,7 @@ def update_package(
 
     problem = ""
     if not review_only:
-        result = apm(["update", "--yes", "--target", "claude"], package.worktree_path)
+        result = proc.apm(["update", "--yes", "--target", "claude"], package.worktree_path)
         if result.returncode != 0:
             # It writes the manifest only after resolving every pin, so a
             # failure leaves the package as it was. Report it and carry on with
@@ -186,7 +163,7 @@ def update_package(
             log(f"       {label(key)}: no annotated tag upstream, moved to HEAD {head[:12]}")
             bumped = True
         if bumped:
-            result = apm(["install", "--target", "claude"], package.worktree_path)
+            result = proc.apm(["install", "--target", "claude"], package.worktree_path)
             if result.returncode != 0:
                 raise WorkspaceError(
                     f"apm install failed in packages/{package.directory}\n{tail(result)}"
@@ -217,7 +194,7 @@ def update_package(
     return moved, not review_only, problem
 
 
-def last_summary(result: subprocess.CompletedProcess) -> str:
+def last_summary(result: proc.TextResult) -> str:
     """APM's own closing line, which says what it did."""
     lines = [line.strip() for line in (result.stdout or "").split("\n") if line.strip()]
     for line in reversed(lines):
@@ -233,7 +210,7 @@ def audit(package: Package, log: Log = print) -> None:
     arrives rather than what it does. This is the deterministic half of looking:
     the rest is reading the diff below.
     """
-    result = apm(["audit", "--ci", "--no-policy", "--no-fail-fast"], package.worktree_path)
+    result = proc.apm(["audit", "--ci", "--no-policy", "--no-fail-fast"], package.worktree_path)
     if result.returncode == 0:
         log("       audit: clean")
     else:
@@ -403,7 +380,7 @@ def preview(packages: Sequence[Package], log: Log = print) -> None:
     for package in packages:
         log(f"\n[{package.directory}]")
         for command in (["outdated"], ["update", "--dry-run"]):
-            result = apm(command, package.worktree_path)
+            result = proc.apm(command, package.worktree_path)
             log("  $ apm {}".format(" ".join(command)))
             for line in (result.stdout or "").split("\n"):
                 if line.strip():

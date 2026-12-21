@@ -24,7 +24,7 @@ from pathlib import Path
 
 import frontmatter
 
-from . import pack_marketplace
+from . import always_on
 
 __all__ = ["COMMON", "TARGET", "Size", "combinations", "measure", "report", "table", "warnings"]
 
@@ -74,7 +74,7 @@ def measure(bundle_dir: Path) -> Size:
         name=name,
         listed=len(listed),
         discovery=sum(listed),
-        always_on=sum(len(t) for t in pack_marketplace.pi_delivery_expected(bundle_dir)),
+        always_on=sum(len(t) for t in always_on.pi_delivery_expected(bundle_dir)),
     )
 
 
