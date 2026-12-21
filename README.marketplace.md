@@ -220,7 +220,7 @@ apm install siegenthalerroger/.llmctl/packages/baseline --target claude
 
 For Pi, `--target pi` installs one plugin's skills, commands and MCP servers from its source package. Agents, hooks and always-on instructions are not included; use the [Pi](#pi) route for those.
 
-A project whose `apm.yml` already installs a bundle from this marketplace by its path, `plugins/llmctl-<name>-<version>`, needs one change. A fresh `apm install` without its lockfile fails on that path after this release. Run `apm update` to accept the rewritten path. For a local path dependency, edit the path by hand to `plugins/llmctl-<name>`, then reinstall.
+A project whose `apm.yml` already installs a bundle from this marketplace by its path, `plugins/llmctl-<name>-<version>`, needs that path changed. `apm update` rewrites it only when the project's `apm.lock.yaml` records the dependency as installed from this marketplace. Without such a lock entry, as in a fresh copy with only its `apm.yml`, both `apm install` and `apm update` fail on the old path: edit the dependency's `path` to `plugins/llmctl-<name>` and run `apm install`. A local path dependency always needs that edit.
 
 ## What to expect
 
