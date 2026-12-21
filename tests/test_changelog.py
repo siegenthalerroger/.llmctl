@@ -229,7 +229,8 @@ class LayoutMigrationNotesTest(unittest.TestCase):
         self.assertIn("`!plugins/<name>-<version>/…` to `!plugins/<name>/…`", text)
         self.assertIn("reload or restart Pi once", text)
         self.assertIn("`[marketplaces.llmctl-marketplace].sparse_paths`", text)
-        self.assertIn("`apm update`", text)
+        self.assertIn("`apm update` rewrites it only when", text)
+        self.assertIn("edit the dependency's `path` to `plugins/llmctl-<name>`", text)
 
     def test_the_pi_changelog_section_carries_the_exclusion_steps(self) -> None:
         text = self.pi_text(self.release_entries())

@@ -111,9 +111,12 @@ LAYOUT_NOTES: dict[int, str] = {
         'the upgrade fails with "plugin source path is not a directory", and a retry keeps '
         "the plugin on its old version.\n"
         "- **APM.** A consumer `apm.yml` that names a bundle here by "
-        "`plugins/llmctl-<name>-<version>` fails a fresh `apm install` without its lockfile. "
-        "Run `apm update` to accept the rewritten path. A local path dependency needs its path "
-        "edited to `plugins/llmctl-<name>`, then a reinstall."
+        "`plugins/llmctl-<name>-<version>` needs that path changed. `apm update` rewrites "
+        "it only when the project's `apm.lock.yaml` records the dependency as installed from "
+        "this marketplace. Without such a lock entry, as in a fresh copy with only its "
+        "`apm.yml`, both `apm install` and `apm update` fail on the old path: edit the "
+        "dependency's `path` to `plugins/llmctl-<name>` and run `apm install`. A local path "
+        "dependency always needs that edit."
     ),
 }
 
