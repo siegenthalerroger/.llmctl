@@ -87,6 +87,9 @@ class Plan:
 
     `mismatches` is [(subject, scope)]: commits whose scope names a package
     other than the one whose paths they touched.
+
+    `layout` is the layout change this release carries whatever its reason, so a
+    release with commits still says how its bundle moved; None when it carries none.
     """
 
     directory: str
@@ -95,6 +98,7 @@ class Plan:
     next: str
     reason: Reason
     mismatches: list[tuple[str, str]]
+    layout: LayoutChange | None = None
 
     @property
     def commits(self) -> tuple[commitlib.Commit, ...]:
@@ -245,16 +249,23 @@ def plan(
     fetch: bool = True,
     log: Log = print,
 ) -> tuple[list[Plan], list[Skip]]:
-    """(plans, skips) for every package, in discovery order.
+    """(plans, skips): the selected packages, plus every package a layout change moves.
+
+    `only` narrows which packages a release is about, but not a layout change: a
+    bundle packed under an older layout moves to new paths, and a plugin host only
+    picks that up at a new version. So a package whose last tag records an older
+    layout is planned whether or not `only` names it, and every such package gets
+    a new version in the same run. The skips are the selected packages with nothing
+    to release.
 
     Packages, agents, servers and the catalogue are read at `ref`, or from the
     worktree when it is None: the snapshot the caller then packs.
     """
     repo = Path(repo)
-    packages = workspace.select(repo, list(only), ref=ref)
+    selected = {p.name for p in workspace.select(repo, list(only), ref=ref)}
     if (force or version) and not only:
         raise WorkspaceError("--force/--version need --package to say which")
-    if version and len(packages) != 1:
+    if version and len(selected) != 1:
         raise WorkspaceError("--version applies to exactly one --package")
 
     if fetch:
@@ -262,30 +273,26 @@ def plan(
 
     servers_at = functools.cache(functools.partial(mcp_servers_at, repo))
     plans, skips = [], []
-    for package in packages:
+    for package in workspace.packages(repo, ref=ref):
         tag = last_tag(repo, package.name)
         history = commitlib.log(
             repo, f"{tag}..HEAD" if tag else "", f"packages/{package.directory}"
         )
-        changes = layout = None
-        if tag and not history:
-            changes = server_changes_forcing_rerelease(repo, package, tag, servers_at=servers_at)
-            layout = layout_forcing_rerelease(repo, tag)
-        reason = reason_for(history, changes, forced=force or bool(version), layout=layout)
+        if package.name in selected:
+            reason, layout = _selected_reason(
+                repo, package, tag, history, servers_at=servers_at, forced=force or bool(version)
+            )
+        else:
+            reason, layout = _layout_reason(repo, tag, history)
         if reason is None:
-            skips.append(Skip(package.directory, package.name, tag, version_of(tag)))
+            if package.name in selected:
+                skips.append(Skip(package.directory, package.name, tag, version_of(tag)))
             continue
-        if version:
+        if version and package.name in selected:
             check_forced(repo, package.name, tag, version)
             target = version
         else:
             target = next_version(repo, package.name)
-        mismatches = [
-            (c.subject, parsed.scope)
-            for c in history
-            for parsed in [commitlib.parse(c.subject)]
-            if parsed and parsed.scope and parsed.scope != package.directory
-        ]
         plans.append(
             Plan(
                 directory=package.directory,
@@ -293,10 +300,49 @@ def plan(
                 previous=tag,
                 next=target,
                 reason=reason,
-                mismatches=mismatches,
+                mismatches=_mismatches(history, package),
+                layout=layout,
             )
         )
     return plans, skips
+
+
+def _selected_reason(
+    repo: Path | str,
+    package: Package,
+    tag: str | None,
+    history: Sequence[commitlib.Commit],
+    *,
+    servers_at: Callable[[str | None], McpServers],
+    forced: bool,
+) -> tuple[Reason | None, LayoutChange | None]:
+    """Why a selected package is released, and the layout change it carries, if any."""
+    changes = layout = None
+    if tag and not history:
+        changes = server_changes_forcing_rerelease(repo, package, tag, servers_at=servers_at)
+    if tag:
+        layout = layout_forcing_rerelease(repo, tag)
+    return reason_for(history, changes, forced=forced, layout=layout), layout
+
+
+def _layout_reason(
+    repo: Path | str, tag: str | None, history: Sequence[commitlib.Commit]
+) -> tuple[Reason | None, LayoutChange | None]:
+    """Why an unselected package is released: commits or a layout change, never a server."""
+    layout = layout_forcing_rerelease(repo, tag) if tag else None
+    if layout is None:
+        return None, None
+    return reason_for(history, None, forced=False, layout=layout), layout
+
+
+def _mismatches(history: Sequence[commitlib.Commit], package: Package) -> list[tuple[str, str]]:
+    """Commits whose scope names a package other than the one whose paths they touched."""
+    return [
+        (c.subject, parsed.scope)
+        for c in history
+        for parsed in [commitlib.parse(c.subject)]
+        if parsed and parsed.scope and parsed.scope != package.directory
+    ]
 
 
 def _reason_label(reason: Reason) -> str:
@@ -336,8 +382,8 @@ def report(plans: Sequence[Plan], skips: Sequence[Skip], out: TextIO | None = No
         if isinstance(p.reason, McpServerChanges):
             labels = ", ".join(p.reason.labels())
             print(f"          ~ MCP servers: {labels}", file=out)
-        if isinstance(p.reason, LayoutChange):
-            print(f"          ~ packer layout {p.reason.previous} -> {p.reason.current}", file=out)
+        if p.layout is not None:
+            print(f"          ~ packer layout {p.layout.previous} -> {p.layout.current}", file=out)
     for s in skips:
         print(f"[skip]    {s.name:<18} no commits since {s.tag or 'the start'}", file=out)
 
@@ -364,8 +410,8 @@ def as_json(plans: Sequence[Plan], skips: Sequence[Skip]) -> dict:
                 "forced": isinstance(p.reason, Forced),
                 "mcp_server_changes": _changes_json(p.reason),
                 "layout_change": (
-                    {"previous": p.reason.previous, "current": p.reason.current}
-                    if isinstance(p.reason, LayoutChange)
+                    {"previous": p.layout.previous, "current": p.layout.current}
+                    if p.layout is not None
                     else None
                 ),
                 "scope_mismatches": [{"subject": s, "scope": c} for s, c in p.mismatches],

@@ -10,6 +10,7 @@ else, so these tests pin both edges of that exception.
 
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -90,6 +91,47 @@ class AuditTest(unittest.TestCase):
         )
 
 
+class BundleCurrencyTest(unittest.TestCase):
+    """A bundle's folder never changes name, so its manifest decides whether it is current."""
+
+    def setUp(self) -> None:
+        self.plugins = Path(self.enterContext(tempfile.TemporaryDirectory())) / "plugins"
+
+    def pack(self, folder: str, version: str) -> None:
+        manifest = {"name": folder, "version": version}
+        write(self.plugins, f"{folder}/.claude-plugin/plugin.json", json.dumps(manifest))
+
+    def test_a_bundle_declaring_the_version_is_kept(self) -> None:
+        self.pack("llmctl-demo", "2026.12.1")
+        self.assertTrue(
+            pack_marketplace.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1")
+        )
+
+    def test_a_bundle_declaring_another_version_is_packed_again(self) -> None:
+        self.pack("llmctl-demo", "2026.11.1")
+        self.assertFalse(
+            pack_marketplace.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1")
+        )
+
+    def test_a_missing_bundle_is_packed(self) -> None:
+        self.assertFalse(
+            pack_marketplace.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1")
+        )
+
+    def test_a_folder_from_before_the_stable_names_does_not_count(self) -> None:
+        self.pack("llmctl-demo-2026.12.1", "2026.12.1")
+        self.assertFalse(
+            pack_marketplace.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1")
+        )
+
+    def test_a_bundle_without_a_manifest_is_packed(self) -> None:
+        write(self.plugins, "llmctl-demo/skills/s/SKILL.md", "x")
+        self.assertIsNone(pack_marketplace.packed_version(self.plugins / "llmctl-demo"))
+        self.assertFalse(
+            pack_marketplace.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1")
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -108,6 +150,43 @@ README = """\
 
 | `not-a-plugin` | ignored outside the section |
 """
+
+
+class PackPlanTest(unittest.TestCase):
+    """The preview and the pack read one decision: keep, or pack afresh."""
+
+    def setUp(self) -> None:
+        self.plugins = Path(self.enterContext(tempfile.TemporaryDirectory())) / "plugins"
+        self.pack("llmctl-current", "2026.12.1")
+        self.pack("llmctl-stale", "2026.11.1")
+        write(self.plugins, "llmctl-old-2026.12.1/.claude-plugin/plugin.json", "{}")
+        self.versions = {
+            "llmctl-current": "2026.12.1",
+            "llmctl-stale": "2026.12.2",
+            "llmctl-old": "2026.12.1",
+        }
+
+    def pack(self, folder: str, version: str) -> None:
+        write(
+            self.plugins,
+            f"{folder}/.claude-plugin/plugin.json",
+            json.dumps({"name": folder, "version": version}),
+        )
+
+    def test_an_unselected_stale_bundle_is_packed_in_the_preview_too(self) -> None:
+        plan = pack_marketplace.pack_plan(self.plugins, self.versions, repack=set())
+        self.assertEqual(
+            plan,
+            [
+                ("keep", "llmctl-current", "2026.12.1"),
+                ("pack", "llmctl-stale", "2026.12.2"),
+                ("pack", "llmctl-old", "2026.12.1"),
+            ],
+        )
+
+    def test_a_selected_bundle_is_packed_even_when_current(self) -> None:
+        plan = pack_marketplace.pack_plan(self.plugins, self.versions, repack={"llmctl-current"})
+        self.assertEqual(plan[0], ("pack", "llmctl-current", "2026.12.1"))
 
 
 class ReadmePluginTableTest(unittest.TestCase):

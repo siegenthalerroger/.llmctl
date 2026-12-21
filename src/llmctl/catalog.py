@@ -87,7 +87,7 @@ class Plugin:
     name: str
     version: str
     description: str
-    bundle: str  # plugins/<name>-<version>
+    bundle: str  # plugins/<name>
     components: Sequence[Component]
 
 

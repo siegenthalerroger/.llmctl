@@ -201,10 +201,18 @@ def _tagged_releases(repo: Path, packages: Sequence[Package]) -> list[_Release]:
 def _timeline(
     repo: Path, packages: Sequence[Package], pending: Mapping[str, Entry]
 ) -> list[_Release]:
-    """Every release, oldest first; releases made at the same moment keep version order."""
+    """Every release, oldest first.
+
+    Releases made in one run share a moment, and the run's highest version is the
+    one the Pi package reaches, so that one leads the moment: the others follow it
+    as the lower versions it carried. A stable sort on the moment keeps that order.
+    """
     pending_releases = [_Release(_PENDING_AT, entry, None) for entry in pending.values()]
     releases = [*_tagged_releases(repo, packages), *pending_releases]
-    return sorted(releases, key=lambda r: (r.at, versionlib.version_key(r.entry.version)))
+    highest_first = sorted(
+        releases, key=lambda r: versionlib.version_key(r.entry.version), reverse=True
+    )
+    return sorted(highest_first, key=lambda r: r.at)
 
 
 def _sections(timeline: Sequence[_Release]) -> list[list[_Release]]:
@@ -223,6 +231,14 @@ def _sections(timeline: Sequence[_Release]) -> list[list[_Release]]:
             spans.append([])
         spans[-1].append(release)
     return spans
+
+
+def _newest_first(span: Sequence[_Release]) -> list[_Release]:
+    """A span's releases newest first, the run's highest version leading its moment."""
+    highest_first = sorted(
+        span, key=lambda r: versionlib.version_key(r.entry.version), reverse=True
+    )
+    return sorted(highest_first, key=lambda r: r.at, reverse=True)
 
 
 def _with_notes(repo: Path, packages: Mapping[str, Package], release: _Release) -> Entry:
@@ -252,7 +268,7 @@ def pi_sections(
         PiSection(
             version=span[0].entry.version,
             date=span[0].entry.date,
-            releases=tuple(_with_notes(repo, by_name, release) for release in reversed(span)),
+            releases=tuple(_with_notes(repo, by_name, release) for release in _newest_first(span)),
         )
         for span in reversed(spans)
     ]

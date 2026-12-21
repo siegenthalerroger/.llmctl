@@ -11,7 +11,7 @@ from llmctl import catalog, pack_marketplace
 
 from .support import write
 
-BUNDLE = "plugins/p-1.0"
+BUNDLE = "plugins/p"
 
 
 def md(name: str, description: str, extra: str = "") -> str:
@@ -74,7 +74,7 @@ def marketplace(root: Path) -> Path:
 class CatalogTest(unittest.TestCase):
     def setUp(self) -> None:
         self.root = marketplace(Path(self.enterContext(tempfile.TemporaryDirectory())))
-        (self.plugin,) = catalog.read_marketplace(self.root, ["p-1.0"])
+        (self.plugin,) = catalog.read_marketplace(self.root, ["p"])
         self.by_name = {c.name: c for c in self.plugin.components}
 
     def marks(self, name: str) -> dict[str, str]:
@@ -116,14 +116,14 @@ class CatalogTest(unittest.TestCase):
 
     def test_the_catalogue_escapes_pipes_and_links_files(self) -> None:
         text = catalog.render_catalog([self.plugin])
-        self.assertIn("| [`a`](plugins/p-1.0/agents/a.agent.md) | Agent a \\| piped.", text)
+        self.assertIn("| [`a`](plugins/p/agents/a.agent.md) | Agent a \\| piped.", text)
         self.assertIn("| [`p`](#p) | 1.0 | 1 | 2 | 1 |", text)
 
     def test_write_produces_both_files(self) -> None:
-        catalog.write(self.root, ["p-1.0"])
+        catalog.write(self.root, ["p"])
         llms = (self.root / catalog.LLMS_TXT).read_text(encoding="utf-8")
         self.assertTrue(llms.startswith("# market\n\n> A market.\n"))
-        self.assertIn("- [p:s](plugins/p-1.0/skills/s/SKILL.md): Does s.", llms)
+        self.assertIn("- [p:s](plugins/p/skills/s/SKILL.md): Does s.", llms)
         self.assertTrue((self.root / catalog.CATALOG).is_file())
 
     def test_long_descriptions_are_cut_at_a_word(self) -> None:
@@ -169,7 +169,7 @@ class PackedDeliveryTest(unittest.TestCase):
         self, delivery: catalog.PackedDelivery | None
     ) -> dict[tuple[str, str], catalog.Component]:
         (plugin,) = catalog.read_marketplace(
-            self.root, ["p-1.0"], {"p-1.0": delivery} if delivery else None
+            self.root, ["p"], {"p": delivery} if delivery else None
         )
         return {(c.kind, c.name): c for c in plugin.components}
 
@@ -211,9 +211,9 @@ class PackedDeliveryTest(unittest.TestCase):
 
     def test_the_pack_derives_the_mapping_and_writes_one_row(self) -> None:
         """What pack_all runs: the mapping from the packed bundle, then the catalogue."""
-        delivery = pack_marketplace.packed_delivery(self.root, ["p-1.0"])
-        self.assertEqual(delivery["p-1.0"].prompt_skills, {"go.md": "go"})
-        catalog.write(self.root, ["p-1.0"], delivery)
+        delivery = pack_marketplace.packed_delivery(self.root, ["p"])
+        self.assertEqual(delivery["p"].prompt_skills, {"go.md": "go"})
+        catalog.write(self.root, ["p"], delivery)
         text = (self.root / catalog.CATALOG).read_text(encoding="utf-8")
         self.assertEqual(text.count("`go`"), 0)
         (row,) = [line for line in text.splitlines() if "`/go`" in line]
@@ -221,10 +221,10 @@ class PackedDeliveryTest(unittest.TestCase):
 
     def test_the_pack_passes_the_pi_extension_data(self) -> None:
         """pack_all's packed_delivery reads the extension each bundle gets, as rendered."""
-        delivery = pack_marketplace.packed_delivery(self.root, ["p-1.0"])
-        extension = delivery["p-1.0"].pi_extension or {}
+        delivery = pack_marketplace.packed_delivery(self.root, ["p"])
+        extension = delivery["p"].pi_extension or {}
         self.assertEqual(extension.get("mcpSourceNames"), {"docs": "docs", "local": "local"})
-        (plugin,) = catalog.read_marketplace(self.root, ["p-1.0"], delivery)
+        (plugin,) = catalog.read_marketplace(self.root, ["p"], delivery)
         rows = {(c.kind, c.name): c for c in plugin.components}
         self.assertEqual(rows["Hook", "SessionStart: always.py"].harnesses.get("Pi"), "✓")
         self.assertEqual(rows["Instruction", "style"].harnesses.get("Pi"), catalog.VIA_EXTENSION)

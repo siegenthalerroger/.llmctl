@@ -15,7 +15,7 @@ from .support import write
 
 def bundle(root: Path, name: str, *, skills: dict[str, str], instructions: dict[str, str]) -> Path:
     """A packed bundle named `name` holding these SKILL.md and instruction texts."""
-    directory = root / f"{name}-0.0.0"
+    directory = root / name
     write(directory, ".claude-plugin/plugin.json", json.dumps({"name": name}))
     for skill, text in skills.items():
         write(directory, f"skills/{skill}/SKILL.md", text)
@@ -38,7 +38,43 @@ class Measure(unittest.TestCase):
             )
             size = bundle_budget.measure(directory)
         # "abc" + "12345"; "b" + "folded text" + "1234"
-        self.assertEqual(size, Size(name="llmctl-x", skills=2, discovery=8 + 16, always_on=0))
+        self.assertEqual(size, Size(name="llmctl-x", listed=2, discovery=8 + 16, always_on=0))
+
+    def test_an_entry_only_the_user_invokes_is_not_counted(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = bundle(
+                Path(tmp),
+                "llmctl-x",
+                skills={
+                    "a": "---\nname: a\ndescription: 12345\n---\n",
+                    "hidden": (
+                        "---\nname: hidden\ndescription: 123\ndisable-model-invocation: true\n---\n"
+                    ),
+                },
+                instructions={},
+            )
+            size = bundle_budget.measure(directory)
+        self.assertEqual(size, Size(name="llmctl-x", listed=1, discovery=1 + 5, always_on=0))
+
+    def test_a_prompt_is_counted_by_its_command_not_its_hidden_skill_copy(self) -> None:
+        hidden_copy = "---\nname: {}\ndescription: 123\ndisable-model-invocation: true\n---\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = bundle(
+                Path(tmp),
+                "llmctl-x",
+                skills={name: hidden_copy.format(name) for name in ("listed", "unlisted")},
+                instructions={},
+            )
+            write(directory, "commands/listed.md", "---\ndescription: 123\n---\n")
+            write(
+                directory,
+                "commands/unlisted.md",
+                "---\ndescription: 123\ndisable-model-invocation: true\n---\n",
+            )
+            size = bundle_budget.measure(directory)
+        self.assertEqual(
+            size, Size(name="llmctl-x", listed=1, discovery=len("listed") + 3, always_on=0)
+        )
 
     def test_always_on_counts_only_instructions_without_apply_to(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -57,21 +93,21 @@ class Measure(unittest.TestCase):
 class Report(unittest.TestCase):
     def test_combines_the_common_pair_with_each_other_bundle(self) -> None:
         sizes = [
-            Size(name="llmctl-baseline", skills=1, discovery=5_000, always_on=100),
-            Size(name="llmctl-workflow", skills=1, discovery=1_000, always_on=0),
-            Size(name="llmctl-ops", skills=2, discovery=2_500, always_on=7),
+            Size(name="llmctl-baseline", listed=1, discovery=5_000, always_on=100),
+            Size(name="llmctl-workflow", listed=1, discovery=1_000, always_on=0),
+            Size(name="llmctl-ops", listed=2, discovery=2_500, always_on=7),
         ]
         (combined,) = bundle_budget.combinations(sizes)
         self.assertEqual(
             combined,
-            Size(name="baseline + workflow + ops", skills=4, discovery=8_500, always_on=107),
+            Size(name="baseline + workflow + ops", listed=4, discovery=8_500, always_on=107),
         )
         self.assertEqual(bundle_budget.combinations(sizes[1:]), [])
 
     def test_warns_and_marks_only_rows_over_the_target(self) -> None:
         rows = [
-            Size(name="llmctl-a", skills=1, discovery=8_000, always_on=0),
-            Size(name="llmctl-b", skills=1, discovery=8_001, always_on=0),
+            Size(name="llmctl-a", listed=1, discovery=8_000, always_on=0),
+            Size(name="llmctl-b", listed=1, discovery=8_001, always_on=0),
         ]
         self.assertEqual(
             bundle_budget.warnings(rows),

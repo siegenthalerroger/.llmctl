@@ -5,7 +5,7 @@ rest. Client files live under a directory named for the client's namespace
 (`COPILOT_NAMESPACE`, `CODEX_NAMESPACE`), which other clients ignore (Agent
 Plugins spec section 8). What a bundle holds, who reads it and what writes it:
 
-    plugins/<name>-<version>/
+    plugins/<name>/
     ├── .claude-plugin/plugin.json  Claude Code, Desktop, Cowork  APM, moved by relocate_manifest
     ├── .codex-plugin/plugin.json   Codex predating Agent Plugins write_codex_manifest
     ├── plugin.json                 Copilot CLI, current Codex    write_agent_plugin_manifest
@@ -86,7 +86,39 @@ __all__ = [
 #   3  the Claude manifest declares the bundle's language servers inline, where
 #      `.lsp.json` at the root is gone; Copilot CLI reads its own namespace's
 #      `lsp.json`, since the root plugin.json declares the Agent Plugins 1.0 schema
-LAYOUT = 3
+#   4  bundles at stable plugins/<name>/ instead of plugins/<name>-<version>/
+LAYOUT = 4
+
+# What a user or consumer must edit once a layout is released, keyed by the layout
+# that made the edit necessary. A package re-released for layouts after its last tag
+# carries every note in that range in its release notes, so the changelogs say what
+# to do as well as that the content did not change.
+LAYOUT_NOTES: dict[int, str] = {
+    4: (
+        "**Migration.** Bundles moved from `plugins/<name>-<version>/` to `plugins/<name>/`, "
+        "and nothing else about them changed. Each path that named the versioned folder "
+        "needs one edit:\n\n"
+        "- **Pi.** In `~/.pi/agent/settings.json`, change each `plugins/<name>-*/**` pattern "
+        "to `plugins/<name>/**`, and each exclusion `!plugins/<name>-<version>/…` to "
+        "`!plugins/<name>/…`. An exclusion that still names the versioned folder matches "
+        "nothing and silently stops excluding. After you update the filters and the checkout, "
+        "reload or restart Pi once: the extension it loaded before still names the "
+        "versioned folder.\n"
+        "- **Codex.** If you installed with a sparse checkout naming "
+        "`plugins/llmctl-<name>-<version>`, change that entry to `plugins/llmctl-<name>` in "
+        "`[marketplaces.llmctl-marketplace].sparse_paths` in Codex's `config.toml`, keep "
+        "`.agents/plugins`, and run `codex plugin marketplace upgrade`. Without the change "
+        'the upgrade fails with "plugin source path is not a directory", and a retry keeps '
+        "the plugin on its old version.\n"
+        "- **APM.** A consumer `apm.yml` that names a bundle here by "
+        "`plugins/llmctl-<name>-<version>` needs that path changed. `apm update` rewrites "
+        "it only when the project's `apm.lock.yaml` records the dependency as installed from "
+        "this marketplace. Without such a lock entry, as in a fresh copy with only its "
+        "`apm.yml`, both `apm install` and `apm update` fail on the old path: edit the "
+        "dependency's `path` to `plugins/llmctl-<name>` and run `apm install`. A local path "
+        "dependency always needs that edit."
+    ),
+}
 
 AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 AGENT_PLUGINS_MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"

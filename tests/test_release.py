@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -79,15 +80,16 @@ def fake_pack(
     ws: Path, marketplace: Path, plans: Sequence[versions.Plan], _notes: dict[str, str]
 ) -> None:
     """What `pack_all` promises, without apm: every package's bundle at its planned
-    version or its newest tag, packed when planned or missing, every other bundle removed."""
+    version or its newest tag, packed when planned or not current, every other bundle removed."""
     wanted = pack_marketplace.version_map(ws, ws, plans)
     planned = {plan.name for plan in plans}
     plugins = marketplace / "plugins"
-    keep = {pack_marketplace.bundle_dir_name(name, version) for name, version in wanted.items()}
+    keep = {pack_marketplace.bundle_dir_name(name) for name in wanted}
     for name, version in wanted.items():
-        bundle = pack_marketplace.bundle_dir_name(name, version)
-        if name in planned or not (plugins / bundle).is_dir():
-            write(plugins, f"{bundle}/bundle", version)
+        bundle = pack_marketplace.bundle_dir_name(name)
+        if name in planned or not pack_marketplace.bundle_is_current(plugins, name, version):
+            manifest = {"name": name, "version": version}
+            write(plugins, f"{bundle}/.claude-plugin/plugin.json", json.dumps(manifest))
     for stale in sorted(plugins.iterdir()) if plugins.is_dir() else []:
         if stale.name not in keep:
             shutil.rmtree(stale)
@@ -195,7 +197,7 @@ class PlanAndTagTest(ReleaseCase):
             run_git(self.market, "log", "-1", "--format=%s"),
             f"chore(release): a {this_month(1)}, b {this_month(1)}",
         )
-        self.assertTrue((self.market / f"plugins/a-{this_month(1)}/bundle").is_file())
+        self.assertTrue((self.market / "plugins/a/.claude-plugin/plugin.json").is_file())
 
     def test_no_push_leaves_both_origins_untouched(self) -> None:
         self.release(no_push=True)
@@ -288,14 +290,22 @@ class HealingTest(ReleaseCase):
         run_git(self.market.parent, "clone", "-q", str(self.fleet.market_origin), self.market.name)
 
     def published(self) -> tuple[str, set[str], set[str]]:
-        """The marketplace origin's head, its bundles and its tags."""
+        """The marketplace origin's head, the `name@version` each bundle declares, and its tags.
+
+        A bundle's folder has no version in it, so the version comes from its manifest.
+        """
         origin = self.fleet.market_origin
         files = run_git(origin, "ls-tree", "-r", "--name-only", "main").split()
-        bundles = {f.split("/")[1] for f in files if f.startswith("plugins/")}
+        manifests = [
+            f
+            for f in files
+            if f.startswith("plugins/") and f.endswith("/.claude-plugin/plugin.json")
+        ]
+        bundles = set()
+        for path in manifests:
+            manifest = json.loads(run_git(origin, "show", f"main:{path}"))
+            bundles.add(f"{manifest['name']}@{manifest['version']}")
         return run_git(origin, "rev-parse", "main"), bundles, Fleet.tags(origin)
-
-    def bundles(self, *tags: str) -> set[str]:
-        return {tag.replace("@", "-") for tag in tags}
 
     def test_a_failed_marketplace_push_leaves_the_workspace_tags_published(self) -> None:
         self.fail_the_marketplace_push()
@@ -315,7 +325,7 @@ class HealingTest(ReleaseCase):
         self.assertIn("nothing to release", printed)
         self.assertIn("[heal] finishing", printed)
         head, bundles, tags = self.published()
-        self.assertEqual((bundles, tags), (self.bundles(*self.first), self.first))
+        self.assertEqual((bundles, tags), (self.first, self.first))
         self.assertEqual(head, run_git(self.market, "rev-parse", "HEAD"))
 
     def test_the_next_run_from_a_fresh_clone_packs_tags_and_pushes(self) -> None:
@@ -323,7 +333,7 @@ class HealingTest(ReleaseCase):
         self.fresh_marketplace_clone()
         self.release()
         _, bundles, tags = self.published()
-        self.assertEqual((bundles, tags), (self.bundles(*self.first), self.first))
+        self.assertEqual((bundles, tags), (self.first, self.first))
         origin = self.fleet.market_origin
         for tag in self.first:
             self.assertEqual(versions.notes_of(origin, tag), versions.notes_of(self.ws, tag))
@@ -359,7 +369,18 @@ class HealingTest(ReleaseCase):
         _, bundles, tags = self.published()
         # a@.1 is superseded by a@.2 in the same pack, so only b's tag is finished.
         expected = {f"a@{this_month(2)}", f"b@{this_month(1)}"}
-        self.assertEqual((bundles, tags), (self.bundles(*expected), expected))
+        self.assertEqual((bundles, tags), (expected, expected))
+
+    def test_a_new_tag_whose_marketplace_push_failed_is_healed_to_its_version(self) -> None:
+        self.release()
+        self.fleet.commit("packages/a/x.md", "feat(a): more")
+        self.fail_the_marketplace_push()
+        self.fresh_marketplace_clone()
+        self.release()
+        new_a = f"a@{this_month(2)}"
+        _, bundles, tags = self.published()
+        self.assertEqual(tags, self.first | {new_a})
+        self.assertEqual(bundles, {new_a, f"b@{this_month(1)}"})
 
     def test_a_healing_run_that_fails_can_be_retried(self) -> None:
         self.fail_the_marketplace_push()
@@ -369,7 +390,7 @@ class HealingTest(ReleaseCase):
         allow_pushes(self.fleet.market_origin)
         self.release()
         finished = self.published()
-        self.assertEqual(finished[1:], (self.bundles(*self.first), self.first))
+        self.assertEqual(finished[1:], (self.first, self.first))
         calls = self.pack.call_count
         self.release()
         self.assertEqual((self.pack.call_count, self.published()), (calls, finished))
@@ -457,6 +478,65 @@ class EnsureReleasesTest(ReleaseCase):
         self.assertIn(self.a, str(caught.exception))
         self.assertNotIn(self.b, str(caught.exception))
         self.assertTrue(any("not permitted" in line and self.b in line for line in self.log))
+
+
+class UnfinishedTest(unittest.TestCase):
+    """A bundle's folder never changes name, so HEAD's manifest says what it holds."""
+
+    def setUp(self) -> None:
+        tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.ws, self.market, self.origin = tmp / "ws", tmp / "market", tmp / "origin.git"
+        self.ws.mkdir()
+        run_git(self.ws, "init", "-q", "-b", "main")
+        write(self.ws, "packages/a/apm.yml", "name: a\n")
+        self.commit(self.ws)
+        run_git(self.ws, "tag", "a@2026.1.1")
+        run_git(tmp, "init", "-q", "--bare", "-b", "main", str(self.origin))
+        self.market.mkdir()
+        run_git(self.market, "init", "-q", "-b", "main")
+        run_git(self.market, "remote", "add", "origin", str(self.origin))
+        self.package = workspace.Package(
+            directory="a", worktree_path=self.ws / "packages/a", name="a", manifest={}
+        )
+
+    @staticmethod
+    def commit(repo: Path) -> None:
+        run_git(repo, "add", "-A")
+        run_git(
+            repo,
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-q",
+            "-m",
+            "x",
+            "--allow-empty",
+        )
+
+    def publish_bundle(self, version: str) -> None:
+        write(
+            self.market,
+            "plugins/a/.claude-plugin/plugin.json",
+            json.dumps({"name": "a", "version": version}),
+        )
+        self.commit(self.market)
+
+    def test_a_bundle_holding_an_older_version_is_unfinished(self) -> None:
+        self.publish_bundle("2026.1.0")
+        self.assertEqual(release.unfinished(self.ws, self.market, [self.package]), ["a@2026.1.1"])
+
+    def test_a_bundle_holding_the_tagged_version_is_not_unfinished(self) -> None:
+        self.publish_bundle("2026.1.1")
+        self.assertEqual(release.unfinished(self.ws, self.market, [self.package]), [])
+
+    def test_no_bundle_in_head_is_unfinished(self) -> None:
+        self.commit(self.market)
+        self.assertEqual(release.committed_version("a", self.market), "")
+        self.assertEqual(release.unfinished(self.ws, self.market, [self.package]), ["a@2026.1.1"])
 
 
 if __name__ == "__main__":

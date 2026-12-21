@@ -41,7 +41,7 @@ interface Plugin {
 
 const PLUGIN: Plugin = {
 	"name": "llmctl-demo",
-	"root": "plugins/llmctl-demo-2026.12.1",
+	"root": "plugins/llmctl-demo",
 	"instructions": "Be brief.",
 	"mcpServers": {
 		"context7": {

@@ -18,6 +18,7 @@ instead of a path with the version in it.
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -78,6 +79,15 @@ def refresh_command(marketplace_name: str, stem: str) -> str:
     )
 
 
+def bundle_identity(bundle_dir: Path) -> tuple[str, str]:
+    """The plugin name and version a bundle's Claude manifest declares.
+
+    The folder name is the plugin name with no version, so it cannot supply either.
+    """
+    manifest = json.loads((bundle_dir / ".claude-plugin" / "plugin.json").read_text("utf-8"))
+    return manifest["name"], manifest["version"]
+
+
 def write_codex_roles(
     marketplace: Path, bundles: Sequence[str], marketplace_name: str
 ) -> list[str]:
@@ -86,10 +96,12 @@ def write_codex_roles(
     owners: dict[str, str] = {}
     files: dict[str, str] = {}
     for bundle in bundles:
-        name, _, version = bundle.rpartition("-")
-        for role in sorted(
-            (marketplace / "plugins" / bundle / CODEX_NAMESPACE / "agents").glob("*.toml")
-        ):
+        bundle_dir = marketplace / "plugins" / bundle
+        roles = sorted((bundle_dir / CODEX_NAMESPACE / "agents").glob("*.toml"))
+        if not roles:
+            continue
+        name, version = bundle_identity(bundle_dir)
+        for role in roles:
             stem = role.stem
             if stem in owners:
                 raise ValueError(

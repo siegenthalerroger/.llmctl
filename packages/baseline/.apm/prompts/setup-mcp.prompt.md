@@ -1,5 +1,6 @@
 ---
-description: "Converts MCP server definitions — pasted config or an mcp.json path — into an apm.yml dependencies.mcp block with every secret moved to a ${VAR} placeholder. Use when asked to add or wire an MCP server into a repository managed with APM. Not for the per-harness files (.vscode/mcp.json, .mcp.json, .codex/config.toml), which APM generates on deploy."
+description: "Converts MCP server definitions — pasted config or an mcp.json path — into an apm.yml dependencies.mcp block with every secret moved to a ${VAR} placeholder."
+disable-model-invocation: true
 argument-hint: "paste MCP server definitions or a path to an mcp.json"
 ---
 

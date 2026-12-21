@@ -29,7 +29,7 @@ from .support import ROOT, write
 
 GOLDEN = Path(__file__).parent / "golden"
 ALWAYS_ON_SCRIPT = ROOT / "packages/baseline/.apm/hooks/scripts/always-on-instructions.py"
-BUNDLE = "llmctl-demo-2026.12.1"
+BUNDLE = "llmctl-demo"
 PY = sys.executable
 
 # Prints its stdin payload to a file beside it, then answers as `HOOK_ANSWER` says.
@@ -61,7 +61,7 @@ def make_bundle(
     instructions: dict[str, str] | None = None,
 ) -> Path:
     """A bundle as the packer leaves it, holding only what the extension reads."""
-    out = plugins / f"{name}-2026.12.1"
+    out = plugins / name
     manifest: dict[str, Any] = {"name": name, "version": "2026.12.1"}
     if hooks is not None:
         manifest["hooks"] = "./hooks.json"
@@ -115,7 +115,7 @@ class GoldenTest(unittest.TestCase):
         )
         make_bundle(self.marketplace / "plugins", name="llmctl-empty")
         self.logged: list[str] = []
-        bundles = [BUNDLE, "llmctl-empty-2026.12.1"]
+        bundles = [BUNDLE, "llmctl-empty"]
         self.paths = pi_package.write_pi_extensions(
             self.marketplace,
             bundles,
@@ -161,13 +161,13 @@ class GoldenTest(unittest.TestCase):
 
     def test_a_repack_with_nothing_for_pi_removes_the_directory(self) -> None:
         paths = pi_package.write_pi_extensions(
-            self.marketplace, ["llmctl-empty-2026.12.1"], instructions={}, log=self.logged.append
+            self.marketplace, ["llmctl-empty"], instructions={}, log=self.logged.append
         )
         self.assertEqual(paths, [])
         self.assertFalse((self.marketplace / pi_package.EXTENSIONS_DIR).exists())
 
     def test_sync_keeps_the_extensions(self) -> None:
-        removed = pm.sync(self.marketplace, {BUNDLE, "llmctl-empty-2026.12.1"})
+        removed = pm.sync(self.marketplace, {BUNDLE, "llmctl-empty"})
         self.assertEqual(removed, [])
 
 
@@ -290,7 +290,7 @@ class McpTranslationTest(unittest.TestCase):
             with self.assertRaisesRegex(hl.LayoutError, "same server"):
                 pi_package.write_pi_extensions(
                     marketplace,
-                    ["llmctl-a-2026.12.1", "llmctl-b-2026.12.1"],
+                    ["llmctl-a", "llmctl-b"],
                     instructions={},
                     log=lambda _: None,
                 )
@@ -615,7 +615,7 @@ def pack_baseline_like_apm(plugins: Path) -> Path:
     rewrites `${CLAUDE_PLUGIN_ROOT}/.apm/` paths in hooks.json to the bundle
     root. The pack gate runs the same check on a real pack.
     """
-    out = plugins / "llmctl-baseline-2026.12.1"
+    out = plugins / "llmctl-baseline"
     shutil.copytree(BASELINE / "instructions", out / "instructions")
     shutil.copytree(BASELINE / "hooks/scripts", out / "hooks/scripts")
     source = (BASELINE / "hooks/always-on-instructions.hook.json").read_text(encoding="utf-8")
