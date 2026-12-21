@@ -153,7 +153,8 @@ Keys under `metadata.*` are this repository's conventions, except `metadata.shor
 - **Skipping the consistency pass** — newer, more literal-following models are MORE damaged by contradictory instructions, not less. A lower-priority clause that conflicts with a higher one degrades adherence to both.
 - **"When to use" sections in the body** — the body loads only after activation. All trigger text belongs in `description`.
 - **Second person** ("you should") — use imperative mood.
-- **Time-sensitive content** without an escape hatch, and **Windows-style paths** — always forward slashes.
+- **History in content** — state the rule as it stands now. No dates (access dates, "as of"), no "moved from" or "no longer", no inventory of what this repository ships, no pointer to this repository's backlog or issues; history belongs in the commit message.
+- **Windows-style paths** — always forward slashes.
 - **Restating a tool's schema** — duplicated prose interferes with autonomous tool selection.
 - **Polishing marginal content** — delete it. Coherent-but-irrelevant text measurably hurts more than incoherent filler.
 - **Accumulating speculative rules** — recurring observed mistakes justify durable gotchas; first correct or consolidate existing guidance. Document established requirements and evidenced serious hazards without waiting for repeat failures, but do not append a rule after every wrong result.

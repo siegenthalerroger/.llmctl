@@ -240,7 +240,7 @@ The cross-type anti-patterns ("When to Use" body sections, Windows paths, blurre
 
 - **Too many options** — Provide a default with an escape hatch, not a menu of alternatives.
 - **Deeply nested references** — Keep references one level deep from SKILL.md. Nested or referenced files may only be partially (head-style) read.
-- **Time-sensitive information** — Avoid "if before date X, use Y". Use a collapsible "old patterns" section instead.
+- **Time-sensitive information** — Write the current behaviour only. Drop superseded patterns instead of keeping an "old patterns" section; the history is in git.
 - **Vague file names** — Use descriptive names (`form_validation_rules.md`, not `doc2.md`).
 
 ## Validation Checklist
