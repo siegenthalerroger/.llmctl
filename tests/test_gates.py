@@ -6,11 +6,13 @@ missing; check.py's own gates are only asked what they declare, never run.
 
 from __future__ import annotations
 
+import contextlib
 import io
 import tempfile
 import unittest
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from rich.console import Console
@@ -186,3 +188,76 @@ class LockfilesGateTest(RunnerCase):
         self.assertEqual(status, "fail")
         self.assertIn("must be 40-hex commit SHAs, not main", detail)
         self.assertIn(f"owner/repo pinned at main but locked at {OLD[:12]}", detail)
+
+
+PACK_CHECKS = (
+    "_check_versions",
+    "_check_bundles",
+    "_check_pi_delivery",
+    "_check_sizes",
+    "_check_notices",
+)
+
+
+class PackGateTest(RunnerCase):
+    """gate_pack's own control flow: packing is patched out, the checks it runs are real."""
+
+    def run_pack_gate(
+        self, checks: Callable[..., Iterator[check._Checked]] | None = None
+    ) -> gates.Outcome:
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(
+                mock.patch.object(
+                    check.workspace, "packages", return_value=[SimpleNamespace(name="p")]
+                )
+            )
+            stack.enter_context(mock.patch.object(check.pack_marketplace, "pack_all"))
+            stack.enter_context(mock.patch.object(check.changelog, "history", return_value={}))
+            if checks is not None:
+                stack.enter_context(mock.patch.object(check, "_pack_checks", new=checks))
+            return check.gate_pack(quiet(self.repo))
+
+    def test_the_first_failing_check_ends_the_gate(self) -> None:
+        def checks(*_args: object) -> Iterator[check._Checked]:
+            yield check._Checked(failure=gates.fail("bad"))
+            raise AssertionError("a later check ran")
+
+        outcome = self.run_pack_gate(checks)
+        self.assertEqual((outcome.status, outcome.detail), ("fail", "bad"))
+
+    def test_notes_and_warnings_of_every_passing_check_reach_the_outcome(self) -> None:
+        def checks(*_args: object) -> Iterator[check._Checked]:
+            yield check._Checked(note="n1", warnings=("w",))
+            yield check._Checked(note="n2")
+
+        outcome = self.run_pack_gate(checks)
+        self.assertEqual(outcome.status, "pass")
+        self.assertIn("n1; n2", outcome.detail)
+        self.assertEqual(outcome.data["warnings"], ["w"])
+
+    def test_every_pack_check_runs_when_each_passes(self) -> None:
+        with contextlib.ExitStack() as stack:
+            fakes = {
+                name: stack.enter_context(
+                    mock.patch.object(check, name, return_value=check._Checked())
+                )
+                for name in PACK_CHECKS
+            }
+            outcome = self.run_pack_gate()
+        self.assertEqual(outcome.status, "pass")
+        for name, fake in fakes.items():
+            self.assertEqual(fake.call_count, 1, name)
+
+
+class CheckVersionsTest(unittest.TestCase):
+    def check_versions(self, payload: dict) -> check._Checked:
+        with mock.patch.object(check.pack_run, "pack_json", return_value=payload):
+            return check._check_versions(Path("/marketplace"))
+
+    def test_a_payload_without_an_ok_flag_fails_and_names_the_unversioned_package(self) -> None:
+        checked = self.check_versions(
+            {"version_alignment": {"packages": [{"path": "plugins/a", "reason": "no version"}]}}
+        )
+        self.assertIsNotNone(checked.failure)
+        self.assertEqual(checked.failure.status, "fail")
+        self.assertIn("plugins/a: no version", checked.failure.detail)

@@ -252,3 +252,64 @@ class ReportProblemsTest(unittest.TestCase):
             self.assertEqual(update.report_problems(["p: apm update: boom"]), 1)
         self.assertIn("1 package(s) could not be updated", out.getvalue())
         self.assertIn("p: apm update: boom", out.getvalue())
+
+
+class BumpUntaggedTest(unittest.TestCase):
+    KEY = ("owner/repo", "")
+
+    def setUp(self) -> None:
+        self.ws = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.manifest = write(self.ws, "apm.yml", MANIFEST)
+
+    def test_a_pin_apm_update_already_moved_is_left_alone(self) -> None:
+        tagged = mock.patch.object(update, "has_annotated_semver_tag", return_value=False)
+        head = mock.patch.object(update, "remote_head", return_value=NEW)
+        with tagged, head as remote:
+            result = update.bump_untagged(self.manifest, {self.KEY: NEW}, quiet)
+
+        self.assertEqual(result, (set(), []))
+        remote.assert_not_called()
+        self.assertEqual(self.manifest.read_text(encoding="utf-8"), MANIFEST)
+
+    def test_a_pin_already_at_the_upstream_head_is_unchanged(self) -> None:
+        tagged = mock.patch.object(update, "has_annotated_semver_tag", return_value=False)
+        head = mock.patch.object(update, "remote_head", return_value=OLD)
+        with tagged, head:
+            result = update.bump_untagged(self.manifest, {self.KEY: OLD}, quiet)
+
+        self.assertEqual(result, (set(), []))
+        self.assertEqual(self.manifest.read_text(encoding="utf-8"), MANIFEST)
+
+
+class UpdatePackagesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.ws = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        write(self.ws, "packages/p/apm.yml", MANIFEST)
+        write(self.ws, "packages/p/apm.lock.yaml", lock_of(OLD))
+        commit_all(self.ws, "2026-01-01T00:00:00Z")
+        self.package = workspace.Package("p", self.ws / "packages" / "p", "p", {})
+
+    def test_a_package_that_could_not_be_updated_is_returned_with_its_directory(self) -> None:
+        failed = done(returncode=1, stderr="Expected exactly one apm.yml entry\n")
+        apm = mock.patch.object(update.proc, "apm", side_effect=fake_apm(update=failed))
+        tagged = mock.patch.object(update, "has_annotated_semver_tag", return_value=True)
+        with apm, tagged, contextlib.redirect_stdout(io.StringIO()):
+            moved, problems = update.update_packages(self.ws, [self.package], False)
+
+        self.assertEqual(moved, [])
+        (problem,) = problems
+        self.assertTrue(problem.startswith("p: apm update:"), problem)
+
+
+class ReportOutcomeTest(unittest.TestCase):
+    def test_a_problem_makes_the_run_exit_non_zero(self) -> None:
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = update.report_outcome(None, [], ["p: apm update: boom"], 5)
+        self.assertEqual(code, 1)
+
+    def test_nothing_moved_and_no_problem_exits_zero(self) -> None:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = update.report_outcome(None, [], [], 5)
+        self.assertEqual(code, 0)
+        self.assertIn("Nothing moved", out.getvalue())
