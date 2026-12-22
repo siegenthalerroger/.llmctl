@@ -43,7 +43,9 @@ def frontmatter_block(text: str) -> Frontmatter:
 
     The one fence rule every reader applies: the opening `---` is the first line, at
     column zero, with nothing before it, and the block closes at the first later line
-    that is `---` at column zero. Text that starts like a block but breaks that rule is
+    that is `---` at column zero. Nothing follows a fence on its line but the line
+    ending, because the hook that reads these files at session start splits on the
+    exact fence. Text that starts like a block but breaks that rule is
     a problem, not a file without frontmatter: a block that is silently skipped is the
     failure this exists to make loud.
     """
@@ -59,6 +61,8 @@ def frontmatter_block(text: str) -> Frontmatter:
         problems.append("leading whitespace precedes the opening fence")
     if lines[0].rstrip() != FENCE:
         problems.append(f"the opening fence is `{lines[0].rstrip()}`, not `---`")
+    elif not _is_fence(lines[0]):
+        problems.append("whitespace follows the opening fence")
     closing = _closing_line(lines)
     if closing is None:
         return Frontmatter(None, (*problems, _missing_closing_fence(lines)), body=text)
@@ -68,10 +72,16 @@ def frontmatter_block(text: str) -> Frontmatter:
 
 
 def _closing_line(lines: list[str]) -> int | None:
-    return next((i for i in range(1, len(lines)) if lines[i].rstrip() == FENCE), None)
+    return next((i for i in range(1, len(lines)) if _is_fence(lines[i])), None)
+
+
+def _is_fence(line: str) -> bool:
+    return line.removesuffix("\r") == FENCE
 
 
 def _missing_closing_fence(lines: list[str]) -> str:
+    if any(line.rstrip() == FENCE for line in lines[1:]):
+        return "whitespace follows the closing `---` fence"
     if any(line.strip() == FENCE for line in lines[1:]):
         return "the closing `---` fence is indented"
     return "no closing `---` fence"
