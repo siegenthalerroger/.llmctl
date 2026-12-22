@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from . import yaml_io
+from .bundle import CLAUDE_MANIFEST, bundle_dir
 from .harness_layout import CODEX_NAMESPACE, COPILOT_NAMESPACE
 from .markdown_frontmatter import mapping_of
 
@@ -393,14 +394,14 @@ def read_marketplace(
     pi = _json(marketplace / "package.json").get("pi") or {}
     plugins = []
     for bundle in bundles:
-        bundle_dir = marketplace / "plugins" / bundle
-        claude = _json(bundle_dir / ".claude-plugin" / "plugin.json")
+        folder = bundle_dir(marketplace, bundle)
+        claude = _json(folder / CLAUDE_MANIFEST)
         b = _Bundle(
             root=marketplace,
-            dir=bundle_dir,
+            dir=folder,
             claude=claude,
-            agent_plugins=_json(bundle_dir / "plugin.json"),
-            codex=_json(bundle_dir / ".codex-plugin" / "plugin.json"),
+            agent_plugins=_json(folder / "plugin.json"),
+            codex=_json(folder / ".codex-plugin" / "plugin.json"),
             pi=pi,
             delivery=delivery.get(bundle, PackedDelivery()),
         )

@@ -8,7 +8,6 @@ one means, and what a skip means, is in CONTRIBUTING.md#continuous-integration.
 
 from __future__ import annotations
 
-import json
 import shutil
 import tempfile
 from pathlib import Path
@@ -35,6 +34,7 @@ from . import (
 )
 from . import commits as commitlib
 from . import gates as gatelib
+from .bundle import PLUGINS_DIR, read_claude_manifest
 from .errors import LlmctlError
 from .gates import Context, Gate, Need, Outcome, fail, ok, skip
 from .pins import SHA_RE, diff_pins, locked_of, pins_of, read_lock
@@ -285,7 +285,7 @@ def gate_pack(ctx: Context) -> Outcome:
                 errors=payload.get("errors"),
             )
 
-        bundles = sorted((marketplace / "plugins").iterdir())
+        bundles = sorted((marketplace / PLUGINS_DIR).iterdir())
         # Offline, so each bundle's Agent Plugins files are held to their schema
         # wherever the gate runs, with or without a harness CLI.
         bad = [
@@ -313,8 +313,8 @@ def gate_pack(ctx: Context) -> Outcome:
         # the plugin's real SessionStart hooks run: every always-on text once.
         if node := pi_package.node_command():
             problems = []
-            for bundle in sorted((marketplace / "plugins").iterdir()):
-                name = json.loads((bundle / ".claude-plugin" / "plugin.json").read_text())["name"]
+            for bundle in sorted((marketplace / PLUGINS_DIR).iterdir()):
+                name = read_claude_manifest(bundle)["name"]
                 problems += pi_package.check_delivery(
                     marketplace,
                     name,
@@ -328,7 +328,7 @@ def gate_pack(ctx: Context) -> Outcome:
         else:
             notes.append("no Node 22.6 or later; Pi delivery not checked")
 
-        over = report_bundle_sizes(ctx, marketplace / "plugins")
+        over = report_bundle_sizes(ctx, marketplace / PLUGINS_DIR)
         notes.append(f"{len(over)} row(s) over the skill-discovery target")
 
         text = (marketplace / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")

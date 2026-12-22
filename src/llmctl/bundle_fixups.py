@@ -9,8 +9,10 @@ import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
-from . import check_references, harness_layout, yaml_io
+from . import yaml_io
+from .bundle import CLAUDE_MANIFEST, read_claude_manifest, write_claude_manifest
 from .pack_run import PackError
+from .workspace import CROSS_MARKETPLACE
 
 __all__ = [
     "KEEP_PREFIXES",
@@ -86,11 +88,11 @@ def relocate_manifest(bundle_dir: Path) -> bool:
     that Copilot and Codex read (see write_agent_plugin_manifest).
     """
     root = bundle_dir / "plugin.json"
-    nested = bundle_dir / ".claude-plugin"
+    target = bundle_dir / CLAUDE_MANIFEST
     if not root.is_file():
-        return (nested / "plugin.json").is_file()
-    nested.mkdir(exist_ok=True)
-    shutil.move(str(root), str(nested / "plugin.json"))
+        return target.is_file()
+    target.parent.mkdir(exist_ok=True)
+    shutil.move(str(root), str(target))
     return True
 
 
@@ -114,9 +116,9 @@ def apply_display_name(bundle_dir: Path, display_name: str | None) -> None:
     """Set `displayName` in the Claude manifest, which the Codex one derives from."""
     if display_name is None:
         return
-    manifest = harness_layout.read_claude_manifest(bundle_dir)
+    manifest = read_claude_manifest(bundle_dir)
     manifest["displayName"] = display_name
-    harness_layout.write_json(bundle_dir / ".claude-plugin" / "plugin.json", manifest)
+    write_claude_manifest(bundle_dir, manifest)
 
 
 def apply_plugin_dependencies(bundle_dir: Path, dependencies: Sequence[str]) -> None:
@@ -134,12 +136,11 @@ def apply_plugin_dependencies(bundle_dir: Path, dependencies: Sequence[str]) -> 
     for dependency in dependencies:
         if "@" in dependency:
             raise PackError(
-                f"{bundle_dir.name}: pluginDependencies {dependency!r} "
-                f"{check_references.CROSS_MARKETPLACE}"
+                f"{bundle_dir.name}: pluginDependencies {dependency!r} {CROSS_MARKETPLACE}"
             )
-    manifest = harness_layout.read_claude_manifest(bundle_dir)
+    manifest = read_claude_manifest(bundle_dir)
     manifest["dependencies"] = list(dependencies)
-    harness_layout.write_json(bundle_dir / ".claude-plugin" / "plugin.json", manifest)
+    write_claude_manifest(bundle_dir, manifest)
 
 
 def strip_vendor_cruft(bundle_dir: Path) -> list[str]:

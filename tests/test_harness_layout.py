@@ -12,6 +12,7 @@ from ruamel.yaml import YAML
 
 from llmctl import harness_layout as hl
 from llmctl import marketplace_tree, pi_package, workspace
+from llmctl.bundle import read_claude_manifest
 
 from .support import write
 
@@ -588,20 +589,20 @@ class CopilotHooksTest(unittest.TestCase):
 
     def test_no_hooks_key_writes_no_copilot_hooks(self) -> None:
         out = bundle(self.root)
-        hl.write_copilot_hooks(out, hl.read_claude_manifest(out))
+        hl.write_copilot_hooks(out, read_claude_manifest(out))
         self.assertFalse((out / hl.COPILOT_NAMESPACE / "hooks").exists())
 
     def test_a_missing_hooks_file_stops_the_pack(self) -> None:
         out = bundle(self.root)
         self.declare_hooks(out)
         with self.assertRaises(hl.LayoutError):
-            hl.write_copilot_hooks(out, hl.read_claude_manifest(out))
+            hl.write_copilot_hooks(out, read_claude_manifest(out))
 
     def test_the_manifest_hooks_file_is_written_for_copilot(self) -> None:
         out = bundle(self.root)
         self.declare_hooks(out)
         write(out, "hooks.json", json.dumps(CLAUDE_HOOKS))
-        hl.write_copilot_hooks(out, hl.read_claude_manifest(out))
+        hl.write_copilot_hooks(out, read_claude_manifest(out))
         written = load(out / hl.COPILOT_NAMESPACE / "hooks" / "hooks.json")
         self.assertEqual(written, hl.copilot_hooks(CLAUDE_HOOKS))
 
@@ -626,14 +627,14 @@ class CopilotHooksTest(unittest.TestCase):
         out = bundle(self.root)
         self.declare_hooks(out)
         write(out, "hooks.json", json.dumps(CLAUDE_HOOKS))
-        base = hl.read_claude_manifest(out)
+        base = read_claude_manifest(out)
         hl.write_agent_plugin_manifest(out, base, category="Productivity", license_expression="MIT")
         codex = load(out / "plugin.json")["extensions"][hl.CODEX_NAMESPACE]
         self.assertEqual(codex["hooks"], "./hooks.json")
 
     def test_no_hooks_key_declares_no_codex_hooks(self) -> None:
         out = bundle(self.root)
-        base = hl.read_claude_manifest(out)
+        base = read_claude_manifest(out)
         hl.write_agent_plugin_manifest(out, base, category="Productivity", license_expression="MIT")
         self.assertNotIn("hooks", load(out / "plugin.json")["extensions"][hl.CODEX_NAMESPACE])
 

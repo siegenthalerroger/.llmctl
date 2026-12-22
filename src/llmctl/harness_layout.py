@@ -37,6 +37,7 @@ from typing import Any
 from ruamel.yaml import YAML
 
 from . import agent_render, agent_source, agent_vocabulary, markdown_links, workspace
+from .bundle import read_claude_manifest, write_claude_manifest, write_json
 from .cli_options import Log
 from .errors import LlmctlError
 from .markdown_frontmatter import frontmatter_block
@@ -60,7 +61,6 @@ __all__ = [
     "prompt_skill_name",
     "prompt_skill_names",
     "read_agents",
-    "read_claude_manifest",
     "render_prompt_skill",
     "rewrite_claude_agent_tool_names",
     "write_agent_copies",
@@ -68,7 +68,6 @@ __all__ = [
     "write_codex_manifest",
     "write_copilot_hooks",
     "write_harness_components",
-    "write_json",
     "write_lsp_servers",
     "write_prompt_skills",
 ]
@@ -150,12 +149,6 @@ class LayoutError(LlmctlError):
 # --- Manifests -------------------------------------------------------------
 
 
-def read_claude_manifest(bundle_dir: Path) -> dict[str, Any]:
-    """The `.claude-plugin/plugin.json` APM generated, which the others derive from."""
-    with (bundle_dir / ".claude-plugin" / "plugin.json").open(encoding="utf-8") as handle:
-        return json.load(handle)
-
-
 def set_license(bundle_dir: Path, license_expression: str) -> dict[str, Any]:
     """Give the Claude manifest the bundle's full licence expression, and return it.
 
@@ -166,19 +159,12 @@ def set_license(bundle_dir: Path, license_expression: str) -> dict[str, Any]:
     """
     manifest = read_claude_manifest(bundle_dir)
     manifest["license"] = license_expression
-    write_json(bundle_dir / ".claude-plugin" / "plugin.json", manifest)
+    write_claude_manifest(bundle_dir, manifest)
     return manifest
 
 
 def _manifest_identity(base: Mapping[str, Any]) -> dict[str, Any]:
     return {key: base[key] for key in IDENTITY_KEYS if key in base}
-
-
-def write_json(path: Path, data: object) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        json.dump(data, handle, indent=2)
-        handle.write("\n")
 
 
 def _interface_block(
@@ -300,7 +286,7 @@ class McpServerOwners:
         """The owner of every server `packages` declare; LayoutError on an unusable name."""
         owners: dict[str, str] = {}
         for package in packages:
-            for name in workspace.mcp_server_names(package.manifest):
+            for name in workspace.mcp_server_names(package):
                 if _reads_as_claude_plugin_server(name):
                     raise LayoutError(
                         f"{package.name}: MCP server {name!r} would read as a Claude Code plugin "
@@ -465,7 +451,7 @@ def write_claude_mcp_secrets(bundle_dir: Path, sources: Sequence[Mapping[str, An
         )
     manifest["userConfig"] = options
     manifest["mcpServers"] = servers
-    write_json(bundle_dir / ".claude-plugin" / "plugin.json", manifest)
+    write_claude_manifest(bundle_dir, manifest)
 
 
 # --- Language servers ------------------------------------------------------
@@ -507,7 +493,7 @@ def write_lsp_servers(bundle_dir: Path) -> None:
             "the packer cannot move APM's .lsp.json beside them"
         )
     manifest["lspServers"] = servers
-    write_json(bundle_dir / ".claude-plugin" / "plugin.json", manifest)
+    write_claude_manifest(bundle_dir, manifest)
     write_json(
         bundle_dir / COPILOT_NAMESPACE / "lsp.json",
         {

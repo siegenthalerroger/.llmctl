@@ -15,6 +15,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from . import catalog, changelog, install_markers, pi_package, workspace, yaml_io
+from .bundle import PLUGINS_DIR
 from .bundle_plan import bundle_dir_name
 from .pack_run import PackError
 from .workspace import Catalogue
@@ -53,7 +54,7 @@ TOP_LEVEL = frozenset(
         catalog.CATALOG,
         catalog.LLMS_TXT,
         install_markers.CODEX_ROLES_DIR.parts[0],
-        "plugins",
+        PLUGINS_DIR,
     }
     | pi_package.ROOT_ENTRIES
 )
@@ -195,7 +196,7 @@ def sync(marketplace: Path, expected_bundles: set[str]) -> list[str]:
         if entry.name not in TOP_LEVEL:
             shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
             removed.append(entry.name)
-    plugins = marketplace / "plugins"
+    plugins = marketplace / PLUGINS_DIR
     if plugins.is_dir():
         for entry in sorted(plugins.iterdir()):
             if entry.name not in expected_bundles:

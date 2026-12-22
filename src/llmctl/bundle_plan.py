@@ -6,18 +6,17 @@ has been built, so a failure leaves the marketplace as it was.
 
 from __future__ import annotations
 
-import json
 import shutil
 from pathlib import Path
 
 from . import workspace
+from .bundle import packed_version
 
 __all__ = [
     "apm_output_name",
     "bundle_dir_name",
     "bundle_is_current",
     "pack_plan",
-    "packed_version",
     "staged_bundle_dir",
     "swap_bundle",
     "will_pack",
@@ -39,14 +38,6 @@ def apm_output_name(name: str, version: str) -> str:
 
     The packer moves it to `bundle_dir_name`."""
     return f"{name}-{version}"
-
-
-def packed_version(bundle_dir: Path) -> str | None:
-    """The version a packed bundle's Claude manifest declares; None when there is none."""
-    manifest = bundle_dir / ".claude-plugin" / "plugin.json"
-    if not manifest.is_file():
-        return None
-    return str(json.loads(manifest.read_text(encoding="utf-8")).get("version", "")) or None
 
 
 def bundle_is_current(plugins_dir: Path, name: str, version: str) -> bool:

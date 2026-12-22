@@ -35,15 +35,14 @@ from pathlib import Path
 from typing import Any, Final
 
 from . import agent_render, changelog, proc
+from .bundle import PLUGINS_DIR, bundle_dir, read_claude_manifest, write_json
 from .cli_options import Log
 from .harness_layout import (
     AgentTarget,
     LayoutError,
     prompt_skill_names,
     read_agents,
-    read_claude_manifest,
     write_agent_copies,
-    write_json,
 )
 from .versions import version_key
 from .workspace import Catalogue
@@ -84,9 +83,7 @@ def write_pi_agents(marketplace: Path, bundles: Sequence[str], *, log: Log = pri
     checked before anything is written, so a clash stops the pack before one
     bundle's copy overwrites another's.
     """
-    agents = {
-        bundle: read_agents(marketplace / "plugins" / bundle / "agents") for bundle in bundles
-    }
+    agents = {bundle: read_agents(bundle_dir(marketplace, bundle) / "agents") for bundle in bundles}
     owners: dict[str, str] = {}
     for bundle, files in agents.items():
         for source in files:
@@ -125,7 +122,7 @@ def write_pi_package(
     without a command path; Pi takes the command as a prompt template and
     leaves that skill out, so it lists the prompt once.
     """
-    plugins = marketplace / "plugins"
+    plugins = marketplace / PLUGINS_DIR
     prompt_skills = [
         f"!plugins/{bundle.name}/skills/{name}"
         for bundle in sorted(plugins.iterdir() if plugins.is_dir() else [])
@@ -400,7 +397,7 @@ def write_pi_extensions(
     servers: dict[str, str] = {}
     for bundle in bundles:
         data = extension_data(
-            marketplace / "plugins" / bundle, instructions=instructions.get(bundle, ""), log=log
+            bundle_dir(marketplace, bundle), instructions=instructions.get(bundle, ""), log=log
         )
         if data is None:
             continue
