@@ -31,6 +31,7 @@ import typer
 
 from . import agent_lint, agent_source, markdown_links, workspace
 from . import provenance as prov
+from .markdown_frontmatter import frontmatter_block
 
 Kind = Literal["skill", "agent", "prompt", "instruction"]
 
@@ -103,9 +104,9 @@ def discover(root: str | Path) -> Iterator[str]:
 def extract(text: str) -> str | None:
     """The raw frontmatter block, or None when there is no block or its fences are malformed.
 
-    The fence rule is `provenance.frontmatter_block`'s, shared with the licence gate.
+    The fence rule is `markdown_frontmatter.frontmatter_block`'s, the one every reader shares.
     """
-    return prov.frontmatter_block(text).block
+    return frontmatter_block(text).block
 
 
 def field_raw(frontmatter: str, key: str) -> str | None:
@@ -280,8 +281,7 @@ def body_link_rules(path: str | Path, text: str) -> list[str]:
         container = next((parent for parent in target.parents if parent.name == ".apm"), None)
         return container is not None and (container == apm or container.parent.parent == packages)
 
-    fence = re.match(r"---[^\n]*\n.*?^---[^\n]*$", text, re.DOTALL | re.MULTILINE)
-    body = text[fence.end() :] if fence else text
+    body = frontmatter_block(text).body
     errors = []
     for written in markdown_links.relative_targets(body):
         relative = unquote(re.split(r"[?#]", written, maxsplit=1)[0])
@@ -333,7 +333,7 @@ def validate(path: str | Path, kind: Kind, text: str) -> tuple[list[str], list[s
 
     frontmatter = extract(text)
     if frontmatter is None:
-        problems = list(prov.frontmatter_block(text).problems)
+        problems = list(frontmatter_block(text).problems)
         return problems or ["missing YAML frontmatter (no leading `---` block)"], warnings
 
     name = field(frontmatter, "name")

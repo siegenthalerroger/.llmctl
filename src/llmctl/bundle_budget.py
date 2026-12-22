@@ -22,9 +22,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-import frontmatter
-
 from . import always_on
+from .markdown_frontmatter import mapping_of
 
 __all__ = ["COMMON", "TARGET", "Size", "combinations", "measure", "report", "table", "warnings"]
 
@@ -44,7 +43,7 @@ class Size:
 
 def listing_entry(entry: Path, *, name: str) -> int:
     """Characters one skill or command adds to the discovery listing; 0 when unlisted."""
-    meta = frontmatter.loads(entry.read_text(encoding="utf-8")).metadata
+    meta = mapping_of(entry.read_text(encoding="utf-8"))
     if meta.get("disable-model-invocation") is True:
         return 0
     fields = [meta.get("description"), meta.get("when_to_use")]

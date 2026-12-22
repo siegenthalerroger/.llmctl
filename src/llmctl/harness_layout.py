@@ -38,6 +38,7 @@ from ruamel.yaml import YAML
 
 from . import agent_render, agent_source, agent_vocabulary, markdown_links, workspace
 from .errors import LlmctlError
+from .markdown_frontmatter import frontmatter_block
 from .workspace import Log
 
 __all__ = [
@@ -670,16 +671,14 @@ CODEX_SKILL_POLICY = "policy:\n  allow_implicit_invocation: false\n"
 
 
 def _split_frontmatter(text: str, label: str) -> tuple[dict[str, Any], str]:
-    normalised = text.replace("\r\n", "\n")
-    if not normalised.startswith("---\n"):
-        raise LayoutError(f"{label}: no frontmatter")
-    front, sep, body = normalised[4:].partition("\n---\n")
-    if not sep:
-        raise LayoutError(f"{label}: frontmatter is not closed")
-    meta = YAML(typ="safe").load(front) or {}
+    frontmatter = frontmatter_block(text.replace("\r\n", "\n"))
+    if frontmatter.block is None:
+        problem = "; ".join(frontmatter.problems) or "no frontmatter"
+        raise LayoutError(f"{label}: {problem}")
+    meta = YAML(typ="safe").load(frontmatter.block) or {}
     if not isinstance(meta, dict):
         raise LayoutError(f"{label}: frontmatter is not a YAML mapping")
-    return meta, body
+    return meta, frontmatter.body
 
 
 def prompt_skill_name(path: Path) -> str:

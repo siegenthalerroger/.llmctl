@@ -21,11 +21,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ruamel.yaml import YAML
-from ruamel.yaml.error import YAMLError
-
-from . import check_frontmatter, workspace
+from . import workspace
 from .harness_layout import CODEX_NAMESPACE, COPILOT_NAMESPACE
+from .markdown_frontmatter import mapping_of
 
 __all__ = [
     "CATALOG",
@@ -103,14 +101,7 @@ def _json(path: Path) -> dict[str, Any]:
 
 
 def read_frontmatter(path: Path) -> dict[str, Any]:
-    raw = check_frontmatter.extract(path.read_text(encoding="utf-8"))
-    if not raw:
-        return {}
-    try:
-        data = YAML(typ="safe").load(raw)
-    except YAMLError:
-        return {}
-    return data if isinstance(data, dict) else {}
+    return mapping_of(path.read_text(encoding="utf-8"))
 
 
 def summary_of(description: object) -> str:

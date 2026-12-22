@@ -26,10 +26,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
-from ruamel.yaml import YAML
-from ruamel.yaml.error import YAMLError
-
 from . import workspace
+from .markdown_frontmatter import mapping_of
 
 __all__ = [
     "CROSS_MARKETPLACE",
@@ -57,7 +55,6 @@ CROSS_MARKETPLACE = (
 # The frontmatter key, under `metadata`, naming references that may be missing.
 SOFT_KEY = "softReferences"
 
-_FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.DOTALL)
 _DEPLOYED = re.compile(r"^\.claude/(skills|agents)/([^/]+?)(?:\.agent)?(?:\.md)?$")
 _AGENT_WORD = r"(?:sub-?)?agents?\b"
 
@@ -81,17 +78,6 @@ class Owned:
         return self.skills | self.agents
 
 
-def _frontmatter(text: str) -> dict:
-    match = _FRONTMATTER.match(text)
-    if not match:
-        return {}
-    try:
-        data = YAML(typ="safe").load(match.group(1))
-    except YAMLError:
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
 def owned_by(package_dir: Path, lock: Mapping | None) -> Owned:
     """What `package_dir` carries: its own `.apm/` content plus what its lockfile deploys."""
     apm = package_dir / ".apm"
@@ -101,7 +87,7 @@ def owned_by(package_dir: Path, lock: Mapping | None) -> Owned:
     for path in (apm / "agents").glob("*.md"):
         stem = path.name.removesuffix(".md").removesuffix(".agent")
         agents.add(stem)
-        title = _frontmatter(path.read_text(encoding="utf-8")).get("name")
+        title = mapping_of(path.read_text(encoding="utf-8")).get("name")
         if isinstance(title, str) and title.strip():
             titles[title.strip()] = stem
     for dep in (lock or {}).get("dependencies") or []:
@@ -157,12 +143,12 @@ def _steering_files(package_dir: Path) -> Iterable[Path]:
 
 def _soft_for(path: Path, package_dir: Path) -> set[str]:
     """The soft references a file may make: its own, and its skill's for a file inside one."""
-    soft = soft_references(_frontmatter(path.read_text(encoding="utf-8")))
+    soft = soft_references(mapping_of(path.read_text(encoding="utf-8")))
     skills = package_dir / ".apm" / "skills"
     if path.is_relative_to(skills) and path.name != "SKILL.md":
         owner = skills / path.relative_to(skills).parts[0] / "SKILL.md"
         if owner.is_file():
-            soft |= soft_references(_frontmatter(owner.read_text(encoding="utf-8")))
+            soft |= soft_references(mapping_of(owner.read_text(encoding="utf-8")))
     return soft
 
 

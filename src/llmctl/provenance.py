@@ -23,6 +23,7 @@ import frontmatter
 from ruamel.yaml import YAML
 from ruamel.yaml.constructor import SafeConstructor
 
+from .markdown_frontmatter import frontmatter_block
 from .workspace import INSTALL_OUTPUT
 
 __all__ = [
@@ -31,18 +32,15 @@ __all__ = [
     "DEFAULT_CODE",
     "DEFAULT_CONTENT",
     "ENTRY_FIELDS",
-    "FENCE",
     "FIDELITIES",
     "KNOWN_LICENSES",
     "OBLIGATION",
     "PERMITTED_OUTBOUND",
     "PROVENANCE_KEYS",
     "Entry",
-    "Frontmatter",
     "Record",
     "default_license_for",
     "effective_fidelity",
-    "frontmatter_block",
     "is_content",
     "iter_files",
     "parse",
@@ -155,59 +153,6 @@ def is_content(path: str | Path) -> bool:
 def default_license_for(path: str | Path) -> str:
     """The repo default for a path, before any per-file `license:` override."""
     return DEFAULT_CONTENT if is_content(path) else DEFAULT_CODE
-
-
-# --- Frontmatter fences ----------------------------------------------------
-
-FENCE = "---"
-_BOM = "\ufeff"
-
-
-@dataclass(frozen=True, slots=True)
-class Frontmatter:
-    """The YAML between a file's fences, or what is wrong with the fences."""
-
-    block: str | None
-    problems: tuple[str, ...] = ()
-
-
-def frontmatter_block(text: str) -> Frontmatter:
-    """The YAML between the fences, or None with each fence problem.
-
-    The one fence rule both readers apply: the opening `---` is the first line, at
-    column zero, with nothing before it, and the block closes at the first later line
-    that is `---` at column zero. Text that starts like a block but breaks that rule is
-    a problem, not a file without frontmatter: a block that is silently skipped is the
-    failure this exists to make loud.
-    """
-    head = text.removeprefix(_BOM)
-    body = head.lstrip()
-    lines = body.split("\n")
-    if not lines[0].startswith(FENCE):
-        return Frontmatter(None)
-    problems = []
-    if text.startswith(_BOM):
-        problems.append("a byte order mark precedes the opening fence")
-    if body != head:
-        problems.append("leading whitespace precedes the opening fence")
-    if lines[0].rstrip() != FENCE:
-        problems.append(f"the opening fence is `{lines[0].rstrip()}`, not `---`")
-    closing = _closing_line(lines)
-    if closing is None:
-        return Frontmatter(None, (*problems, _missing_closing_fence(lines)))
-    if problems:
-        return Frontmatter(None, tuple(problems))
-    return Frontmatter("\n".join(lines[1:closing]))
-
-
-def _closing_line(lines: list[str]) -> int | None:
-    return next((i for i in range(1, len(lines)) if lines[i].rstrip() == FENCE), None)
-
-
-def _missing_closing_fence(lines: list[str]) -> str:
-    if any(line.strip() == FENCE for line in lines[1:]):
-        return "the closing `---` fence is indented"
-    return "no closing `---` fence"
 
 
 # --- Frontmatter parsing ---------------------------------------------------

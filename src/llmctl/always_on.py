@@ -12,7 +12,8 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
-from . import check_frontmatter, install_markers
+from . import install_markers
+from .markdown_frontmatter import frontmatter_block, mapping_of
 
 __all__ = [
     "ALWAYS_ON_INSTRUCTIONS",
@@ -28,13 +29,10 @@ ALWAYS_ON_INSTRUCTIONS = "ALWAYS_ON_INSTRUCTIONS.md"
 
 def always_on_body(text: str) -> str | None:
     """The body of an instruction without `applyTo`, the ones every session loads."""
-    frontmatter = check_frontmatter.extract(text)
-    if frontmatter is None:
-        return text.strip() or None
-    if check_frontmatter.field(frontmatter, "applyTo") is not None:
+    frontmatter = frontmatter_block(text)
+    if "applyTo" in mapping_of(text):
         return None
-    body = text.split("\n---", 1)[1].partition("\n")[2]
-    return body.strip() or None
+    return frontmatter.body.strip() or None
 
 
 def fenced(text: str) -> str:
@@ -67,13 +65,9 @@ def pi_delivery_expected(bundle_dir: Path) -> list[str]:
     hooks = bundle_dir / "hooks.json"
     if hooks.is_file() and "SessionStart" in (json.loads(hooks.read_text()).get("hooks") or {}):
         for text in texts:
-            frontmatter = check_frontmatter.extract(text)
-            if (
-                frontmatter
-                and check_frontmatter.field(frontmatter, "applyTo") is not None
-                and (description := check_frontmatter.field(frontmatter, "description"))
-            ):
-                expected.append(f"- {description}")
+            meta = mapping_of(text)
+            if "applyTo" in meta and (description := meta.get("description")):
+                expected.append(f"- {str(description).strip()}")
     return expected
 
 
