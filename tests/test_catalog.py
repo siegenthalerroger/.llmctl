@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 from llmctl import pack_marketplace
+from llmctl.core.errors import LayoutError
 from llmctl.pack import catalog
 
 from .support import write
@@ -88,6 +89,11 @@ class CatalogTest(unittest.TestCase):
             + ["MCP server"] * 2,
         )
         self.assertEqual(self.by_name["s"].summary, "Does s.")
+
+    def test_a_fence_the_rule_refuses_stops_the_catalogue_naming_the_file(self) -> None:
+        write(self.root, "plugins/p/skills/s/SKILL.md", "---\ndescription: Does s.\n--- \n")
+        with self.assertRaisesRegex(LayoutError, "skills/s/SKILL.md: .*whitespace follows"):
+            catalog.read_marketplace(self.root, ["p"])
 
     def test_a_skill_reaches_every_harness_whose_manifest_reads_its_directory(self) -> None:
         self.assertEqual(set(self.marks("s")), set(catalog.HARNESSES))

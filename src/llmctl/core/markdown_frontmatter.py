@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 from frontmatter.default_handlers import YAMLHandler
 from ruamel.yaml import YAML
@@ -22,6 +23,7 @@ __all__ = [
     "field",
     "field_raw",
     "frontmatter_block",
+    "keys_of_file",
     "mapping_of",
     "metadata_of",
 ]
@@ -89,10 +91,26 @@ def _missing_closing_fence(lines: list[str]) -> str:
     return "no closing `---` fence"
 
 
+def _readable_block(text: str) -> str | None:
+    found = frontmatter_block(text)
+    if found.problems:
+        raise LayoutError("frontmatter cannot be read: " + "; ".join(found.problems))
+    return found.block
+
+
+def keys_of_file(path: Path) -> dict[str, object]:
+    """`mapping_of` the file at `path`, naming the file in a fence error."""
+    try:
+        return mapping_of(path.read_text(encoding="utf-8"))
+    except LayoutError as err:
+        raise LayoutError(f"{path}: {err}") from err
+
+
 def mapping_of(text: str) -> dict[str, object]:
-    """The frontmatter keys of `text`; empty when it has no block the rule reads,
-    or the block is not a YAML mapping. For readers that leave reporting to the gate."""
-    block = frontmatter_block(text).block
+    """The frontmatter keys of `text`; empty when it has no block, or the block is
+    not a YAML mapping. A block the fence rule refuses is an error, not an empty one:
+    a reader that went on without the keys would drop what they say in silence."""
+    block = _readable_block(text)
     if not block:
         return {}
     try:
@@ -110,10 +128,7 @@ def metadata_of(text: str) -> dict[str, object]:
     nothing, so a broken file stops the measurement instead of skewing it. A block
     the fence rule refuses stops it the same way: only a file with no block has no keys.
     """
-    found = frontmatter_block(text)
-    if found.problems:
-        raise LayoutError("frontmatter cannot be read: " + "; ".join(found.problems))
-    block = found.block
+    block = _readable_block(text)
     if block is None:
         return {}
     data = YAMLHandler().load(block)
