@@ -24,7 +24,9 @@ from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
-from llmctl import harness_mcp, pack_marketplace, workspace
+from llmctl import pack_marketplace
+from llmctl.core import workspace
+from llmctl.harness import mcp as harness_mcp
 
 from .support import write
 

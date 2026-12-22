@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import check_hook_files
+from llmctl.gates import hook_files as check_hook_files
 
 from .support import write
 

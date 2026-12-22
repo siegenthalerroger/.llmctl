@@ -17,46 +17,22 @@ instead of a path with the version in it.
 
 from __future__ import annotations
 
-import hashlib
 from collections.abc import Sequence
 from pathlib import Path
 
-from .bundle import bundle_dir, bundle_identity
-from .errors import LayoutError
-from .harness_names import CODEX_NAMESPACE
+from .bundle.always_on import content_hash
+from .bundle.manifest import bundle_dir, bundle_identity
+from .core.errors import LayoutError
+from .harness.names import CODEX_NAMESPACE, CODEX_ROLES_DIR
 
 __all__ = [
-    "ALWAYS_ON_TAG",
-    "CODEX_ROLES_DIR",
     "ROLE_TAG",
-    "always_on_block",
-    "content_hash",
     "refresh_command",
     "role_file",
     "write_codex_roles",
 ]
 
-ALWAYS_ON_TAG = "llmctl-always-on"
 ROLE_TAG = "llmctl-role"
-CODEX_ROLES_DIR = Path("codex") / "agents"
-HASH_CHARS = 12
-
-
-def content_hash(text: str) -> str:
-    """sha256 of `text` with line endings, trailing spaces and outer blank lines
-    normalised, so a paste through a settings field still matches."""
-    lines = [line.rstrip() for line in text.replace("\r\n", "\n").split("\n")]
-    normalised = "\n".join(lines).strip("\n")
-    return "sha256:" + hashlib.sha256(normalised.encode("utf-8")).hexdigest()[:HASH_CHARS]
-
-
-def always_on_block(name: str, version: str, body: str) -> str:
-    """`body` between the start and end markers a pasted copy is recognised by."""
-    return (
-        f"<!-- {ALWAYS_ON_TAG} {name} {version} {content_hash(body)} -->\n\n"
-        f"{body.strip()}\n\n"
-        f"<!-- /{ALWAYS_ON_TAG} {name} -->"
-    )
 
 
 def role_file(plugin: str, version: str, stem: str, text: str, refresh: str) -> str:

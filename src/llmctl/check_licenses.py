@@ -17,8 +17,8 @@ from typing import NamedTuple
 
 import typer
 
-from . import cli_options
-from . import provenance as prov
+from .core import cli_options
+from .core import provenance as prov
 
 
 class Report(NamedTuple):

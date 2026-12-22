@@ -9,9 +9,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from llmctl import changelog, harness_layout, release_notes, workspace
-from llmctl import git as gitlib
-from llmctl import versions as versionlib
+from llmctl.core import git as gitlib
+from llmctl.core import workspace
+from llmctl.harness import layout as harness_layout
+from llmctl.releases import changelog
+from llmctl.releases import notes as release_notes
+from llmctl.releases import plan as versionlib
 
 from .support import commit_all, write
 

@@ -9,7 +9,7 @@ How `llmctl-check-updates` ([check_updates.py](../../../../src/llmctl/check_upda
 | adapted content (default) | `metadata.provenance.adaptedFrom`: ordinary adaptations and borrowed material | `uv run llmctl-check-updates --repo .` |
 | binding sources | `metadata.provenance.authoritativeSpec`: format specifications, technical contracts, operational requirements, organizational standards | the same, with `--specs` |
 
-Both modes parse through [provenance.py](../../../../src/llmctl/provenance.py), the same parse the `licences` gate uses.
+Both modes parse through [provenance.py](../../../../src/llmctl/core/provenance.py), the same parse the `licences` gate uses.
 
 - **Files read:** every `*.md` or `*.markdown` file, in any case, under `packages/` and `.apm/` that declares provenance, so primitives (`SKILL.md`, `*.agent.md`, `*.instructions.md`, `*.prompt.md`) and `references/*.md` pages alike. A reference page declares its own upstream and `SKILL.md` never stands in for it, so each is a row on its own file. Non-Markdown files (scripts, assets, templates) carry no frontmatter and are never read: a source-derived one is attributed in its owning Markdown file's entry, and the row is that file's. `apm_modules/` and the deploy mirrors (`.claude/`, `.agents/`, `.codex/`, `.github/`) are skipped. An authored `build/` or `LICENSES/` directory is read: the tooling writes those at the repository root and inside bundles, outside these trees.
 - **Scoping:** `--include PATTERN` keeps matching paths and `--exclude PATTERN` (repeatable) drops them. A pattern with no `*`, `?` or `[` is a substring match; one with a wildcard is a whole-path, case-sensitive glob where `*` spans `/`. Every `llmctl-*` command that filters paths uses this matcher.

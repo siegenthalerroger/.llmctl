@@ -23,11 +23,12 @@ from typing import NamedTuple
 import typer
 from ruamel.yaml import YAML
 
-from . import cli_options, pins
-from . import github as githublib
-from . import provenance as prov
-from .bundle import PLUGINS_DIR, bundle_identity
-from .cli_options import Log
+from .bundle.licenses import canonical, read_lock_dependencies, slug
+from .bundle.manifest import PLUGINS_DIR, bundle_identity
+from .core import cli_options
+from .core import github as githublib
+from .core import provenance as prov
+from .core.cli_options import Log
 
 UNRECORDED = "UNRECORDED"
 
@@ -55,60 +56,6 @@ def read_license_map(path: Path) -> dict:
                 info[field] = info[field].strip()
         entries[str(key)] = info
     return entries
-
-
-def read_lock_dependencies(bundle_dir: str | Path) -> list[dict]:
-    """Every dependency recorded in a packed bundle's apm.lock.yaml."""
-    lock = pins.read_lock(Path(bundle_dir) / "apm.lock.yaml")
-    return [dict(d) for d in (lock or {}).get("dependencies") or [] if d.get("repo_url")]
-
-
-# Hosts whose path *is* the identity rather than a section of a site. An ISBN or
-# DOI resolver names one work, so three books behind openlibrary.org are three
-# sources and must not collapse into a single row crediting the resolver.
-IDENTIFIER_HOSTS = ("openlibrary.org", "doi.org", "dx.doi.org", "search.worldcat.org")
-
-
-def slug(repo_url: str) -> str:
-    """Identity of a source, as used to key dependency-licenses.yml.
-
-    A GitHub URL collapses to `github.com/owner/repo`, which is what the map is
-    keyed by. Anything else keeps its own host -- a documentation site is a real
-    source, and rewriting `helm.sh/docs` into a github.com path would invent a
-    repository that does not exist. Identifier resolvers are the exception: the
-    host alone names a catalogue, not a source.
-    """
-    bare = re.sub(r"^https?://", "", repo_url).rstrip("/")
-    bare = re.sub(r"\.git$", "", bare)
-    parts = bare.split("/")
-    if parts[0] == "github.com":
-        return "/".join(parts[:3])
-    if "." not in parts[0]:  # a bare `owner/repo` from a lockfile
-        return "/".join(["github.com", *parts[:2]])
-    if parts[0] in IDENTIFIER_HOSTS:
-        return bare  # host + identifier, one key per work
-    return parts[0]  # a documentation host
-
-
-def canonical(key: str, licenses: dict) -> str:
-    """Resolve a slug to the licence map's own key, ignoring case.
-
-    GitHub owner and repo names are case-insensitive, and the two inputs
-    disagree about casing: APM's lockfile lowercases `repo_url` (keeping the
-    original in `materialization_repo_url`, which not every entry carries),
-    while `metadata.provenance` records the upstream URL as written. Without
-    folding, one repository arrives under two keys -- the provenance row finds
-    its licence and the lockfile row ships `UNRECORDED` beside it, for a
-    dependency whose terms are in fact on file. Folding here rather than
-    lowercasing the map keeps the upstream's real casing in the output.
-    """
-    if key in licenses:
-        return key
-    folded = key.lower()
-    for candidate in licenses:
-        if candidate.lower() == folded:
-            return candidate
-    return key
 
 
 def link(key: str, url: str | None = None) -> str:

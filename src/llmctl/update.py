@@ -24,13 +24,14 @@ from typing import NamedTuple
 import typer
 from ruamel.yaml import YAML
 
-from . import cli_options, gen_notices, pins, proc, workspace, yaml_io
-from . import github as githublib
-from .cli_options import Log
-from .errors import LlmctlError, WorkspaceError
-from .git import git
-from .pins import label
-from .workspace import Package
+from . import gen_notices
+from .core import cli_options, pins, proc, workspace, yaml_io
+from .core import github as githublib
+from .core.cli_options import Log
+from .core.errors import LlmctlError, WorkspaceError
+from .core.git import git
+from .core.pins import label
+from .core.workspace import Package
 
 
 # `via` is how the pin moved: what `apm update` did, or the manual HEAD bump for

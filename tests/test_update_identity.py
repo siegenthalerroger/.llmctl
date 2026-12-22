@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from llmctl import github as githublib
 from llmctl import update
+from llmctl.core import github as githublib
 
 PINNED_AT = "2026-06-01T10:00:00Z"
 

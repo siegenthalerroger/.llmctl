@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 
 from llmctl import check_frontmatter, check_licenses
-from llmctl import provenance as prov
-from llmctl.markdown_frontmatter import frontmatter_block
+from llmctl.core import provenance as prov
+from llmctl.core.markdown_frontmatter import frontmatter_block
 
 from .support import SKILLS, block, frontmatter, nest, write
 

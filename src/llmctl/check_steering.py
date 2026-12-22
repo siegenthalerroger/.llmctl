@@ -22,9 +22,9 @@ from typing import NamedTuple
 
 import typer
 
-from . import cli_options, workspace
-from .errors import LlmctlError
-from .git import git
+from .core import cli_options, workspace
+from .core.errors import LlmctlError
+from .core.git import git
 
 # What governs what. The guidance is one skill per column of the repository's
 # own type table: `meta-steering` owns what the model reads, `meta-harness`

@@ -5,7 +5,7 @@ from __future__ import annotations
 import tomllib
 import unittest
 
-from llmctl import toml_writer
+from llmctl.core import toml_writer
 
 
 class TomlWriterTest(unittest.TestCase):

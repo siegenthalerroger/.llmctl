@@ -3,7 +3,7 @@
 Reads the shell command from the hook payload. When it runs `git commit` with
 a message (`-m`, `--message`, or Claude Code's `-m "$(cat <<'EOF' … EOF)"`
 form), the first line is checked with `check_subject` from
-`src/llmctl/commits.py`: the same function the `commits` gate runs, through
+`src/llmctl/core/commits.py`: the same function the `commits` gate runs, through
 this repository's locked environment (`uv run --frozen`). A subject outside
 the convention is denied with the gate's reason.
 
@@ -37,7 +37,7 @@ NAME = "commit-message-guard"
 HEREDOC = re.compile(r"^\$\(cat <<-?\s*['\"]?(\w+)['\"]?\n(.*)", re.DOTALL)
 GIT_OPTS_WITH_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 CHECK = (
-    "import sys; from llmctl.commits import check_subject; "
+    "import sys; from llmctl.core.commits import check_subject; "
     "print(check_subject(sys.argv[1]) or '', end='')"
 )
 TIMEOUT = 20
@@ -135,7 +135,7 @@ def repo_root(cwd: str) -> Path | None:
     except (OSError, subprocess.SubprocessError):
         return None
     root = Path(done.stdout.strip()) if done.returncode == 0 else None
-    return root if root and (root / "src" / "llmctl" / "commits.py").is_file() else None
+    return root if root and (root / "src" / "llmctl" / "core" / "commits.py").is_file() else None
 
 
 def check_subject(root: Path, subject: str) -> str | None:

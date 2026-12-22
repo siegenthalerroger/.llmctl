@@ -24,9 +24,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
-from llmctl import bundle_plan, git, pack_marketplace, release, versions, workspace
-from llmctl import github as githublib
-from llmctl.errors import WorkspaceError
+from llmctl import pack_marketplace, release
+from llmctl.bundle import plan as bundle_plan
+from llmctl.core import git, workspace
+from llmctl.core import github as githublib
+from llmctl.core.errors import WorkspaceError
+from llmctl.releases import plan as versions
 
 from .support import write
 

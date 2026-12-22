@@ -15,8 +15,9 @@ from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
-from llmctl import update, workspace
-from llmctl.errors import WorkspaceError
+from llmctl import update
+from llmctl.core import workspace
+from llmctl.core.errors import WorkspaceError
 
 from .support import commit_all, write
 

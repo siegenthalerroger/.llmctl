@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from llmctl.markdown_frontmatter import frontmatter_block, mapping_of
+from llmctl.core.markdown_frontmatter import frontmatter_block, mapping_of
 
 
 class BodyTest(unittest.TestCase):

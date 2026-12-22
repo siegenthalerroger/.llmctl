@@ -7,25 +7,26 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import agent_plugin_schema as aps
-from llmctl import harness_manifests, harness_mcp, harness_names
+from llmctl.bundle import schema as aps
+from llmctl.harness import manifests as harness_manifests
+from llmctl.harness import mcp as harness_mcp
 
-PLUGIN = aps.schema_for(harness_names.AGENT_PLUGINS_SCHEMA)
-MCP = aps.schema_for(harness_names.AGENT_PLUGINS_MCP_SCHEMA)
+PLUGIN = aps.schema_for(aps.AGENT_PLUGINS_SCHEMA)
+MCP = aps.schema_for(aps.AGENT_PLUGINS_MCP_SCHEMA)
 
 
 def manifest(**overrides: object) -> dict:
-    return {"$schema": harness_names.AGENT_PLUGINS_SCHEMA, "name": "llmctl-demo", **overrides}
+    return {"$schema": aps.AGENT_PLUGINS_SCHEMA, "name": "llmctl-demo", **overrides}
 
 
 def mcp(servers: dict) -> dict:
-    return {"$schema": harness_names.AGENT_PLUGINS_MCP_SCHEMA, "mcpServers": servers}
+    return {"$schema": aps.AGENT_PLUGINS_MCP_SCHEMA, "mcpServers": servers}
 
 
 class VendoredSchemas(unittest.TestCase):
     def test_each_constant_has_a_vendored_copy(self) -> None:
-        self.assertEqual(PLUGIN["$id"], harness_names.AGENT_PLUGINS_SCHEMA)
-        self.assertEqual(MCP["$id"], harness_names.AGENT_PLUGINS_MCP_SCHEMA)
+        self.assertEqual(PLUGIN["$id"], aps.AGENT_PLUGINS_SCHEMA)
+        self.assertEqual(MCP["$id"], aps.AGENT_PLUGINS_MCP_SCHEMA)
 
     def test_an_unknown_schema_url_is_refused(self) -> None:
         with self.assertRaises(aps.SchemaError):
@@ -52,7 +53,7 @@ class PluginManifest(unittest.TestCase):
 
     def test_violations_are_reported_with_their_path(self) -> None:
         cases = {
-            "wrong $schema": manifest(**{"$schema": harness_names.AGENT_PLUGINS_MCP_SCHEMA}),
+            "wrong $schema": manifest(**{"$schema": aps.AGENT_PLUGINS_MCP_SCHEMA}),
             "bad name": manifest(name="Llmctl--Demo"),
             "unknown key": manifest(displayName="Demo"),
             "author extra key": manifest(author={"name": "x", "handle": "y"}),
@@ -63,7 +64,7 @@ class PluginManifest(unittest.TestCase):
             with self.subTest(label):
                 self.assertNotEqual(aps.validate(instance, PLUGIN), [])
         self.assertEqual(
-            aps.validate({"$schema": harness_names.AGENT_PLUGINS_SCHEMA}, PLUGIN),
+            aps.validate({"$schema": aps.AGENT_PLUGINS_SCHEMA}, PLUGIN),
             ["$: 'name' is a required property"],
         )
 

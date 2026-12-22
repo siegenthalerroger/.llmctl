@@ -14,8 +14,9 @@ from pathlib import Path
 
 from ruamel.yaml import YAML
 
-from llmctl import pins, update
-from llmctl.errors import WorkspaceError
+from llmctl import update
+from llmctl.core import pins
+from llmctl.core.errors import WorkspaceError
 
 from .support import write
 

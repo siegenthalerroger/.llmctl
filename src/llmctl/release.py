@@ -23,23 +23,19 @@ from pathlib import Path
 
 import typer
 
-from . import (
-    bundle_plan,
-    changelog,
-    cli_options,
-    git,
-    pack_export,
-    pack_marketplace,
-    pack_run,
-    release_notes,
-    workspace,
-)
-from . import github as githublib
-from . import versions as versionlib
-from .bundle import CLAUDE_MANIFEST, PLUGINS_DIR
-from .cli_options import Log
-from .errors import LlmctlError, WorkspaceError
-from .workspace import Package
+from . import pack_marketplace
+from .bundle import plan as bundle_plan
+from .bundle.manifest import CLAUDE_MANIFEST, PLUGINS_DIR
+from .core import cli_options, git, workspace
+from .core import github as githublib
+from .core.cli_options import Log
+from .core.errors import LlmctlError, WorkspaceError
+from .core.workspace import Package
+from .pack import export as pack_export
+from .pack import run as pack_run
+from .releases import changelog
+from .releases import notes as release_notes
+from .releases import plan as versionlib
 
 
 def refuse_dirty(marketplace: Path, allowed: bool, show: int = 12) -> None:

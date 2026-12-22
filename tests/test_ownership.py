@@ -12,8 +12,8 @@ import shlex
 import unittest
 from pathlib import Path
 
-from llmctl import provenance as prov
-from llmctl import workspace
+from llmctl.core import provenance as prov
+from llmctl.core import workspace
 
 from .support import ROOT
 
