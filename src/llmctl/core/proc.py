@@ -2,7 +2,7 @@
 
 Every command runs to completion with its output captured, and the exit code is
 the caller's to read: what a failed `git`, `apm` or `uv` means differs per
-caller, so each raises its own error (`git.git`, `pack_run.run`) or
+caller, so each raises its own error (`git.git`, `pack.run.run`) or
 reports the output as it is.
 """
 

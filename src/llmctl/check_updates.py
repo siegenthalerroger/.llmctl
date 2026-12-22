@@ -395,6 +395,49 @@ def report(output: dict[str, Any]) -> None:
         )
 
 
+def no_sources_message(kind: str, include: str, exclude: Sequence[str]) -> str:
+    """Why nothing matched, naming the --include and --exclude that narrowed it."""
+    scope = "".join(
+        [f" for --include '{include}'" if include else ""]
+        + [f" after --exclude '{drop}'" for drop in exclude]
+    )
+    return f"no {kind} sources found{scope}.\n"
+
+
+def audit_all(
+    items: Sequence[Item],
+    root: Path,
+    client: githublib.GitHub,
+    options: Options,
+    *,
+    specs: bool,
+) -> list[Row]:
+    """Audit every tracked upstream with the auditor for its mode."""
+    auditor = audit_spec if specs else audit_adapted
+    return [auditor(item, root, client, options) for item in items]
+
+
+def audit_output(
+    kind: str,
+    root: Path,
+    include: str,
+    exclude: Sequence[str],
+    token: str,
+    results: list[Row],
+) -> dict[str, Any]:
+    """The whole audit as one document: what was asked, who asked, and every row."""
+    return {
+        "generated_at": datetime.now(UTC).isoformat(),
+        "repo": str(root),
+        "mode": kind,
+        "include": include,
+        "exclude": list(exclude),
+        "auth": "token" if token else "unauthenticated",
+        "summary": summarize(results),
+        "results": results,
+    }
+
+
 def main(
     repo: Path = cli_options.REPO_OPTION,
     specs: bool = typer.Option(
@@ -424,30 +467,16 @@ def main(
     client = githublib.GitHub(token)
 
     kind = prov.BINDING if specs else prov.ADAPTED
-    items = tracked_entries(root, kind)
-    items = [i for i in items if workspace.included(i["file"], include, exclude)]
+    items = [
+        i for i in tracked_entries(root, kind) if workspace.included(i["file"], include, exclude)
+    ]
     if not items:
-        scope = "".join(
-            [f" for --include '{include}'" if include else ""]
-            + [f" after --exclude '{drop}'" for drop in exclude]
-        )
-        sys.stderr.write(f"no {kind} sources found{scope}.\n")
+        sys.stderr.write(no_sources_message(kind, include, exclude))
         raise typer.Exit(1)
 
     options = Options(change_details, max_change_commits, allow_no_local_commit)
-    auditor = audit_spec if specs else audit_adapted
-    results = [auditor(item, root, client, options) for item in items]
-
-    output = {
-        "generated_at": datetime.now(UTC).isoformat(),
-        "repo": str(root),
-        "mode": kind,
-        "include": include,
-        "exclude": list(exclude),
-        "auth": "token" if token else "unauthenticated",
-        "summary": summarize(results),
-        "results": results,
-    }
+    results = audit_all(items, root, client, options, specs=specs)
+    output = audit_output(kind, root, include, exclude, token, results)
     if json_out:
         print(json.dumps(output, indent=2))
     else:

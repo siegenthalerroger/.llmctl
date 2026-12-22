@@ -150,12 +150,17 @@ def check(repo: Path) -> Report:
     return Report(errors, len(files))
 
 
-def main(repo: Path = cli_options.REPO_OPTION) -> None:
-    """Print every relative Markdown link that does not resolve. Exit 1 if any."""
-    report = check(repo)
+def echo_report(report: Report) -> None:
+    """Each broken link on its own line, then the count of files checked and links broken."""
     for rel, message in report.errors:
         typer.echo(f"{rel}: {message}")
     typer.echo(f"checked {report.checked} file(s), {len(report.errors)} broken link(s)")
+
+
+def main(repo: Path = cli_options.REPO_OPTION) -> None:
+    """Print every relative Markdown link that does not resolve. Exit 1 if any."""
+    report = check(repo)
+    echo_report(report)
     raise typer.Exit(1 if report.errors else 0)
 
 

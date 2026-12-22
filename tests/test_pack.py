@@ -14,8 +14,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
+from llmctl import pack_marketplace
 from llmctl.bundle import plan as bundle_plan
 from llmctl.bundle.manifest import packed_version
 from llmctl.core import workspace
@@ -253,3 +255,34 @@ class CopyMarketplaceFilesTest(unittest.TestCase):
         (self.ws / "LICENSE.marketplace").unlink()
         with self.assertRaisesRegex(PackError, "no LICENSE.marketplace in"):
             marketplace_tree.copy_marketplace_files(self.ws, self.marketplace)
+
+
+REPACK_VERSIONS = {"a": "1", "b": "2"}
+
+
+class RepackSetTest(unittest.TestCase):
+    def test_named_packages_are_repacked_whatever_the_everything_flag_says(self) -> None:
+        repack = pack_marketplace.repack_set(
+            REPACK_VERSIONS,
+            [SimpleNamespace(name="a")],
+            everything=True,
+            named={"b"},
+        )
+        self.assertEqual(repack, {"b"})
+
+    def test_a_package_selection_that_names_nothing_repacks_nothing(self) -> None:
+        repack = pack_marketplace.repack_set(
+            REPACK_VERSIONS, [SimpleNamespace(name="a")], everything=True, named=set()
+        )
+        self.assertEqual(repack, set())
+
+    def test_everything_repacks_every_bundle_and_otherwise_only_the_planned_ones(self) -> None:
+        plans = [SimpleNamespace(name="a")]
+        self.assertEqual(
+            pack_marketplace.repack_set(REPACK_VERSIONS, plans, everything=True, named=None),
+            {"a", "b"},
+        )
+        self.assertEqual(
+            pack_marketplace.repack_set(REPACK_VERSIONS, plans, everything=False, named=None),
+            {"a"},
+        )

@@ -248,6 +248,47 @@ def summary(report: Report) -> str:
     )
 
 
+def entry_payload(root: Path, report: Report) -> list[dict[str, object]]:
+    """One row per provenance entry, with the file it sits in and the fidelity it resolves to."""
+    return [
+        {
+            "file": os.path.relpath(r.path, root).replace("\\", "/"),
+            "kind": e.kind,
+            "url": e.url,
+            "license": e.license,
+            "fidelity": prov.effective_fidelity(e),
+            "effectiveLicense": r.effective,
+        }
+        for r in report.records
+        for e in r.entries
+    ]
+
+
+def report_payload(root: Path, report: Report) -> dict[str, object]:
+    """The `--json` document: the counts, every finding, and each entry's resolved terms."""
+    return {
+        "files": len(report.records),
+        "trackedEntries": len(report.tracked),
+        "obligationBearing": len(report.obligated),
+        "errors": [{"file": f, "message": m} for f, m in report.errors],
+        "warnings": [{"file": f, "message": m} for f, m in report.warnings],
+        "entries": entry_payload(root, report),
+    }
+
+
+def print_text_report(report: Report) -> None:
+    """Warnings and errors to stderr, then the summary and the verdict on stdout."""
+    for rel, message in report.warnings:
+        print(f"warning: {rel}: {message}", file=sys.stderr)
+    for rel, message in report.errors:
+        print(f"error: {rel}: {message}", file=sys.stderr)
+    print(summary(report))
+    if report.errors:
+        print(f"{len(report.errors)} error(s)", file=sys.stderr)
+    else:
+        print("licences OK")
+
+
 def main(
     repo: Path = cli_options.REPO_OPTION,
     json_out: bool = typer.Option(False, "--json", help="Machine-readable output on stdout."),
@@ -257,41 +298,10 @@ def main(
     report = check(root)
 
     if json_out:
-        print(
-            json.dumps(
-                {
-                    "files": len(report.records),
-                    "trackedEntries": len(report.tracked),
-                    "obligationBearing": len(report.obligated),
-                    "errors": [{"file": f, "message": m} for f, m in report.errors],
-                    "warnings": [{"file": f, "message": m} for f, m in report.warnings],
-                    "entries": [
-                        {
-                            "file": os.path.relpath(r.path, root).replace("\\", "/"),
-                            "kind": e.kind,
-                            "url": e.url,
-                            "license": e.license,
-                            "fidelity": prov.effective_fidelity(e),
-                            "effectiveLicense": r.effective,
-                        }
-                        for r in report.records
-                        for e in r.entries
-                    ],
-                },
-                indent=2,
-            )
-        )
-        raise typer.Exit(1 if report.errors else 0)
-
-    for rel, message in report.warnings:
-        print(f"warning: {rel}: {message}", file=sys.stderr)
-    for rel, message in report.errors:
-        print(f"error: {rel}: {message}", file=sys.stderr)
-    print(summary(report))
-    if report.errors:
-        print(f"{len(report.errors)} error(s)", file=sys.stderr)
-        raise typer.Exit(1)
-    print("licences OK")
+        print(json.dumps(report_payload(root, report), indent=2))
+    else:
+        print_text_report(report)
+    raise typer.Exit(1 if report.errors else 0)
 
 
 def cli() -> None:

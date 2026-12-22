@@ -358,7 +358,7 @@ def gate_pack(ctx: Context) -> Outcome:
     packages = workspace.packages(ctx.repo)
     versions = {p.name: "0.0.0" for p in packages}
     # pack_all packs every package afresh, and Packer.pack refuses an apm pack
-    # output that is not apm_pack_shape's, so reaching the notes means it held.
+    # output that bundle/shape.py does not accept, so reaching the notes means it held.
     notes = ["raw apm pack output has the expected shape"]
     warnings: list[str] = []
     with tempfile.TemporaryDirectory(prefix="llmctl-check-") as tmp:

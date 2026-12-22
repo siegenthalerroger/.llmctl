@@ -500,6 +500,28 @@ def run_hook(root: Path) -> int:
     return 0
 
 
+def report_payload(report: Report) -> dict[str, object]:
+    """The `--json` document: every file checked, and each finding with its file."""
+    return {
+        "files": report.files,
+        "errors": [{"file": f, "message": m} for f, m in report.errors],
+        "warnings": [{"file": f, "message": m} for f, m in report.warnings],
+    }
+
+
+def print_text_report(report: Report) -> None:
+    """Warnings and errors to stderr, then the summary and the verdict on stdout."""
+    for rel, message in report.warnings:
+        print(f"warning: {rel}: {message}", file=sys.stderr)
+    for rel, message in report.errors:
+        print(f"error: {rel}: {message}", file=sys.stderr)
+    print(summary(report))
+    if report.errors:
+        print(f"{len(report.errors)} error(s)", file=sys.stderr)
+    else:
+        print("frontmatter OK")
+
+
 def main(
     repo: Path = cli_options.REPO_OPTION,
     files: list[Path] = typer.Argument(
@@ -521,27 +543,10 @@ def main(
     report = check(root, [str(path) for path in files] if files else None)
 
     if json_out:
-        print(
-            json.dumps(
-                {
-                    "files": report.files,
-                    "errors": [{"file": f, "message": m} for f, m in report.errors],
-                    "warnings": [{"file": f, "message": m} for f, m in report.warnings],
-                },
-                indent=2,
-            )
-        )
-        raise typer.Exit(1 if report.errors else 0)
-
-    for rel, message in report.warnings:
-        print(f"warning: {rel}: {message}", file=sys.stderr)
-    for rel, message in report.errors:
-        print(f"error: {rel}: {message}", file=sys.stderr)
-    print(summary(report))
-    if report.errors:
-        print(f"{len(report.errors)} error(s)", file=sys.stderr)
-        raise typer.Exit(1)
-    print("frontmatter OK")
+        print(json.dumps(report_payload(report), indent=2))
+    else:
+        print_text_report(report)
+    raise typer.Exit(1 if report.errors else 0)
 
 
 def cli() -> None:

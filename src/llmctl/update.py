@@ -392,6 +392,74 @@ def preview(packages: Sequence[Package], log: Log = print) -> None:
                     log(f"    {line}")
 
 
+def update_one(ws: Path, package: Package, review_only: bool) -> tuple[list[Moved], str]:
+    """Update one package and, when this run materialised it, audit and clean up after it."""
+    print(f"[{package.directory}]")
+    found, installed, problem = update_package(ws, package, review_only)
+    # Only meaningful when this run materialised the content: --review-only
+    # reviews a pin someone moved by hand, and installs nothing to scan.
+    if found and installed:
+        audit(package)
+    if installed:
+        clean_install_output(package.worktree_path)
+    print(f"       {len(found)} pin(s) moved")
+    return found, problem
+
+
+def update_packages(
+    ws: Path, packages: Sequence[Package], review_only: bool
+) -> tuple[list[Moved], list[str]]:
+    """Update every package in turn; return what moved and which packages could not be updated."""
+    moved: list[Moved] = []
+    problems: list[str] = []
+    for package in packages:
+        found, problem = update_one(ws, package, review_only)
+        moved.extend(found)
+        if problem:
+            problems.append(f"{package.directory}: {problem}")
+    return moved, problems
+
+
+def github_client(token_option: str) -> githublib.GitHub | None:
+    token = githublib.token(token_option)
+    return githublib.GitHub(token) if token else None
+
+
+def print_dry_run(packages: Sequence[Package]) -> None:
+    preview(packages)
+    print("\n[dry-run] nothing written")
+
+
+def report_moves(client: githublib.GitHub | None, moved: Sequence[Moved], max_files: int) -> None:
+    """Show each moved pin's upstream diff, then what moved and how to commit or reject it."""
+    for move in moved:
+        show_diff(client, move, max_files)
+    print(f"\n{len(moved)} pin(s) moved:")
+    for move in moved:
+        print(f"  {move.package:<10} {label(move.key):<52} {move.before[:12]} -> {move.after[:12]}")
+    print(
+        "\nNothing is committed. Read each diff above against the safety review, "
+        "then commit per package:\n"
+        "  git add packages/<dir>/apm.yml packages/<dir>/apm.lock.yaml\n"
+        "  git commit -m 'build(<dir>): bump <dependency> to <sha7>'\n"
+        "To reject one: git checkout -- packages/<dir>"
+    )
+
+
+def report_outcome(
+    client: githublib.GitHub | None,
+    moved: Sequence[Moved],
+    problems: list[str],
+    max_files: int,
+) -> int:
+    """Report what moved and what failed; return the exit code for the run."""
+    if not moved:
+        print("\nNothing moved. Every pin is where the last update left it.")
+    else:
+        report_moves(client, moved, max_files)
+    return report_problems(problems)
+
+
 def main(
     repo: Path = cli_options.REPO_OPTION,
     package: list[str] = typer.Option(
@@ -415,50 +483,15 @@ def main(
     try:
         packages = workspace.select(ws, package)
         if dry_run:
-            preview(packages)
-            print("\n[dry-run] nothing written")
+            print_dry_run(packages)
             return
-
-        moved: list[Moved] = []
-        problems: list[str] = []
-        for entry in packages:
-            print(f"[{entry.directory}]")
-            found, installed, problem = update_package(ws, entry, review_only)
-            if problem:
-                problems.append(f"{entry.directory}: {problem}")
-            # Only meaningful when this run materialised the content: --review-only
-            # reviews a pin someone moved by hand, and installs nothing to scan.
-            if found and installed:
-                audit(entry)
-            if installed:
-                clean_install_output(entry.worktree_path)
-            moved.extend(found)
-            print(f"       {len(found)} pin(s) moved")
+        moved, problems = update_packages(ws, packages, review_only)
     except LlmctlError as exc:
         raise cli_options.die(exc) from None
 
-    token = githublib.token(github_token)
-    client = githublib.GitHub(token) if token else None
+    client = github_client(github_token)
     check_licences(ws, client)
-
-    if not moved:
-        print("\nNothing moved. Every pin is where the last update left it.")
-        raise typer.Exit(report_problems(problems))
-
-    for move in moved:
-        show_diff(client, move, max_files)
-
-    print(f"\n{len(moved)} pin(s) moved:")
-    for move in moved:
-        print(f"  {move.package:<10} {label(move.key):<52} {move.before[:12]} -> {move.after[:12]}")
-    print(
-        "\nNothing is committed. Read each diff above against the safety review, "
-        "then commit per package:\n"
-        "  git add packages/<dir>/apm.yml packages/<dir>/apm.lock.yaml\n"
-        "  git commit -m 'build(<dir>): bump <dependency> to <sha7>'\n"
-        "To reject one: git checkout -- packages/<dir>"
-    )
-    raise typer.Exit(report_problems(problems))
+    raise typer.Exit(report_outcome(client, moved, problems, max_files))
 
 
 def report_problems(problems: list[str]) -> int:

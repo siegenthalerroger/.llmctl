@@ -418,6 +418,36 @@ def verify(licenses: dict, gh: githublib.GitHub, log: Log = print) -> int:
     return 1 if drift else 0
 
 
+def verify_licences(ws: Path, github_token: str) -> int:
+    """Print each recorded licence's check against GitHub; return the exit code."""
+    licenses = read_license_map(ws / "dependency-licenses.yml")
+    print(f"verifying {len(licenses)} recorded upstream licence(s):")
+    return verify(licenses, githublib.GitHub(githublib.token(github_token)))
+
+
+def check_document(target: Path, text: str) -> int:
+    """Compare the notices on disk with the freshly rendered `text`; return the exit code."""
+    existing = target.read_text(encoding="utf-8") if target.is_file() else ""
+    if existing.replace("\r\n", "\n") != text:
+        sys.stderr.write("THIRD-PARTY-NOTICES.md is out of date - run `apm run gen-notices`\n")
+        return 1
+    print("THIRD-PARTY-NOTICES.md is current")
+    return 0
+
+
+def publish_document(marketplace: Path, target: Path, text: str) -> None:
+    """Write the notices, then say which upstreams it could not give a licence or holder."""
+    with Path(target).open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+    missing = unrecorded(text)
+    if missing:
+        sys.stderr.write(
+            "no licence or copyright holder recorded for: {} - add them to "
+            "dependency-licenses.yml\n".format(", ".join(missing))
+        )
+    print(f"[notices] {target} ({len(collect(marketplace))} bundle(s))")
+
+
 def main(
     repo: Path = cli_options.REPO_OPTION,
     marketplace: Path = cli_options.MARKETPLACE_OPTION,
@@ -440,9 +470,7 @@ def main(
     """Regenerate the marketplace's third-party notices from what each bundle carries."""
     ws, marketplace = repo.resolve(), marketplace.resolve()
     if verify_:
-        licenses = read_license_map(ws / "dependency-licenses.yml")
-        print(f"verifying {len(licenses)} recorded upstream licence(s):")
-        raise typer.Exit(verify(licenses, githublib.GitHub(githublib.token(github_token))))
+        raise typer.Exit(verify_licences(ws, github_token))
 
     try:
         text = render_for(ws, marketplace)
@@ -452,22 +480,8 @@ def main(
     target = marketplace / "THIRD-PARTY-NOTICES.md"
 
     if check:
-        existing = target.read_text(encoding="utf-8") if target.is_file() else ""
-        if existing.replace("\r\n", "\n") != text:
-            sys.stderr.write("THIRD-PARTY-NOTICES.md is out of date - run `apm run gen-notices`\n")
-            raise typer.Exit(1)
-        print("THIRD-PARTY-NOTICES.md is current")
-        return
-
-    with Path(target).open("w", encoding="utf-8", newline="\n") as handle:
-        handle.write(text)
-    missing = unrecorded(text)
-    if missing:
-        sys.stderr.write(
-            "no licence or copyright holder recorded for: {} - add them to "
-            "dependency-licenses.yml\n".format(", ".join(missing))
-        )
-    print(f"[notices] {target} ({len(collect(marketplace))} bundle(s))")
+        raise typer.Exit(check_document(target, text))
+    publish_document(marketplace, target, text)
 
 
 def cli() -> None:
