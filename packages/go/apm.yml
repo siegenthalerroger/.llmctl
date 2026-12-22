@@ -18,17 +18,18 @@ dependencies:
   apm:
     # ashwingopalsamy/golangskills.com (Apache-2.0) — a goroutine lifecycle and
     # shutdown review that adds a procedure go-standards does not carry. Pinned
-    # to v0.2.0, the newest annotated tag. The other upstream Go skills reviewed
-    # for this package are not shipped; the project-specific ones are listed,
-    # with pins and caveats, in go-standards' references/project-skills.md.
+    # to v0.2.0, the newest annotated tag.
     - ashwingopalsamy/golangskills.com/skills/go-concurrency-lifecycle#5ecddc0c30ab02ec4b4e4f97e10759d4260252f9 # v0.2.0
   mcp: []
-  # gopls gives diagnostics after each edit, definitions and references. It
-  # must be on PATH (`go install golang.org/x/tools/gopls@latest`). Only `.go`
-  # is claimed: go.mod and go.work are left to whatever else a project runs.
+  # gopls must be on PATH (`go install golang.org/x/tools/gopls@latest`). On
+  # go.mod it reports syntax errors, requirements tidy would drop and a go line
+  # the toolchain cannot meet; on go.work, `use` paths without a module. The
+  # language IDs are gopls' own, not the file types' usual names.
   lsp:
     - name: gopls
       command: gopls
       args: ["serve"]
       extensionToLanguage:
         ".go": go
+        ".mod": go.mod
+        ".work": go.work

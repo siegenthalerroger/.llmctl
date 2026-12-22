@@ -1,5 +1,5 @@
 lockfile_version: '4'
-apm_version: 0.42.0
+apm_version: 1.0.0
 manifest_targets: []
 dependencies:
 - repo_url: ashwingopalsamy/golangskills.com
@@ -44,25 +44,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:34d68b55e117d3e31f70e701d4f4e24d8e8868e6e5eef3c8dc6179e39dfefe88
-- kind: project-relative
-  target: claude
-  value: .claude/hooks/llmctl-go/.apm/hooks/scripts/go-build-gate.py
-  runtime: null
-  scope: project
-  owners:
-  - .
-  active_owner: .
-  content_hash: sha256:de5adb243c90f90c910ca800bd8e18f3daecf07aa0d1de4b6837fd0c72910b09
-- kind: project-relative
-  target: claude
-  value: .claude/hooks/llmctl-go/.apm/hooks/scripts/go-format.py
-  runtime: null
-  scope: project
-  owners:
-  - .
-  active_owner: .
-  content_hash: sha256:e1b36696a3bdeb0d1024e99619681bd53fd73507ce51bdde427ea5599b194ac1
+  content_hash: sha256:6bc69b3c5a1c8c8572f4eb7ed96cfa4b87511adb70dac4bad5f5b1e27c2934a8
 - kind: project-relative
   target: claude
   value: .claude/rules/go.md
@@ -197,7 +179,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:fdeff1f6ab1e97e3a4b0a55dfc6f2a56400c9a606e9967ff5b0af8314bf74127
+  content_hash: sha256:15f722f921782034e249f48eff5b75a00ad973e88ca51485b26dc8cf7a563bb7
 - kind: project-relative
   target: claude
   value: .claude/skills/go-standards/references/design.md
@@ -260,16 +242,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:d29c72e91bb0f0cb8589025b3349b2fcf3344a34110d53c6948a94f5e4e10fa9
-- kind: project-relative
-  target: claude
-  value: .claude/skills/go-tooling/references/automation.md
-  runtime: null
-  scope: project
-  owners:
-  - .
-  active_owner: .
-  content_hash: sha256:e3057fb4ffabad46e96f6d0dfb327aa9d88e0b76f24c8e8351cd650c20576693
+  content_hash: sha256:d6fdf0525a0dac03891fab31a838e5521431ac7bebdff8a93c5f44d02482009e
 - kind: project-relative
   target: claude
   value: .claude/skills/go-tooling/references/bootstrap-and-layout.md
@@ -287,7 +260,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:0ffc04315090cbf40c66712699d188f7c5109edb8f8026d2bb970868ed74ff82
+  content_hash: sha256:d9064e22171260f9fd3b645b073092739228a1f59fcfaa81daa4b4f153844f3b
 - kind: project-relative
   target: claude
   value: .claude/skills/go-tooling/references/lint-and-format.md
@@ -296,7 +269,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:7cf00bff604d96953faebead191af281a9e0a9110d247afb78d7e8ebc697d7f8
+  content_hash: sha256:25cf2482b822f219d851c828435aa49cfb044461826111c588f16a4c96f9971c
 - kind: project-relative
   target: claude
   value: .claude/skills/go-tooling/references/modules.md
@@ -305,7 +278,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:f7cf3df783326a45a90efe03c996c25776f52190ac760cf532858eed4c0d88a7
+  content_hash: sha256:ee4a709f32f1bd6ec1cb1aaebfb71774bacb9b191099a2a202c118aaac6b33ac
 - kind: project-relative
   target: claude
   value: .claude/skills/go-tooling/references/security-and-supply-chain.md
@@ -314,7 +287,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:a8526a0f1c3b9c870b62d3fb9a685ad4cd17bdd23bf6ab4563c11db0cb51ccdf
+  content_hash: sha256:d07abfcfee5910b9e00eb40561d1ef5f7bc2123c6f6fb7fa38f344056ffb9fa4
 - kind: project-relative
   target: claude
   value: .claude/skills/go-tooling/references/testing.md
@@ -323,70 +296,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:0ba615b8cf5f31afdafb12114aedf0d8597e9bd7bf9e82951313e96721ddbb3f
-- kind: project-relative
-  target: claude
-  value: .claude/skills/go-tooling/templates/.golangci.yml
-  runtime: null
-  scope: project
-  owners:
-  - .
-  active_owner: .
-  content_hash: sha256:33d19cd0801cc55cde9352e51cb17a1e41bb59e6b2a2f0b66a9bef4df5a78e07
-- kind: project-relative
-  target: claude
-  value: .claude/skills/go-tooling/templates/.goreleaser.yaml
-  runtime: null
-  scope: project
-  owners:
-  - .
-  active_owner: .
-  content_hash: sha256:a3407c48a7ffb5bcd27a5b354f536e86a2d4fb5d0e2dc9c03e3b50495ec889ec
-- kind: project-relative
-  target: claude
-  value: .claude/skills/go-tooling/templates/Dockerfile
-  runtime: null
-  scope: project
-  owners:
-  - .
-  active_owner: .
-  content_hash: sha256:3dc5808c19e82f6452327a94e4061202712dd995bba45a80186aaa7e5f926136
-- kind: project-relative
-  target: claude
-  value: .claude/skills/go-tooling/templates/Makefile
-  runtime: null
-  scope: project
-  owners:
-  - .
-  active_owner: .
-  content_hash: sha256:50cf67204f5fd79f1a59f788e4a704e1e287b25fb7397f62fbd0bf47c9dc2052
-- kind: project-relative
-  target: claude
-  value: .claude/skills/go-tooling/templates/ci.yml
-  runtime: null
-  scope: project
-  owners:
-  - .
-  active_owner: .
-  content_hash: sha256:5e204594528b86275538ca2a896d474326cca7d52374f40972319bef14acf86c
-- kind: project-relative
-  target: claude
-  value: .claude/skills/go-tooling/templates/dependabot.yml
-  runtime: null
-  scope: project
-  owners:
-  - .
-  active_owner: .
-  content_hash: sha256:e59e41b06df2ecdf742384369aa625b9739361f89f8820b784bc9d208943d540
-- kind: project-relative
-  target: claude
-  value: .claude/skills/go-tooling/templates/release.yml
-  runtime: null
-  scope: project
-  owners:
-  - .
-  active_owner: .
-  content_hash: sha256:4bfcf21a542dd4609d1f8ce68869761cf4f1c0f139dcbdcb0c4f4ca5de62fb18
+  content_hash: sha256:6d574f35997417630354a4ac20d327565ee531f5ec20993f9329ccf9a5df54c9
 - kind: uri
   target: lsp
   value: gopls
@@ -406,6 +316,8 @@ lsp_configs:
     - serve
     extensionToLanguage:
       .go: go
+      .mod: go.mod
+      .work: go.work
 lsp_target_servers:
   claude:
   - gopls
@@ -413,8 +325,6 @@ lsp_config_provenance:
   gopls: project:.
 local_deployed_files:
 - .claude/commands/go-version-bump.md
-- .claude/hooks/llmctl-go/.apm/hooks/scripts/go-build-gate.py
-- .claude/hooks/llmctl-go/.apm/hooks/scripts/go-format.py
 - .claude/rules/go.md
 - .claude/skills/go-scripts
 - .claude/skills/go-scripts/SKILL.md
@@ -428,45 +338,27 @@ local_deployed_files:
 - .claude/skills/go-standards/references/runtime.md
 - .claude/skills/go-tooling
 - .claude/skills/go-tooling/SKILL.md
-- .claude/skills/go-tooling/references/automation.md
 - .claude/skills/go-tooling/references/bootstrap-and-layout.md
 - .claude/skills/go-tooling/references/build-and-release.md
 - .claude/skills/go-tooling/references/lint-and-format.md
 - .claude/skills/go-tooling/references/modules.md
 - .claude/skills/go-tooling/references/security-and-supply-chain.md
 - .claude/skills/go-tooling/references/testing.md
-- .claude/skills/go-tooling/templates/.golangci.yml
-- .claude/skills/go-tooling/templates/.goreleaser.yaml
-- .claude/skills/go-tooling/templates/Dockerfile
-- .claude/skills/go-tooling/templates/Makefile
-- .claude/skills/go-tooling/templates/ci.yml
-- .claude/skills/go-tooling/templates/dependabot.yml
-- .claude/skills/go-tooling/templates/release.yml
 local_deployed_file_hashes:
-  .claude/commands/go-version-bump.md: sha256:34d68b55e117d3e31f70e701d4f4e24d8e8868e6e5eef3c8dc6179e39dfefe88
-  .claude/hooks/llmctl-go/.apm/hooks/scripts/go-build-gate.py: sha256:de5adb243c90f90c910ca800bd8e18f3daecf07aa0d1de4b6837fd0c72910b09
-  .claude/hooks/llmctl-go/.apm/hooks/scripts/go-format.py: sha256:e1b36696a3bdeb0d1024e99619681bd53fd73507ce51bdde427ea5599b194ac1
+  .claude/commands/go-version-bump.md: sha256:6bc69b3c5a1c8c8572f4eb7ed96cfa4b87511adb70dac4bad5f5b1e27c2934a8
   .claude/rules/go.md: sha256:5c67d7876c270aed2bcf773aa3a86416bc5bc02aafc650fb21278750ed97522b
   .claude/skills/go-scripts/SKILL.md: sha256:0b0c894dafaff3221441c1812e0f66e505946560e82b55802f5bfa8a0d25a8bf
   .claude/skills/go-scripts/references/script-template.md: sha256:6fb07abd356fd78ce5a068013e74171a4a58d6e2b8029e9e8f9024a230210312
-  .claude/skills/go-standards/SKILL.md: sha256:fdeff1f6ab1e97e3a4b0a55dfc6f2a56400c9a606e9967ff5b0af8314bf74127
+  .claude/skills/go-standards/SKILL.md: sha256:15f722f921782034e249f48eff5b75a00ad973e88ca51485b26dc8cf7a563bb7
   .claude/skills/go-standards/references/design.md: sha256:1a9d906a559e63640f09c84d835aaa94190df644cc8cea7cf8f4b02dba264ca6
   .claude/skills/go-standards/references/idioms.md: sha256:259f9a37cbceb804b07aa4a5d92501f66a75137ccce79dd5f4f59376378a9c46
   .claude/skills/go-standards/references/performance.md: sha256:d4b4bb90fdd985829cb3af8512ca6860ebd945bd1c9197f0430149c2be39f5c8
   .claude/skills/go-standards/references/project-skills.md: sha256:fde0a202d805351bb7ebc675b83eeb7f92f012eea1becf4ca183abd238d4f59d
   .claude/skills/go-standards/references/runtime.md: sha256:eb55444e0e079e2b2e19ebfc8ddf49371f3b252a19437e852d74fa8bfe45ccf5
-  .claude/skills/go-tooling/SKILL.md: sha256:d29c72e91bb0f0cb8589025b3349b2fcf3344a34110d53c6948a94f5e4e10fa9
-  .claude/skills/go-tooling/references/automation.md: sha256:e3057fb4ffabad46e96f6d0dfb327aa9d88e0b76f24c8e8351cd650c20576693
+  .claude/skills/go-tooling/SKILL.md: sha256:d6fdf0525a0dac03891fab31a838e5521431ac7bebdff8a93c5f44d02482009e
   .claude/skills/go-tooling/references/bootstrap-and-layout.md: sha256:af4a172c821a19643649c0e740fea6583f134423ef8bec3242cedd60e07b66e0
-  .claude/skills/go-tooling/references/build-and-release.md: sha256:0ffc04315090cbf40c66712699d188f7c5109edb8f8026d2bb970868ed74ff82
-  .claude/skills/go-tooling/references/lint-and-format.md: sha256:7cf00bff604d96953faebead191af281a9e0a9110d247afb78d7e8ebc697d7f8
-  .claude/skills/go-tooling/references/modules.md: sha256:f7cf3df783326a45a90efe03c996c25776f52190ac760cf532858eed4c0d88a7
-  .claude/skills/go-tooling/references/security-and-supply-chain.md: sha256:a8526a0f1c3b9c870b62d3fb9a685ad4cd17bdd23bf6ab4563c11db0cb51ccdf
-  .claude/skills/go-tooling/references/testing.md: sha256:0ba615b8cf5f31afdafb12114aedf0d8597e9bd7bf9e82951313e96721ddbb3f
-  .claude/skills/go-tooling/templates/.golangci.yml: sha256:33d19cd0801cc55cde9352e51cb17a1e41bb59e6b2a2f0b66a9bef4df5a78e07
-  .claude/skills/go-tooling/templates/.goreleaser.yaml: sha256:a3407c48a7ffb5bcd27a5b354f536e86a2d4fb5d0e2dc9c03e3b50495ec889ec
-  .claude/skills/go-tooling/templates/Dockerfile: sha256:3dc5808c19e82f6452327a94e4061202712dd995bba45a80186aaa7e5f926136
-  .claude/skills/go-tooling/templates/Makefile: sha256:50cf67204f5fd79f1a59f788e4a704e1e287b25fb7397f62fbd0bf47c9dc2052
-  .claude/skills/go-tooling/templates/ci.yml: sha256:5e204594528b86275538ca2a896d474326cca7d52374f40972319bef14acf86c
-  .claude/skills/go-tooling/templates/dependabot.yml: sha256:e59e41b06df2ecdf742384369aa625b9739361f89f8820b784bc9d208943d540
-  .claude/skills/go-tooling/templates/release.yml: sha256:4bfcf21a542dd4609d1f8ce68869761cf4f1c0f139dcbdcb0c4f4ca5de62fb18
+  .claude/skills/go-tooling/references/build-and-release.md: sha256:d9064e22171260f9fd3b645b073092739228a1f59fcfaa81daa4b4f153844f3b
+  .claude/skills/go-tooling/references/lint-and-format.md: sha256:25cf2482b822f219d851c828435aa49cfb044461826111c588f16a4c96f9971c
+  .claude/skills/go-tooling/references/modules.md: sha256:ee4a709f32f1bd6ec1cb1aaebfb71774bacb9b191099a2a202c118aaac6b33ac
+  .claude/skills/go-tooling/references/security-and-supply-chain.md: sha256:d07abfcfee5910b9e00eb40561d1ef5f7bc2123c6f6fb7fa38f344056ffb9fa4
+  .claude/skills/go-tooling/references/testing.md: sha256:6d574f35997417630354a4ac20d327565ee531f5ec20993f9329ccf9a5df54c9
