@@ -1,7 +1,8 @@
 """PostToolUse hook: format an edited Python file with the project's ruff.
 
 Runs `ruff format` on every edited `.py` or `.pyi` file whose project uses
-ruff, from that project's root so its configuration applies. A project uses
+ruff, from that project's root so its configuration applies, exclusions
+included (ruff ignores them for a path it is given by name). A project uses
 ruff when a `ruff.toml`, `.ruff.toml` or a `pyproject.toml` with a
 `[tool.ruff` table sits in the file's directory or above it, up to the
 repository root. The binary is the project's `.venv` copy, else `ruff` on
@@ -108,7 +109,7 @@ def format_file(path: Path) -> str | None:
         return None
     try:
         done = subprocess.run(
-            [ruff, "format", "--quiet", str(path)],
+            [ruff, "format", "--force-exclude", str(path)],
             cwd=root,
             capture_output=True,
             text=True,

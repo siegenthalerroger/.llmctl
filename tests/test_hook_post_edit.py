@@ -82,6 +82,13 @@ class RuffFormatTest(TempDir):
         self.assertEqual(done.returncode, 0)
         answer = json.loads(done.stdout)["hookSpecificOutput"]
         self.assertIn("ruff could not format", answer["additionalContext"])
+        self.assertIn("Failed to parse", answer["additionalContext"])
+
+    def test_leaves_a_file_the_project_excludes_alone(self) -> None:
+        source = self.project('[tool.ruff]\nextend-exclude = ["pkg"]\n')
+        done = self.hook(edit(source))
+        self.assertEqual((done.returncode, done.stdout), (0, ""))
+        self.assertEqual(source.read_text(encoding="utf-8"), UNFORMATTED)
 
     def test_switch_off(self) -> None:
         source = self.project("[tool.ruff]\n")
