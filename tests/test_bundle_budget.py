@@ -116,7 +116,3 @@ class Report(unittest.TestCase):
         lines = bundle_budget.table(rows).splitlines()
         self.assertEqual(lines[2], "| a | 1 | 8,000 | 0 |")
         self.assertEqual(lines[3], "| b | 1 | 8,001 ⚠ | 0 |")
-
-
-if __name__ == "__main__":
-    unittest.main()

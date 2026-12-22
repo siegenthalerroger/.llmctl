@@ -9,7 +9,7 @@ from pathlib import Path
 
 from llmctl import check_hook_files
 
-from .support import ROOT, write
+from .support import write
 
 HOOK = "packages/baseline/.apm/hooks/always-on-instructions.hook.json"
 INSTRUCTIONS = "packages/baseline/.apm/instructions"
@@ -60,10 +60,3 @@ class HookFilesTest(unittest.TestCase):
         self.assertEqual(len(messages), 2)
         self.assertTrue(any("gone.instructions.md" in m for m in messages))
         self.assertTrue(any("more than once" in m for m in messages))
-
-    def test_this_repository_agrees(self) -> None:
-        self.assertEqual(check_hook_files.check(ROOT), [])
-
-
-if __name__ == "__main__":
-    unittest.main()

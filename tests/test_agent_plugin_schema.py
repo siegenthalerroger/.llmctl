@@ -108,7 +108,3 @@ class McpFile(unittest.TestCase):
                 aps.bundle_problems(bundle),
                 ["plugin.json $: Additional properties are not allowed ('x' was unexpected)"],
             )
-
-
-if __name__ == "__main__":
-    unittest.main()

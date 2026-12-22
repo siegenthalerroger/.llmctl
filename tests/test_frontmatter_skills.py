@@ -41,7 +41,3 @@ class CompatibilityTest(unittest.TestCase):
         )
         path = "packages/p/.apm/instructions/x.instructions.md"
         self.assertEqual(cf.validate(path, "instruction", text)[0], [])
-
-
-if __name__ == "__main__":
-    unittest.main()

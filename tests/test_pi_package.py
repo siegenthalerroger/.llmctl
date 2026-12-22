@@ -602,10 +602,6 @@ class BehaviourTest(unittest.TestCase):
         self.assertIn("legacy uses SSE", out["notifications"][0]["message"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 BASELINE = ROOT / "packages/baseline/.apm"
 
 

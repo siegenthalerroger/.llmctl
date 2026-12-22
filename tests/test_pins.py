@@ -63,7 +63,3 @@ class RewritePinTest(unittest.TestCase):
             update.rewrite_pin(manifest, ("blader/humanizer", ""), NEW)
             text = manifest.read_text(encoding="utf-8")
         self.assertEqual(text, MANIFEST.replace(SHA, NEW))
-
-
-if __name__ == "__main__":
-    unittest.main()

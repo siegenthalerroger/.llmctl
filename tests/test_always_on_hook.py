@@ -74,7 +74,3 @@ class AlwaysOnHookTest(unittest.TestCase):
 
     def test_apm_install_leaves_scoped_files_to_the_harness(self) -> None:
         self.assertEqual(self.run_hook(plugin=False), "Be brief.")
-
-
-if __name__ == "__main__":
-    unittest.main()

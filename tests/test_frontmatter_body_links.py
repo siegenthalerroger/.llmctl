@@ -87,7 +87,3 @@ class BodyLinkRulesTest(unittest.TestCase):
         skill = self.root / "packages/p/.apm/skills/s/SKILL.md"
         errors, _ = cf.validate(skill, "skill", "---\nname: s\n" + text[4:])
         self.assertFalse(any("body link" in e for e in errors), errors)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -125,7 +125,3 @@ class MermaidCheckTest(TempDir):
     def test_switch_off(self) -> None:
         path = self.doc("```mermaid\nflowchrt TD\n```")
         self.assertEqual(self.hook(path, env={"LLMCTL_HOOKS_OFF": "all"}).stdout, "")
-
-
-if __name__ == "__main__":
-    unittest.main()

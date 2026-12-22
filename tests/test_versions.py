@@ -313,10 +313,6 @@ class DirtyCheckoutTest(_TaggedPackages):
             pack_marketplace.version_map(self.root, root, [])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class LayoutChangePlanTest(_TaggedPackages):
     """A package whose last tag records an older packer layout is released again."""
 

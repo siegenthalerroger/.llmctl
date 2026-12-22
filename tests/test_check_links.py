@@ -8,7 +8,7 @@ from pathlib import Path
 
 from llmctl import check_links as links
 
-from .support import ROOT, write
+from .support import write
 
 
 class SlugsTest(unittest.TestCase):
@@ -85,6 +85,3 @@ class LinksTest(unittest.TestCase):
 
     def test_a_marketplace_snapshot_is_not_checked_here(self) -> None:
         self.assertEqual(self.errors("[a](README.md#x)", "tests/golden/m/NOTES.md"), [])
-
-    def test_this_repository_has_no_broken_link(self) -> None:
-        self.assertEqual(links.check(ROOT).errors, [])

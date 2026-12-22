@@ -175,7 +175,3 @@ class BundleTest(unittest.TestCase):
     def test_each_files_own_licence_decides_which_texts_the_bundle_ships(self) -> None:
         needed = bundle_licenses.licenses_needed(self.bundle, set())
         self.assertEqual({"Apache-2.0", "MPL-2.0", "GPL-3.0"} - set(needed), set())
-
-
-if __name__ == "__main__":
-    unittest.main()

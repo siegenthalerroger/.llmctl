@@ -49,7 +49,3 @@ class TomlWriterTest(unittest.TestCase):
     def test_an_empty_key_is_refused(self) -> None:
         with self.assertRaises(toml_writer.TomlError):
             toml_writer.dumps({"": "x"})
-
-
-if __name__ == "__main__":
-    unittest.main()

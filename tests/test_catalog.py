@@ -247,7 +247,3 @@ class PackedDeliveryTest(unittest.TestCase):
         rows = self.read(None)
         self.assertNotIn("Pi", rows["Skill", "s"].harnesses)
         self.assertIn("Pi", rows["Skill", "go"].harnesses)
-
-
-if __name__ == "__main__":
-    unittest.main()

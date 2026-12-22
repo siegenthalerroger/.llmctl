@@ -722,7 +722,3 @@ class PiPackageTest(unittest.TestCase):
         write(self.marketplace, "pi/agents/x.md", "")
         removed = marketplace_tree.sync(self.marketplace, {"llmctl-demo", "llmctl-other"})
         self.assertEqual(removed, [])
-
-
-if __name__ == "__main__":
-    unittest.main()
