@@ -5,6 +5,7 @@ metadata:
       - "https://golangci-lint.run/docs/linters/configuration/"
       - "https://golangci-lint.run/docs/product/migration-guide/"
       - "https://golangci-lint.run/docs/welcome/install/local/"
+      - "https://golangci-lint.run/docs/linters/"
       - "https://golangci-lint.run/docs/formatters/"
       - "https://golangci-lint.run/jsonschema/golangci.jsonschema.json"
       - "https://go.dev/doc/go1.27"
@@ -18,11 +19,11 @@ metadata:
 
 # Lint, format and vet
 
-**Contents:** [golangci-lint v2](#golangci-lint-v2) · [Formatting](#formatting) · [nolint policy](#nolint-policy) · [Linter set](#linter-set) · [go vet](#go-vet) · [go fix](#go-fix) · [staticcheck and gopls](#staticcheck-and-gopls)
+**Contents:** [golangci-lint v2](#golangci-lint-v2) · [Formatting](#formatting) · [nolint policy](#nolint-policy) · [Choosing linters](#choosing-linters) · [go vet](#go-vet) · [go fix](#go-fix) · [staticcheck and gopls](#staticcheck-and-gopls)
 
 ## golangci-lint v2
 
-- Pin the binary to v2.16.0 and install it from the release or a container. CI installs it through `golangci/golangci-lint-action` with `version: v2.16.0`.
+- Pin the binary to v2.16.0 and install it from the release or a container. CI installs the same pinned binary.
 - The config starts with `version: "2"`. Formatters live under `formatters:`, and `issues.exclude-*` became `linters.exclusions`.
 - `golangci-lint run` lints; `golangci-lint fmt` formats; `golangci-lint config verify` validates the config against the schema.
 - `linters.default: standard` enables errcheck, govet, ineffassign, staticcheck and unused. `gosimple` and `stylecheck` are merged into staticcheck.
@@ -42,13 +43,29 @@ metadata:
 - Never suppress `gosec`, `bodyclose` or `sqlclosecheck`. Those findings are leaked resources or injection paths.
 - Exclusions belong in `linters.exclusions.rules` with a path and a linter, not in scattered comments. Tests may need `gosec` and `forcetypeassert` relaxed.
 
-## Linter set
+## Choosing linters
 
-The template enables this set on top of `standard`: bodyclose, contextcheck, copyloopvar, durationcheck, errname, errorlint, exptostd, fatcontext, forcetypeassert, gocheckcompilerdirectives, gocritic, gosec, intrange, misspell, modernize, nilerr, noctx, nolintlint, perfsprint, predeclared, reassign, revive, rowserrcheck, sloglint, sqlclosecheck, tparallel, thelper, unconvert, usestdlibvars, usetesting, wastedassign.
+- Start from `linters.default: standard`, which enables errcheck, govet, ineffassign, staticcheck and unused.
+- Add linters for the risks this project has. Candidates, with what each catches ([linter reference](https://golangci-lint.run/docs/linters/)):
 
-Leave these off by default because they are opinionated or noisy: wrapcheck, varnamelen, ireturn, exhaustruct_v5, mnd, gochecknoglobals, gochecknoinits, wsl_v5, nlreturn, funlen, cyclop, gocognit, lll, godox, err113, depguard (it denies everything outside the standard library until rules exist), nonamedreturns, paralleltest, testpackage, forbidigo (needs a pattern), exhaustive, and testifylint (only with testify). The choice is a judgement, not a ranking from a primary source.
+| Linter | Catches | Consider when |
+| --- | --- | --- |
+| `bodyclose` | HTTP response bodies that are not closed | the project makes HTTP requests |
+| `noctx` | functions that make requests without an available context | services and clients |
+| `contextcheck` | functions using a context not inherited from their caller | code that propagates contexts |
+| `sqlclosecheck`, `rowserrcheck` | SQL rows, statements and `Rows.Err` left unclosed or unchecked | database code |
+| `errorlint` | error comparisons and type assertions that break error wrapping | code that wraps errors |
+| `errname` | sentinel errors without an `Err` prefix, error types without an `Error` suffix | exported errors |
+| `nilerr` | returning nil after checking that an error is non-nil | error-heavy code |
+| `forcetypeassert` | unchecked single-value type assertions | code with interfaces |
+| `durationcheck` | two durations multiplied together | code with time arithmetic |
+| `gosec` | security problems in the source | projects that handle input, files or crypto |
+| `thelper`, `usetesting` | test helpers without `t.Helper()`; calls that have replacements in `testing` | test suites |
+| `unconvert` | unnecessary type conversions | any project |
+| `modernize` | simplifications from newer language and library features | after raising the `go` line |
+| `sloglint` | inconsistent `log/slog` style | code that uses `log/slog` |
 
-`govet` runs with `enable-all: true` minus `fieldalignment` (reorders structs for size, hurts grouping) and `shadow` (noisy).
+- Usually left off because they are opinionated or noisy (a judgement, not a sourced ranking): wrapcheck, varnamelen, ireturn, exhaustruct, mnd, gochecknoglobals, gochecknoinits, wsl, nlreturn, funlen, cyclop, gocognit, lll, godox, err113, depguard, nonamedreturns, paralleltest, testpackage, forbidigo, exhaustive. Add testifylint only where the project uses testify.
 
 ## go vet
 
@@ -60,6 +77,8 @@ Leave these off by default because they are opinionated or noisy: wrapcheck, var
 
 - `go fix` hosts the modernizers. They apply only to files whose `go` line allows the feature, and they skip generated files.
 - After raising the `go` line: clean tree, `go fix -diff ./...` to preview, `go fix ./...`, then run it again until it reports nothing. Repeat per GOOS and GOARCH only when build tags hide code.
+- Read every hunk of the preview before applying. Revert a fix that changes behaviour and report it.
+- Never raise the `go` line to unlock a fixer.
 - Check the list with `go tool fix help`. Names change between releases (`waitgroup` became `waitgroupgo` in 1.27).
 - Keep the `modernize` linter enabled to stop regressions; do not gate PRs on `go fix -diff`, because each toolchain can add fixers.
 

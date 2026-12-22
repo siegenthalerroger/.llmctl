@@ -129,7 +129,7 @@ func FuzzFormat(f *testing.F) {
 
 ## Integration tests
 
-- Separate with a build tag (`//go:build integration`, run with `-tags=integration`) or `testing.Short()`. Pick one per repository and document it in the Makefile.
+- Separate with a build tag (`//go:build integration`, run with `-tags=integration`) or `testing.Short()`. Pick one per repository and document it where the project documents how to run its tests.
 - Use `testcontainers-go` when a real dependency is needed.
 - `goleak` belongs in tests only; it checks for leaked goroutines after a test.
 - Golden files live in `testdata/`, which the go command ignores as a package path.
