@@ -680,11 +680,26 @@ class BaselineDeliveryTest(unittest.TestCase):
         self.assertEqual(self.check(), [])
 
     def test_a_malformed_sibling_field_keeps_a_scoped_body_out_of_both_outputs(self) -> None:
-        write(self.bundle, "instructions/links.instructions.md", SCOPED_WITH_MALFORMED_PATHS)
-        self.check()
+        write(
+            self.bundle, "instructions/documentation.instructions.md", SCOPED_WITH_MALFORMED_PATHS
+        )
+        self.assertEqual(self.check(), [])
         self.assertNotIn("Check embedded links.", always_on.always_on_text(self.bundle))
         extensions = "".join(p.read_text(encoding="utf-8") for p in self.marketplace.rglob("*.ts"))
         self.assertNotIn("Check embedded links.", extensions)
+
+    def test_a_fence_the_rule_refuses_stops_the_pack_before_either_output(self) -> None:
+        unread = (
+            '---\nname: Docs\ndescription: Check links.\napplyTo: "**/*.md"\n--- \nOnly for docs.\n'
+        )
+        write(self.bundle, "instructions/documentation.instructions.md", unread)
+        named = "documentation.instructions.md: .*whitespace follows the closing"
+        with self.assertRaisesRegex(LayoutError, named):
+            self.check()
+        with self.assertRaisesRegex(LayoutError, named):
+            always_on.write_always_on_instructions(self.marketplace, [self.bundle.name])
+        self.assertFalse((self.marketplace / always_on.ALWAYS_ON_INSTRUCTIONS).exists())
+        self.assertEqual(list(self.marketplace.rglob("*.ts")), [])
 
     def test_a_hook_that_repeats_a_body_is_caught(self) -> None:
         hooks = json.loads((self.bundle / "hooks.json").read_text(encoding="utf-8"))

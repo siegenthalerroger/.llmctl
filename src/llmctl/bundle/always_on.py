@@ -13,7 +13,8 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
-from llmctl.core.markdown_frontmatter import field, frontmatter_block
+from llmctl.core.errors import LayoutError
+from llmctl.core.markdown_frontmatter import Frontmatter, field, frontmatter_block
 
 from .manifest import bundle_dir, read_claude_manifest
 
@@ -37,10 +38,34 @@ HASH_CHARS = 12
 
 def always_on_body(text: str) -> str | None:
     """The body of an instruction without `applyTo`, the ones every session loads."""
-    frontmatter = frontmatter_block(text)
+    frontmatter = _well_fenced(text)
     if _is_path_scoped(frontmatter.block):
         return None
     return frontmatter.body.strip() or None
+
+
+def _well_fenced(text: str) -> Frontmatter:
+    """The frontmatter of `text`, refusing a block the fence rule cannot read.
+
+    A block that is not read has no `applyTo`, so its file would be packed whole,
+    YAML included, as an instruction for every session.
+    """
+    frontmatter = frontmatter_block(text)
+    if frontmatter.problems:
+        raise LayoutError("frontmatter cannot be read: " + "; ".join(frontmatter.problems))
+    return frontmatter
+
+
+def _instruction_texts(bundle_dir: Path) -> list[str]:
+    texts = []
+    for file in sorted((bundle_dir / "instructions").glob("*.instructions.md")):
+        text = file.read_text(encoding="utf-8")
+        try:
+            _well_fenced(text)
+        except LayoutError as err:
+            raise LayoutError(f"{bundle_dir.name}/instructions/{file.name}: {err}") from err
+        texts.append(text)
+    return texts
 
 
 def _is_path_scoped(block: str | None) -> bool:
@@ -49,7 +74,7 @@ def _is_path_scoped(block: str | None) -> bool:
 
 def path_scoped_index_line(text: str) -> str | None:
     """The `- <description>` line the SessionStart hook adds for a path-scoped instruction."""
-    block = frontmatter_block(text).block
+    block = _well_fenced(text).block
     if block is None or not _is_path_scoped(block):
         return None
     description = field(block, "description")
@@ -68,8 +93,7 @@ def always_on_text(bundle_dir: Path) -> str:
 
     The one discovery both ALWAYS_ON_INSTRUCTIONS.md and the Pi extension read.
     """
-    files = sorted((bundle_dir / "instructions").glob("*.instructions.md"))
-    bodies = [b for f in files if (b := always_on_body(f.read_text(encoding="utf-8")))]
+    bodies = [b for t in _instruction_texts(bundle_dir) if (b := always_on_body(t))]
     return "\n\n".join(bodies)
 
 
@@ -80,8 +104,7 @@ def pi_delivery_expected(bundle_dir: Path) -> list[str]:
     SessionStart hook, each path-scoped instruction's index line, which
     baseline's always-on hook adds there (`- <description>`).
     """
-    files = sorted((bundle_dir / "instructions").glob("*.instructions.md"))
-    texts = [f.read_text(encoding="utf-8") for f in files]
+    texts = _instruction_texts(bundle_dir)
     expected = [b for t in texts if (b := always_on_body(t))]
     hooks = bundle_dir / "hooks.json"
     if hooks.is_file() and "SessionStart" in (json.loads(hooks.read_text()).get("hooks") or {}):
