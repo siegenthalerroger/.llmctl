@@ -8,6 +8,7 @@ from pathlib import Path
 
 from llmctl import check_frontmatter, check_licenses
 from llmctl import provenance as prov
+from llmctl.markdown_frontmatter import frontmatter_block
 
 from .support import SKILLS, block, frontmatter, nest, write
 
@@ -220,14 +221,14 @@ class FrontmatterShapeTest(unittest.TestCase):
                 self.assertEqual(prov.parse(self.root / TEXT).entries, ())
 
     def test_the_frontmatter_fence_is_one_rule_for_both_readers(self) -> None:
-        self.assertEqual(check_frontmatter.extract(CLEAN), prov.frontmatter_block(CLEAN).block)
+        self.assertEqual(check_frontmatter.extract(CLEAN), frontmatter_block(CLEAN).block)
         self.assertIsNotNone(check_frontmatter.extract(CLEAN))
         for name, text, _ in FENCE_SHAPES:
             if name == "a list-shaped block":
                 continue
             with self.subTest(name):
                 self.assertIsNone(check_frontmatter.extract(text))
-                self.assertIsNone(prov.frontmatter_block(text).block)
+                self.assertIsNone(frontmatter_block(text).block)
 
     def test_a_duplicate_key_is_a_licences_error_and_the_last_value_is_still_read(self) -> None:
         text = (

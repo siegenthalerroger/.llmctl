@@ -1,0 +1,37 @@
+"""The one frontmatter rule: what counts as a block, where the body starts, what the keys are."""
+
+from __future__ import annotations
+
+import unittest
+
+from llmctl.markdown_frontmatter import frontmatter_block, mapping_of
+
+
+class BodyTest(unittest.TestCase):
+    def test_the_body_starts_after_the_closing_fence(self) -> None:
+        self.assertEqual(frontmatter_block("---\nname: a\n---\nBody\n").body, "Body\n")
+
+    def test_a_file_without_a_block_is_all_body(self) -> None:
+        self.assertEqual(frontmatter_block("# Title\n").body, "# Title\n")
+
+    def test_a_closing_fence_that_ends_the_file_leaves_an_empty_body(self) -> None:
+        frontmatter = frontmatter_block("---\nname: a\n---")
+        self.assertEqual((frontmatter.block, frontmatter.body), ("name: a", ""))
+
+    def test_a_fence_the_rule_refuses_leaves_the_text_unsplit(self) -> None:
+        text = "---\nname: a\n"
+        frontmatter = frontmatter_block(text)
+        self.assertEqual((frontmatter.block, frontmatter.body), (None, text))
+        self.assertTrue(frontmatter.problems)
+
+
+class MappingTest(unittest.TestCase):
+    def test_the_keys_are_read_whatever_the_line_endings(self) -> None:
+        for text in ("---\nname: a\n---\nBody\n", "---\r\nname: a\r\n---\r\nBody\r\n"):
+            with self.subTest(text=text):
+                self.assertEqual(mapping_of(text), {"name": "a"})
+
+    def test_nothing_readable_is_no_keys(self) -> None:
+        for text in ("# Title\n", "---\nname: a\n", "---\n- a\n---\n", "---\na: [\n---\n"):
+            with self.subTest(text=text):
+                self.assertEqual(mapping_of(text), {})
