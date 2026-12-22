@@ -12,6 +12,11 @@ metadata:
       - "https://go.dev/doc/devel/release"
       - "https://go.dev/blog/gofix"
       - "https://go.dev/blog/loopvar-preview"
+    adaptedFrom:
+      - url: "https://github.com/xobotyi/cc-foundry/blob/a112645863b7423438173367b3f8d8b1c3471b09/plugins/golang/skills/golang/references/versions/go1.27.md#L17-L71"
+        license: MIT
+        fidelity: inspiration-only
+        took: "Pointers to three Go 1.27 changes, each re-verified against go.dev/doc/go1.27 and go1.27.5: promoted-field struct-literal keys (its dotted-path example does not compile), the json/v2 inline-to-embed rename, and asynctimerchan's removal at every go line."
 ---
 
 # Idioms by Release
@@ -60,11 +65,13 @@ Feature-to-idiom map for [go-standards §1](../SKILL.md#1-language-level). Each 
 | 1.26 | `B.Loop` no longer blocks inlining | benchmarks measure the body | `b.N` benchmarks | 1.26 |
 | 1.26 | self-referential generic constraints | `type Adder[A Adder[A]] interface{ Add(A) A }` | extra type parameters as workarounds | 1.26 |
 | 1.27 | generic methods | `func (s *Set[E]) Map[F comparable](...)` | package-level generic functions for every operation | 1.27 |
-| 1.27 | `encoding/json/v2` GA; `encoding/json` backed by v2 | `jsonv2.Marshal`, `UnmarshalRead` rejects trailing data | `json.NewDecoder` that ignores trailing junk | 1.27 |
+| 1.27 | promoted fields as struct-literal keys | `Config{Addr: ":8080"}` where `Config` embeds `Server` by value; not through a pointer embed, and not beside a `Server:` key | `Config{Server: Server{Addr: ":8080"}}` | 1.27 |
+| 1.27 | `encoding/json/v2` GA; `encoding/json` backed by v2 | `jsonv2.Marshal`, `UnmarshalRead` rejects trailing data; `,embed` inlines a named field (v2 silently ignores the experiment's `,inline`) | `json.NewDecoder` that ignores trailing junk | 1.27 |
+| 1.27 | `httptest.NewTestServer(t, h)` | in-memory test server, shut down by `t.Cleanup` and usable inside a `synctest` bubble | `httptest.NewServer` on loopback with a manual `Close` | 1.27 |
 | 1.27 | `goroutineleak` profile GA | leak detection in tests and pprof | guessing from goroutine dumps | 1.27 |
 | 1.27 | `uuid` package in the standard library (listed in the 1.27 release notes) | `uuid.NewV7` | `github.com/google/uuid` for new code | 1.27 |
 | 1.27 | `strings.CutLast`, `net/url.URL.Clone` | last-occurrence split, URL copy | `LastIndex` plus slicing | 1.27 |
-| 1.27 | `asynctimerchan` GODEBUG removed | timer channels are always synchronous | the old opt-out | 1.27 |
+| 1.27 | `asynctimerchan` GODEBUG removed | timer channels are synchronous for every module; `godebug asynctimerchan=1` fails to load | the old opt-out | any: the 1.27 toolchain ignores the `go` line here |
 
 Source for every row: the release notes linked in the frontmatter.
 

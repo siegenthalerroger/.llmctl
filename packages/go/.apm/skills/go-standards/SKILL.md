@@ -1,6 +1,6 @@
 ---
 name: "go-standards"
-description: "Go source-text conventions: language level from the go directive, types and zero values, package and API boundaries, errors, resources, concurrency and context, logging, test policy and naming. Use when writing, reviewing or refactoring .go files, including _test.go files, HTTP handlers and clients, goroutines and error paths. Not for go.mod, go.work, golangci-lint, CI or releases — use go-tooling; not for single-file program mechanics — use go-scripts."
+description: "Go source-text conventions: language level from the go directive, types and zero values, package and API boundaries, errors, resources, concurrency and context, logging, test policy and naming. Use when writing, reviewing or refactoring .go files, including _test.go files, HTTP handlers and clients, command entry points, goroutines and error paths. Not for go.mod, go.work, golangci-lint, CI or releases — use go-tooling; not for single-file program mechanics — use go-scripts."
 metadata:
   provenance:
     authoritativeSpec:
@@ -30,6 +30,14 @@ metadata:
         license: Apache-2.0
         fidelity: inspiration-only
         took: "The advice on panics and init, restated in sections 4 and 6."
+      - url: "https://github.com/spf13/go-skills/blob/383c2f8916313b7f1260a6d15d92a468e4ecc89e/go/SKILL.md#L89-L115"
+        license: MIT
+        fidelity: inspiration-only
+        took: "The dependency order of the necessity ladder's rungs 3 to 5: standard library, then a module go.mod already requires, before a new module."
+      - url: "https://github.com/xobotyi/cc-foundry/blob/a112645863b7423438173367b3f8d8b1c3471b09/plugins/golang/skills/golang/SKILL.md#L117-L137"
+        license: MIT
+        fidelity: partly-derived
+        took: "The inner-block := shadowing gotcha, and the shared-backing-array append gotcha with copying slices and maps at API boundaries."
 ---
 
 # Go Standards
@@ -42,10 +50,11 @@ Read this for every `.go` edit; load a reference only for the task it names.
 
 | Task | Read |
 |---|---|
-| Types, interfaces, package API, generics | [design.md](./references/design.md) |
-| Error mapping at HTTP or exit boundaries | [runtime.md#errors](./references/runtime.md#errors) |
+| Generic methods (1.27), `new(expr)` optional pointers (1.26) | [design.md](./references/design.md) |
+| Error mapping at an HTTP boundary | [runtime.md#errors](./references/runtime.md#errors) |
+| Commands: `main`, exit codes, flags, signals, child processes | [commands.md](./references/commands.md) |
 | Files from outside, processes, writers | [runtime.md#resources](./references/runtime.md#resources) |
-| HTTP clients and servers, timeouts, bodies | [runtime.md#network-and-http](./references/runtime.md#network-and-http) |
+| HTTP clients and servers, timeouts, bodies, transport, shutdown | [runtime.md#network-and-http](./references/runtime.md#network-and-http) |
 | Service logging and `slog` setup | [runtime.md#logging](./references/runtime.md#logging) |
 | Channels, mutexes, context, limits | [runtime.md#concurrency-and-context](./references/runtime.md#concurrency-and-context) |
 | Goroutine ownership, shutdown, leaks | the `go-concurrency-lifecycle` skill, installed beside this one |
@@ -66,7 +75,7 @@ Module, lint, CI and release work: `go-tooling`. Single-file programs: `go-scrip
 
 | Tier | What it is | Also applies |
 |---|---|---|
-| **Program** | `package main`, run directly | `gofmt`, `go vet`, every error checked; `log.Fatal` in `main` is acceptable |
+| **Program** | `package main`, run directly | `gofmt`, `go vet`, every error checked; `main` only calls `os.Exit(run(...))` ([commands.md](./references/commands.md)) |
 | **Package** | Imported by another package | Doc comment on every exported name; sentinel or typed errors where callers branch; no mutable package state |
 | **Service** | Long-running or networked | [Network and HTTP](./references/runtime.md#network-and-http) timeouts; [logging](./references/runtime.md#logging); a stop condition for every goroutine |
 
@@ -79,25 +88,27 @@ A program becomes a package the moment something imports it. Re-tier it then.
 - **Closed sets: `iota` types with a named `Unknown` zero value.**
 - **`time.Time` for instants, `time.Duration` for spans;** put a unit in the name when a `Duration` cannot be used (`TimeoutSeconds`).
 - **Never copy a value holding a mutex or `WaitGroup`. Use `any`, never `interface{}`.**
+- **Slices and maps share their backing store.** Return `slices.Clone` or `maps.Clone` of internal or mutex-guarded state, and clone a shared base slice before `append`: with spare capacity, the second append overwrites the first.
 - **`new(expr)` (1.26+) for optional pointer fields.** Tag every marshalled field; `omitzero` (1.24+) for structs.
 
 ## 4. Package and API boundaries
 
-- **Interfaces are consumer-side and small;** accept interfaces, return structs ([design.md](./references/design.md#consumer-side-interfaces)).
+- **Interfaces are consumer-side and small;** accept interfaces, return structs.
 - **Names:** lower-case, singular, no stutter. Never `util`, `common`, `helpers`, `misc`, `base`, `shared` or `lib`.
 - **`internal/` for everything not meant for import.** No `init()`, no mutable package state that controls behaviour.
 - **Functional options** at three or more optional settings. Never a `context.Context` in options.
+- **Add a module only for what the standard library, an existing `require` or a few lines cannot do.** Check [idioms.md](./references/idioms.md) for the standard-library replacement first.
 
 ## 5. Control flow
 
 - **Handle the error first and return.** No `else` after a `return`.
 - **Stay synchronous;** the caller adds `go`. **`defer` never in a loop body;** never `os.Exit` with a `defer` pending.
-- **Never shadow a predeclared identifier.**
+- **Never shadow a predeclared identifier. Assign with `=` when the target is an outer variable;** `:=` in an inner block declares a new one, and `go vet` does not report it.
 
 ## 6. Errors
 
 - **Never discard an error with `_`** unless a comment says why it cannot fail.
-- **Lower-case strings that state the action:** `load config "x": ...`. Wrap with `%w` last; `%v` hides a cause callers must not match.
+- **Lower-case strings that state the action:** `load config "x": ...`. Put `%w` last, except a sentinel that names the category, which goes first (`%w: user %s`); `%v` hides a cause callers must not match.
 - **Add context the callee lacks;** do not repeat what the wrapped error says.
 - **Match with `errors.Is`, or `errors.AsType[E]` (1.26+).** Never compare `err.Error()` strings.
 - **Handle once:** return it, or log it at the top. `errors.Join` for independent failures. Return `error`, never a concrete error pointer.
@@ -108,7 +119,7 @@ A program becomes a package the moment something imports it. Re-tier it then.
 
 - **`defer f.Close()` after a successful open;** a writer captures the `Close` error in a named result.
 - **`os.OpenRoot` (1.24+) for any path from outside.** A prefix check is not containment.
-- **`exec.CommandContext` with an argument list,** never `sh -c` with input; `--` before user arguments.
+- **`exec.CommandContext` with an argument list,** never `sh -c` with input. Cancelling it sends SIGKILL: a child that must stop cleanly gets `cmd.Cancel` and `cmd.WaitDelay` ([commands.md](./references/commands.md#child-processes)). Put `--` before operands taken from input when the tool supports it.
 - **Timeouts and body bounds** for clients and servers: [runtime.md#network-and-http](./references/runtime.md#network-and-http).
 
 ## 8. Logging
@@ -125,7 +136,6 @@ A program becomes a package the moment something imports it. Re-tier it then.
 - **Sender closes the channel.** Size a channel to the sends only when each sender sends exactly once; a stream needs a cancellation-aware send ([runtime.md](./references/runtime.md#producers-stop-on-context)).
 - **Named mutex fields,** never embedded; typed atomics; every concurrent access serialised.
 - **Never call `t.Fatal` from another goroutine.**
-- `go-concurrency-lifecycle` calls the goroutine leak profile prerelease. Go 1.27 released it (`goroutineleak`, also at `/debug/pprof/goroutineleak`; [release notes](https://go.dev/doc/go1.27#runtime)): use it when the directive is 1.27 or later.
 
 ## 10. Tests
 

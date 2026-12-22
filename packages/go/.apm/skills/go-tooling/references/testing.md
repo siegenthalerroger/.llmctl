@@ -5,14 +5,28 @@ metadata:
       - "https://go.dev/doc/build-cover"
       - "https://go.dev/wiki/TestComments"
       - "https://pkg.go.dev/testing/synctest"
+      - "https://pkg.go.dev/net/http/httptest"
+      - "https://pkg.go.dev/os/exec"
       - "https://go.dev/doc/go1.24"
       - "https://go.dev/doc/go1.26"
       - "https://go.dev/doc/go1.27"
+      - "https://github.com/stretchr/testify"
+      - "https://onsi.github.io/ginkgo/"
+      - "https://book.kubebuilder.io/cronjob-tutorial/writing-tests"
+    adaptedFrom:
+      - url: "https://github.com/samber/cc-skills-golang/blob/545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf/skills/golang-testing/SKILL.md#L145-L171"
+        license: MIT
+        fidelity: partly-derived
+        took: "The rule that an assertion object built from the parent t misreports subtest failures, generalised from testify to any helper bound to the parent t."
+      - url: "https://github.com/samber/cc-skills-golang/blob/545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf/skills/golang-testing/SKILL.md#L265"
+        license: MIT
+        fidelity: partly-derived
+        took: "Pointing synctest HTTP tests at httptest.NewTestServer (Go 1.27); upstream omits its (t, handler) signature."
 ---
 
 # Testing
 
-**Contents:** [Flags](#flags) · [Coverage](#coverage) · [Integration coverage](#integration-coverage) · [Table tests](#table-tests) · [synctest](#synctest) · [Fuzzing](#fuzzing) · [Benchmarks](#benchmarks) · [Examples](#examples) · [Assertions](#assertions) · [Integration tests](#integration-tests)
+**Contents:** [Flags](#flags) · [Coverage](#coverage) · [Integration coverage](#integration-coverage) · [Table tests](#table-tests) · [synctest](#synctest) · [Commands and child processes](#commands-and-child-processes) · [Fuzzing](#fuzzing) · [Benchmarks](#benchmarks) · [Examples](#examples) · [Assertions](#assertions) · [Integration tests](#integration-tests)
 
 ## Flags
 
@@ -73,6 +87,7 @@ func TestFormat(t *testing.T) {
 
 - Since Go 1.22 each loop iteration has its own variable. Do not write `tc := tc`; the `copyloopvar` linter flags it.
 - Use `t.Error` for independent checks and `t.Fatal` only when later checks cannot run.
+- **Inside `t.Run`, fail only through the subtest's `t`.** A helper closure or assertion object built from the parent (testify's `assert.New(t)`) marks the parent failed while the failing subtest prints PASS, and a parent `Fatal` or `require` call aborts with "subtest may have called FailNow on a parent test" (both verified with a stdlib helper bound to the parent `t`).
 
 ## synctest
 
@@ -90,8 +105,64 @@ synctest.Test(t, func(t *testing.T) {
 
 - `synctest.Test` runs the function in a bubble with a fake clock that starts at midnight UTC 2000-01-01. Goroutines started inside belong to the bubble.
 - `synctest.Wait` blocks until every bubble goroutine is durably blocked. Mutexes, I/O and syscalls do not count as durably blocked.
-- Do not call `t.Run` or `t.Parallel` inside a bubble. Real network I/O does not run on the fake clock; use `httptest` for in-memory servers.
+- Do not call `t.Run` or `t.Parallel` inside a bubble.
+- **Serve HTTP with `httptest.NewTestServer(t, h)` (Go 1.27) and send through its `Client()`.** It uses an in-memory network that works inside a bubble and closes at test cleanup. `httptest.NewServer` listens on loopback, and a goroutine blocked on real network I/O keeps the bubble from going idle, so `synctest.Wait` and the fake clock stall.
 - `synctest.Sleep` (Go 1.27) advances the fake clock.
+
+## Commands and child processes
+
+- **Test `run`, not `main`** ([commands.md](../../go-standards/references/commands.md#entry-point)): pass arguments, a `strings.Reader` for stdin, `bytes.Buffer`s for stdout and stderr and a context the test cancels, then assert the returned code and both streams. A `run` that takes `*os.File` cannot be given a buffer; take `io.Reader` and `io.Writer`.
+- **Fake the child with the test binary.** Make the child's path injectable (here a `-tool` flag) and point it at `os.Executable()`; `TestMain` turns the binary into the fake child when an environment variable is set. This exercises exit codes, signals and cancellation without the real tool. Verified with `-race` against the supervisor in [commands.md](../../go-standards/references/commands.md#child-processes):
+
+```go
+// TestMain makes the test binary stand in for the child tool when
+// FAKE_CHILD is set, so tests run without the real tool.
+func TestMain(m *testing.M) {
+	switch mode := os.Getenv("FAKE_CHILD"); mode {
+	case "":
+		os.Exit(m.Run())
+	case "hang":
+		time.Sleep(time.Hour) // ended by the test's cancellation
+	default:
+		code, _ := strconv.Atoi(mode)
+		os.Exit(code)
+	}
+}
+
+func TestRunExitStatus(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, child string
+		cancelAfter time.Duration
+		want        int
+	}{
+		{name: "child code passes through", child: "3", want: 3},
+		{name: "cancel sends SIGTERM", child: "hang", cancelAfter: 100 * time.Millisecond, want: 128 + int(syscall.SIGTERM)},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("FAKE_CHILD", tc.child) // the child inherits the environment
+			ctx := t.Context()
+			if tc.cancelAfter > 0 {
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithTimeout(ctx, tc.cancelAfter)
+				defer cancel()
+			}
+			var stdout, stderr bytes.Buffer
+			got := run(ctx, []string{"-tool", self}, strings.NewReader(""), &stdout, &stderr)
+			if got != tc.want {
+				t.Errorf("run() = %d, want %d; stderr:\n%s", got, tc.want, stderr.String())
+			}
+		})
+	}
+}
+```
+
+- `t.Setenv` reaches the child because `exec.Cmd` inherits the environment when `Env` is nil. It also rules out `t.Parallel` in those tests.
+- **Assert exit codes on a built binary** (`go build -o`), never through `go run`, which exits 1 for every non-zero code (verified: a program exiting 3 made `go run` exit 1).
 
 ## Fuzzing
 
@@ -123,9 +194,9 @@ func FuzzFormat(f *testing.F) {
 
 ## Assertions
 
-- Respect the project's existing assertion library. Where it has none, the Go wiki advises against assertion libraries: compare whole values, print diffs, and keep got-before-want order.
-- When a project adopts a test helper library, choose one that is widely adopted, well supported and continuously developed, and prefer one that supports declarative table-driven test cases.
-- Where the project already depends on testify, enable `testifylint` with it.
+- **Respect the project's existing assertion library.** Where it has none, add none by default: compare whole values, print diffs with `github.com/google/go-cmp/cmp`, and keep got-before-want order, as the [Go wiki](https://go.dev/wiki/TestComments) advises.
+- **When a project adopts a helper library for plain `go test`, use `github.com/stretchr/testify`** (pre-vetted in December 2026: the most adopted, five maintainers, releases in 2026, held at v1 with no breaking changes) and enable `testifylint`.
+- **Where the project wants BDD-style specs, or is a Kubebuilder-scaffolded controller, use Ginkgo v2 with Gomega,** and write tables with `DescribeTable` and `Entry`.
 
 ## Integration tests
 
