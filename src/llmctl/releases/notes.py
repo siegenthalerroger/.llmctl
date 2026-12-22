@@ -20,7 +20,7 @@ from llmctl.core.workspace import Package
 from llmctl.harness import inputs as bundle_inputs
 from llmctl.harness import layout as harness_layout
 
-from . import plan as versionlib
+from . import plan as release_plan
 from .plan import Forced, LayoutChange, McpServerChanges, Plan
 
 if TYPE_CHECKING:
@@ -182,19 +182,19 @@ def pull_request_sections(
     return sections
 
 
-def tag_plan(ws: Path, package: Package, tag: str) -> versionlib.Plan:
+def tag_plan(ws: Path, package: Package, tag: str) -> release_plan.Plan:
     """A Plan for a tag already cut, so its notes read like a fresh release's."""
     siblings = git(["tag", "--list", f"{package.name}@*", "--sort=-v:refname"], ws).split()
-    target = versionlib.version_key(versionlib.version_of(tag))
+    target = release_plan.version_key(release_plan.version_of(tag))
     previous = next(
-        (t for t in siblings if versionlib.version_key(versionlib.version_of(t)) < target), None
+        (t for t in siblings if release_plan.version_key(release_plan.version_of(t)) < target), None
     )
     commits = commitlib.log(
         ws, f"{previous}..{tag}" if previous else tag, f"packages/{package.directory}"
     )
     changes = None
     if previous and not commits:
-        changes = versionlib.server_changes_forcing_rerelease(
+        changes = release_plan.server_changes_forcing_rerelease(
             ws,
             _package_at(ws, package, tag),
             previous,
@@ -204,25 +204,26 @@ def tag_plan(ws: Path, package: Package, tag: str) -> versionlib.Plan:
     # A tag that exists was released for some reason; without commits, a server
     # change or a layout change it was a forced one.
     reason = (
-        versionlib.reason_for(commits, changes, forced=True, layout=layout) or versionlib.Forced()
+        release_plan.reason_for(commits, changes, forced=True, layout=layout)
+        or release_plan.Forced()
     )
-    return versionlib.Plan(
+    return release_plan.Plan(
         directory=package.directory,
         name=package.name,
         previous=previous,
-        next=versionlib.version_of(tag),
+        next=release_plan.version_of(tag),
         reason=reason,
         mismatches=[],
         layout=layout,
     )
 
 
-def _layout_between(ws: Path, previous: str, tag: str) -> versionlib.LayoutChange | None:
+def _layout_between(ws: Path, previous: str, tag: str) -> release_plan.LayoutChange | None:
     """The layout change a release made over `previous`, None when the layout did not move."""
-    before, after = versionlib.layout_of(ws, previous), versionlib.layout_of(ws, tag)
+    before, after = release_plan.layout_of(ws, previous), release_plan.layout_of(ws, tag)
     if before >= after:
         return None
-    return versionlib.LayoutChange(previous=before, current=after)
+    return release_plan.LayoutChange(previous=before, current=after)
 
 
 def _package_at(ws: Path, package: Package, tag: str) -> Package:

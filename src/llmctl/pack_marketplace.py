@@ -83,7 +83,7 @@ from .pack.marketplace import (
 from .pack.run import run
 from .releases import changelog
 from .releases import notes as release_notes
-from .releases import plan as versionlib
+from .releases import plan as release_plan
 
 
 class PackReport(NamedTuple):
@@ -430,7 +430,7 @@ def packed_delivery(marketplace: Path, bundles: Sequence[str]) -> dict[str, cata
     return delivery
 
 
-def version_map(ws: Path, root: Path, plans: Sequence[versionlib.Plan]) -> dict[str, str]:
+def version_map(ws: Path, root: Path, plans: Sequence[release_plan.Plan]) -> dict[str, str]:
     """Every package's version after a release, whether or not it is in it.
 
     The marketplace holds one bundle per package and a catalogue naming all of
@@ -446,7 +446,7 @@ def version_map(ws: Path, root: Path, plans: Sequence[versionlib.Plan]) -> dict[
         if package.name in planned:
             versions[package.name] = planned[package.name]
             continue
-        version = versionlib.version_of(versionlib.last_tag(ws, package.name))
+        version = release_plan.version_of(release_plan.last_tag(ws, package.name))
         if not version:
             raise PackError(
                 f"{package.name} has never been released and is not part of this "
@@ -458,7 +458,7 @@ def version_map(ws: Path, root: Path, plans: Sequence[versionlib.Plan]) -> dict[
 
 
 def preview_changelogs(
-    ws: Path, root: Path, plans: Sequence[versionlib.Plan]
+    ws: Path, root: Path, plans: Sequence[release_plan.Plan]
 ) -> tuple[list[changelog.Entry], list[changelog.PiSection]]:
     """What a local pack's changelogs list: the tagged releases, plus each planned
     one as its notes would read without a GitHub token, dated today."""
@@ -487,7 +487,7 @@ def named_packages(ws: Path, package: list[str]) -> set[str] | None:
 
 def repack_set(
     versions: dict[str, str],
-    plans: Sequence[versionlib.Plan],
+    plans: Sequence[release_plan.Plan],
     *,
     everything: bool,
     named: set[str] | None,
@@ -509,7 +509,7 @@ def pack_worktree(
     ws: Path,
     root: Path,
     marketplace: Path,
-    plans: Sequence[versionlib.Plan],
+    plans: Sequence[release_plan.Plan],
     versions: dict[str, str],
     repack: set[str],
     scratch: Path,
@@ -548,7 +548,7 @@ def main(
     scratch = ws / "build"
     try:
         # A local pack reads the worktree throughout: the plan, the versions and the content.
-        plans, _ = versionlib.plan(ws, ref=None, fetch=True)
+        plans, _ = release_plan.plan(ws, ref=None, fetch=True)
         with pack_root(ws, "worktree", scratch) as root:
             versions = version_map(ws, root, plans)
             repack = repack_set(versions, plans, everything=all_, named=named_packages(ws, package))

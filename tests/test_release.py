@@ -29,7 +29,7 @@ from llmctl.bundle import plan as bundle_plan
 from llmctl.core import git, workspace
 from llmctl.core import github as githublib
 from llmctl.core.errors import WorkspaceError
-from llmctl.releases import plan as versions
+from llmctl.releases import plan as release_plan
 
 from .support import write
 
@@ -80,7 +80,7 @@ class Fleet:
 
 
 def fake_pack(
-    ws: Path, marketplace: Path, plans: Sequence[versions.Plan], _notes: dict[str, str]
+    ws: Path, marketplace: Path, plans: Sequence[release_plan.Plan], _notes: dict[str, str]
 ) -> None:
     """What `pack_all` promises, without apm: every package's bundle at its planned
     version or its newest tag, packed when planned or not current, every other bundle removed."""
@@ -195,7 +195,9 @@ class PlanAndTagTest(ReleaseCase):
         for tag in expected:
             self.assertEqual(run_git(self.ws, "cat-file", "-t", tag), "tag")
             self.assertEqual(release.commit_of(self.ws, tag), head)
-            self.assertEqual(versions.layout_of(self.ws, tag), versions.layout_of(self.market, tag))
+            self.assertEqual(
+                release_plan.layout_of(self.ws, tag), release_plan.layout_of(self.market, tag)
+            )
         self.assertEqual(
             run_git(self.market, "log", "-1", "--format=%s"),
             f"chore(release): a {this_month(1)}, b {this_month(1)}",
@@ -259,7 +261,7 @@ class RefusalTest(ReleaseCase):
         self.assertIn("stray.txt", files)
 
     def test_a_tag_already_on_origin_is_refused(self) -> None:
-        plans, _ = versions.plan(self.ws, ref="HEAD", fetch=False, log=lambda _: None)
+        plans, _ = release_plan.plan(self.ws, ref="HEAD", fetch=False, log=lambda _: None)
         taken = f"a@{plans[0].next}"
         # Pushed from elsewhere and never fetched here.
         run_git(self.fleet.ws_origin, "tag", taken, "main")
@@ -267,7 +269,7 @@ class RefusalTest(ReleaseCase):
             release.refuse_taken_tags(self.ws, plans)
 
     def test_a_tag_already_here_is_refused(self) -> None:
-        plans, _ = versions.plan(self.ws, ref="HEAD", fetch=False, log=lambda _: None)
+        plans, _ = release_plan.plan(self.ws, ref="HEAD", fetch=False, log=lambda _: None)
         taken = f"b@{plans[1].next}"
         run_git(self.ws, "tag", taken)
         with self.assertRaisesRegex(WorkspaceError, rf"{taken} \(local\)"):
@@ -339,8 +341,12 @@ class HealingTest(ReleaseCase):
         self.assertEqual((bundles, tags), (self.first, self.first))
         origin = self.fleet.market_origin
         for tag in self.first:
-            self.assertEqual(versions.notes_of(origin, tag), versions.notes_of(self.ws, tag))
-            self.assertEqual(versions.layout_of(origin, tag), versions.layout_of(self.ws, tag))
+            self.assertEqual(
+                release_plan.notes_of(origin, tag), release_plan.notes_of(self.ws, tag)
+            )
+            self.assertEqual(
+                release_plan.layout_of(origin, tag), release_plan.layout_of(self.ws, tag)
+            )
         self.assertTrue(
             run_git(origin, "log", "-1", "--format=%s", "main").startswith(
                 "chore(release): finish "

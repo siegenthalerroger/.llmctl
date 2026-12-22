@@ -1,8 +1,17 @@
-"""The frontmatter of a steering file: one fence rule, one way to read the YAML.
+"""The frontmatter of a steering file: one fence rule, three readers that differ on purpose.
 
-Every reader here used to split a file its own way, so one file could have a
-block for the gate and none for the packer. `frontmatter_block` is the rule;
-`mapping_of` is the lenient read for callers that only want the keys.
+`frontmatter_block` is the fence rule and `readable_frontmatter` applies it, refusing
+a file whose fences cannot be read. Every reader below shares that refusal and differs
+only in what it does with a block that is read but not usable:
+
+- `keys_or_empty` reads YAML 1.2 (`yes` is the string `yes`) and gives no keys for a
+  block that does not parse or is not a mapping. Use it to list or check files where
+  an absent key is itself the finding.
+- `keys_yaml11_strict` reads the YAML 1.1 scalars python-frontmatter reads (`yes` is
+  `True`) and raises on a block that does not parse. Use it where the number is a
+  measurement, so a broken file stops it instead of skewing it.
+- `field` and `field_raw` take one top-level value out of a block already read by
+  either of the above; they do not read YAML and do not check the fences.
 """
 
 from __future__ import annotations
@@ -24,8 +33,9 @@ __all__ = [
     "field_raw",
     "frontmatter_block",
     "keys_of_file",
-    "mapping_of",
-    "metadata_of",
+    "keys_or_empty",
+    "keys_yaml11_strict",
+    "readable_frontmatter",
 ]
 
 FENCE = "---"
@@ -91,26 +101,30 @@ def _missing_closing_fence(lines: list[str]) -> str:
     return "no closing `---` fence"
 
 
-def _readable_block(text: str) -> str | None:
+def readable_frontmatter(text: str) -> Frontmatter:
+    """`frontmatter_block` of `text`, or LayoutError naming each fence problem.
+
+    A block the fence rule cannot read has no keys to act on: a reader that went on
+    without them would drop what they say in silence.
+    """
     found = frontmatter_block(text)
     if found.problems:
         raise LayoutError("frontmatter cannot be read: " + "; ".join(found.problems))
-    return found.block
+    return found
 
 
 def keys_of_file(path: Path) -> dict[str, object]:
-    """`mapping_of` the file at `path`, naming the file in a fence error."""
+    """`keys_or_empty` of the file at `path`, naming the file in a fence error."""
     try:
-        return mapping_of(path.read_text(encoding="utf-8"))
+        return keys_or_empty(path.read_text(encoding="utf-8"))
     except LayoutError as err:
         raise LayoutError(f"{path}: {err}") from err
 
 
-def mapping_of(text: str) -> dict[str, object]:
-    """The frontmatter keys of `text`; empty when it has no block, or the block is
-    not a YAML mapping. A block the fence rule refuses is an error, not an empty one:
-    a reader that went on without the keys would drop what they say in silence."""
-    block = _readable_block(text)
+def keys_or_empty(text: str) -> dict[str, object]:
+    """The frontmatter keys of `text` under YAML 1.2; empty when there is no block to
+    read or the block is not a mapping or does not parse."""
+    block = readable_frontmatter(text).block
     if not block:
         return {}
     try:
@@ -120,15 +134,11 @@ def mapping_of(text: str) -> dict[str, object]:
     return data if isinstance(data, dict) else {}
 
 
-def metadata_of(text: str) -> dict[str, object]:
-    """The frontmatter keys of `text` read as python-frontmatter reads them.
-
-    Its YAML 1.1 scalars are the ones the discovery budget was measured with (`yes`
-    is true), and a malformed block raises its YAML error rather than returning
-    nothing, so a broken file stops the measurement instead of skewing it. A block
-    the fence rule refuses stops it the same way: only a file with no block has no keys.
-    """
-    block = _readable_block(text)
+def keys_yaml11_strict(text: str) -> dict[str, object]:
+    """The frontmatter keys of `text` as python-frontmatter reads them, YAML 1.1 scalars
+    included; empty only when there is no block. A block that does not parse raises
+    its YAML error, so a broken file stops the measurement rather than skewing it."""
+    block = readable_frontmatter(text).block
     if block is None:
         return {}
     data = YAMLHandler().load(block)

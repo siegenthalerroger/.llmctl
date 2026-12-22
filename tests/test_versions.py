@@ -20,7 +20,7 @@ from llmctl.pack import export as pack_export
 from llmctl.pack import marketplace as marketplace_tree
 from llmctl.pack import run as pack_run
 from llmctl.releases import notes as release_notes
-from llmctl.releases import plan as versionlib
+from llmctl.releases import plan as release_plan
 
 from .support import commit_all, write
 
@@ -62,11 +62,11 @@ def git(root: Path, *args: str) -> None:
 
 def release_tag(root: Path, name: str, version: str, *, layout: int | None = None) -> None:
     """Tag `name@version` as a release does, recording `layout` (default: the current one)."""
-    message = versionlib.tag_message(name, version)
+    message = release_plan.tag_message(name, version)
     if layout is not None:
         message = message.replace(
-            f"{versionlib.LAYOUT_TRAILER}: {harness_layout.LAYOUT}",
-            f"{versionlib.LAYOUT_TRAILER}: {layout}",
+            f"{release_plan.LAYOUT_TRAILER}: {harness_layout.LAYOUT}",
+            f"{release_plan.LAYOUT_TRAILER}: {layout}",
         )
     git(root, "tag", "-a", f"{name}@{version}", "-m", message)
 
@@ -89,23 +89,23 @@ class _TaggedPackages(unittest.TestCase):
         for name in ("a", "b", "c"):
             release_tag(self.root, name, "2026.1.1")
 
-    def change_b(self, text: str) -> dict[str, versionlib.Plan]:
+    def change_b(self, text: str) -> dict[str, release_plan.Plan]:
         write(self.root, "packages/b/apm.yml", text)
         git(self.root, "commit", "-qam", "feat(b): change b")
         return self.plans()
 
     def plans(
         self, *, ref: str | None = "HEAD", only: Sequence[str] = (), force: bool = False
-    ) -> dict[str, versionlib.Plan]:
-        plans, _ = versionlib.plan(self.root, ref=ref, only=only, force=force, fetch=False)
+    ) -> dict[str, release_plan.Plan]:
+        plans, _ = release_plan.plan(self.root, ref=ref, only=only, force=force, fetch=False)
         return {p.name: p for p in plans}
 
 
 def changes(
     added: frozenset[ServerPlugin] = frozenset(),
     removed: frozenset[ServerPlugin] = frozenset(),
-) -> versionlib.McpServerChanges:
-    return versionlib.McpServerChanges(added=added, removed=removed)
+) -> release_plan.McpServerChanges:
+    return release_plan.McpServerChanges(added=added, removed=removed)
 
 
 SEARCH = ServerPlugin("search", "b@stable")
@@ -120,8 +120,8 @@ class McpServerChangePlanTest(_TaggedPackages):
         self.assertEqual(sorted(plans), ["a", "b"])
         self.assertEqual(plans["a"].commits, ())
         self.assertEqual(plans["a"].reason, changes(added=frozenset({SEARCH})))
-        self.assertIsInstance(plans["b"].reason, versionlib.Commits)
-        self.assertIn("MCP servers changed", versionlib.line(plans["a"]))
+        self.assertIsInstance(plans["b"].reason, release_plan.Commits)
+        self.assertIn("MCP servers changed", release_plan.line(plans["a"]))
 
     def test_a_server_removed_elsewhere_releases_it_too(self) -> None:
         plans = self.change_b(manifest("b"))
@@ -141,7 +141,7 @@ class McpServerChangePlanTest(_TaggedPackages):
         )
 
     def test_json_carries_the_changes_as_data(self) -> None:
-        releases = versionlib.as_json(list(self.change_b(manifest("b", "search")).values()), [])
+        releases = release_plan.as_json(list(self.change_b(manifest("b", "search")).values()), [])
         by_name = {release["name"]: release for release in releases["releases"]}
         self.assertEqual(
             by_name["a"]["mcp_server_changes"],
@@ -172,8 +172,8 @@ class McpServerChangePlanTest(_TaggedPackages):
 
     def test_force_alone_is_the_reason_when_nothing_else_is(self) -> None:
         plans = self.plans(only=["c"], force=True)
-        self.assertIsInstance(plans["c"].reason, versionlib.Forced)
-        self.assertIn("(forced since c@2026.1.1)", versionlib.line(plans["c"]))
+        self.assertIsInstance(plans["c"].reason, release_plan.Forced)
+        self.assertIn("(forced since c@2026.1.1)", release_plan.line(plans["c"]))
 
     def test_a_package_never_released_is_planned_from_its_first_commit(self) -> None:
         write(self.root, "packages/d/apm.yml", manifest("d"))
@@ -182,7 +182,7 @@ class McpServerChangePlanTest(_TaggedPackages):
         plan = self.plans()["d"]
         self.assertIsNone(plan.previous)
         self.assertEqual(len(plan.commits), 1)
-        self.assertIn("unreleased ->", versionlib.line(plan))
+        self.assertIn("unreleased ->", release_plan.line(plan))
         self.assertIn("since the start of the package", release_notes.build(plan))
 
     def test_a_catalogue_without_a_name_is_refused(self) -> None:
@@ -202,7 +202,7 @@ class TagPlanTest(_TaggedPackages):
         for name in ("a", "b", "c"):
             release_tag(self.root, name, "2026.1.2")
 
-    def tag_plan(self, name: str) -> versionlib.Plan:
+    def tag_plan(self, name: str) -> release_plan.Plan:
         package = next(p for p in workspace.packages(self.root, ref="HEAD") if p.name == name)
         return release_notes.tag_plan(self.root, package, f"{name}@2026.1.2")
 
@@ -212,18 +212,18 @@ class TagPlanTest(_TaggedPackages):
 
     def test_an_unrestricted_package_was_forced_not_released_for_servers(self) -> None:
         plan = self.tag_plan("c")
-        self.assertIsInstance(plan.reason, versionlib.Forced)
+        self.assertIsInstance(plan.reason, release_plan.Forced)
         self.assertNotIn("MCP servers", release_notes.build(plan, "o", "r"))
 
     def test_the_agents_are_read_at_the_tag(self) -> None:
         write(self.root, "packages/c/.apm/agents/helper.agent.md", RESTRICTED_AGENT)
         git(self.root, "commit", "-qam", "feat(c): restrict helper")
-        self.assertIsInstance(self.tag_plan("c").reason, versionlib.Forced)
+        self.assertIsInstance(self.tag_plan("c").reason, release_plan.Forced)
 
     def test_a_package_with_commits_has_no_server_reason(self) -> None:
         plan = self.tag_plan("b")
         self.assertEqual(len(plan.commits), 1)
-        self.assertIsInstance(plan.reason, versionlib.Commits)
+        self.assertIsInstance(plan.reason, release_plan.Commits)
 
 
 class DirtyCheckoutTest(_TaggedPackages):
@@ -330,20 +330,20 @@ class LayoutChangePlanTest(_TaggedPackages):
         self.assertEqual(set(plans), {"c"})
         self.assertEqual(
             plans["c"].reason,
-            versionlib.LayoutChange(
+            release_plan.LayoutChange(
                 previous=harness_layout.LAYOUT - 1, current=harness_layout.LAYOUT
             ),
         )
 
     def test_a_tag_without_a_layout_counts_as_layout_zero(self) -> None:
         self.retag("c", layout=None)
-        self.assertEqual(versionlib.layout_of(self.root, "c@2026.1.1"), 0)
-        self.assertIsInstance(self.plans()["c"].reason, versionlib.LayoutChange)
+        self.assertEqual(release_plan.layout_of(self.root, "c@2026.1.1"), 0)
+        self.assertIsInstance(self.plans()["c"].reason, release_plan.LayoutChange)
 
     def test_commits_outrank_a_layout_change(self) -> None:
         self.retag("b", layout=0)
         plans = self.change_b(manifest("b", "docs", "other"))
-        self.assertIsInstance(plans["b"].reason, versionlib.Commits)
+        self.assertIsInstance(plans["b"].reason, release_plan.Commits)
 
     def test_a_partial_release_plans_every_package_an_old_layout_moves(self) -> None:
         self.retag("a", layout=harness_layout.LAYOUT - 1)
@@ -364,10 +364,10 @@ class LayoutChangePlanTest(_TaggedPackages):
         write(self.root, "packages/c/apm.yml", manifest("c", "search"))
         git(self.root, "commit", "-qam", "feat(c): add a server")
         plans = self.plans(only=["a"])
-        self.assertIsInstance(plans["c"].reason, versionlib.Commits)
+        self.assertIsInstance(plans["c"].reason, release_plan.Commits)
         self.assertEqual(
             plans["c"].layout,
-            versionlib.LayoutChange(
+            release_plan.LayoutChange(
                 previous=harness_layout.LAYOUT - 1, current=harness_layout.LAYOUT
             ),
         )
@@ -375,11 +375,11 @@ class LayoutChangePlanTest(_TaggedPackages):
     def test_a_release_with_commits_still_carries_the_layout_change(self) -> None:
         self.retag("b", layout=harness_layout.LAYOUT - 1)
         plans = self.change_b(manifest("b", "docs", "other"))
-        self.assertIsInstance(plans["b"].reason, versionlib.Commits)
+        self.assertIsInstance(plans["b"].reason, release_plan.Commits)
         self.assertEqual(plans["b"].layout.previous, harness_layout.LAYOUT - 1)
 
     def test_a_release_tag_records_the_current_layout(self) -> None:
-        self.assertEqual(versionlib.layout_of(self.root, "a@2026.1.1"), harness_layout.LAYOUT)
+        self.assertEqual(release_plan.layout_of(self.root, "a@2026.1.1"), harness_layout.LAYOUT)
 
     def test_the_notes_say_nothing_but_the_layout_changed(self) -> None:
         self.retag("c", layout=0)
@@ -393,7 +393,7 @@ class LayoutChangePlanTest(_TaggedPackages):
         package = next(p for p in workspace.packages(self.root, ref="HEAD") if p.name == "c")
         plan = release_notes.tag_plan(self.root, package, "c@2026.1.2")
         self.assertEqual(
-            plan.reason, versionlib.LayoutChange(previous=0, current=harness_layout.LAYOUT)
+            plan.reason, release_plan.LayoutChange(previous=0, current=harness_layout.LAYOUT)
         )
 
 
@@ -402,11 +402,11 @@ class CheckForcedTest(_TaggedPackages):
 
     def test_a_version_that_is_not_calver_is_refused(self) -> None:
         with self.assertRaisesRegex(WorkspaceError, "is not YYYY.M.N"):
-            versionlib.check_forced(self.root, "a", "a@2026.1.1", "2026.1")
+            release_plan.check_forced(self.root, "a", "a@2026.1.1", "2026.1")
 
     def test_a_version_already_tagged_is_refused(self) -> None:
         with self.assertRaisesRegex(WorkspaceError, "a@2026.1.1 already exists"):
-            versionlib.check_forced(self.root, "a", "a@2026.1.1", "2026.1.1")
+            release_plan.check_forced(self.root, "a", "a@2026.1.1", "2026.1.1")
 
     def test_a_version_that_does_not_sort_above_the_baseline_is_refused(self) -> None:
         for previous, version in (("a@2026.1.1", "2026.1.0"), ("a@2026.1.10", "2026.1.9")):
@@ -414,10 +414,10 @@ class CheckForcedTest(_TaggedPackages):
                 self.subTest(previous=previous, version=version),
                 self.assertRaisesRegex(WorkspaceError, "does not sort above"),
             ):
-                versionlib.check_forced(self.root, "a", previous, version)
+                release_plan.check_forced(self.root, "a", previous, version)
 
     def test_a_version_above_the_baseline_is_accepted(self) -> None:
-        versionlib.check_forced(self.root, "a", "a@2026.1.1", "2026.1.2")
+        release_plan.check_forced(self.root, "a", "a@2026.1.1", "2026.1.2")
 
     def test_with_no_earlier_release_any_fresh_version_is_accepted(self) -> None:
-        versionlib.check_forced(self.root, "a", None, "2026.2.1")
+        release_plan.check_forced(self.root, "a", None, "2026.2.1")
