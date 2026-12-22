@@ -7,22 +7,20 @@ metadata:
       - "https://github.com/google/osv-scanner"
       - "https://github.com/CycloneDX/cyclonedx-gomod"
       - "https://goreleaser.com/customization/sbom/"
-      - "https://goreleaser.com/customization/attestations/"
-      - "https://docs.github.com/en/actions/security-guides/using-artifact-attestations-to-establish-provenance-for-builds"
 ---
 
 # Security and supply chain
 
-**Contents:** [govulncheck](#govulncheck) · [gosec](#gosec) · [osv-scanner](#osv-scanner) · [SBOM](#sbom) · [Attestations](#attestations) · [Dependency updates](#dependency-updates)
+**Contents:** [govulncheck](#govulncheck) · [gosec](#gosec) · [osv-scanner](#osv-scanner) · [SBOM](#sbom) · [Attestations](#attestations)
 
 ## govulncheck
 
-- Pin it: `go get -tool golang.org/x/vuln/cmd/govulncheck@v1.11.0` and run `go tool govulncheck ./...`. Do not use `@latest` or the `govulncheck-action` default, which installs the latest release.
-- Source mode (`./...`) reports vulnerabilities whose vulnerable function is reachable from your code. This is the pull-request gate.
+- Pin it: `go get -tool golang.org/x/vuln/cmd/govulncheck@v1.11.0` and run `go tool govulncheck ./...`. Do not use `@latest`.
+- Source mode (`./...`) reports vulnerabilities whose vulnerable function is reachable from your code. This is the gate on changes.
 - Binary mode (`govulncheck -mode binary ./bin/app`) checks the shipped binary. Run it on release artifacts.
 - Exit status is non-zero when findings exist in text mode. With `-json`, `-format sarif` or `-format openvex` it exits 0 regardless, so a gate on those formats must read the output.
 - The Go vulnerability database has no severity labels by design. Do not invent a severity threshold.
-- Run a weekly scheduled job as well as on pull requests: advisories appear for code that has not changed.
+- Run it on a schedule as well as on each change: advisories appear for code that has not changed.
 
 ## gosec
 
@@ -42,12 +40,4 @@ metadata:
 
 ## Attestations
 
-- Grant `id-token: write` and `attestations: write`, then run `actions/attest` with `subject-checksums: ./dist/checksums.txt` after GoReleaser.
-- Verify a downloaded artifact with `gh attestation verify --owner OWNER <file>`.
-- This page does not cover cosign signing or SLSA generator workflows; they were not verified here.
-
-## Dependency updates
-
-- Dependabot `gomod` and `github-actions` updates with `cooldown.default-days: 7` for version updates. Cooldown does not delay security updates.
-- Group minor and patch updates into one pull request per ecosystem.
-- Renovate is the choice when `postUpdateOptions: ["gomodTidy"]` or tool-directive handling matters. Dependabot's handling of `tool` lines is not verified.
+- Attest the release checksums file with the release platform's provenance tooling, and verify the attestation of a downloaded artifact before using it. The commands depend on the platform.

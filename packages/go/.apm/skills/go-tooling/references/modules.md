@@ -28,7 +28,6 @@ metadata:
 - `go get -tool <pkg>@<version>` records a `tool` line and its `require`. `go tool <name>` runs it; `go get tool` upgrades every tool.
 - Use it for small, pure-Go developer tools: `govulncheck`, `stringer`, `mockgen`.
 - Do not use it for golangci-lint. Its install docs say `go tool` and `go install` are unsupported. Pin the release binary instead, or isolate it with `go get -tool -modfile=golangci-lint.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0` and run `go tool -modfile=golangci-lint.mod golangci-lint run`.
-- Renovate's `gomod` manager updates `tool` lines. Dependabot's handling of them is not verified.
 
 ## tidy and verify
 

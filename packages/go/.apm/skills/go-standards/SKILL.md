@@ -130,7 +130,7 @@ A program becomes a package the moment something imports it. Re-tier it then.
 ## 10. Tests
 
 - **During iteration, run the tests of the changed packages,** with `-race` where the project uses it.
-- **The full suite is the project's final check** (Makefile, CI or task runner) **or the bump workflow.** Do not run `go test ./...` as an iteration step.
+- **The full suite belongs to go-tooling's final check set**, which the project's task runner or CI runs. Do not run `go test ./...` as an iteration step.
 - **A standalone file outside a module is checked by name:** `go vet file.go`, `go run file.go`.
 - Conventions: [testing.md](../go-tooling/references/testing.md). A bug fix ships with a test that fails before the fix.
 
