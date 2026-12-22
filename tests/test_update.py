@@ -76,6 +76,20 @@ class UpdatePackageTest(unittest.TestCase):
         self.assertIn(f"owner/repo#{NEW}", manifest)
         self.assertIn("# the upstream", manifest)
 
+    def test_a_failed_tag_listing_keeps_the_pin_and_reports_the_lookup(self) -> None:
+        listing = mock.patch.object(
+            update.proc, "run_text", return_value=done(returncode=128, stderr="temporary failure")
+        )
+        apm = mock.patch.object(update.proc, "apm", side_effect=fake_apm())
+        with listing as run, apm:
+            moved, _, problem = update.update_package(self.ws, self.package, False, quiet)
+
+        self.assertEqual(moved, [])
+        self.assertIn(f"owner/repo#{OLD}", self.manifest.read_text(encoding="utf-8"))
+        run.assert_called_once()
+        self.assertIn("--tags", run.call_args.args[0])
+        self.assertIn("owner/repo: git ls-remote --tags failed: temporary failure", problem)
+
     def test_review_only_moves_nothing_and_asks_nobody(self) -> None:
         apm = mock.patch.object(update.proc, "apm")
         head = mock.patch.object(update, "remote_head")
@@ -169,8 +183,9 @@ class SemverTagTest(unittest.TestCase):
             with self.subTest(stdout=stdout):
                 self.assertIs(self.tagged(stdout), expected)
 
-    def test_a_failed_ls_remote_counts_as_untagged(self) -> None:
-        self.assertFalse(self.tagged(f"{OLD}\trefs/tags/v1.2.3^{{}}\n", returncode=128))
+    def test_a_failed_ls_remote_is_refused_rather_than_counted_as_untagged(self) -> None:
+        with self.assertRaisesRegex(WorkspaceError, "git ls-remote --tags failed"):
+            self.tagged(f"{OLD}\trefs/tags/v1.2.3^{{}}\n", returncode=128)
 
 
 class RemoteHeadTest(unittest.TestCase):
