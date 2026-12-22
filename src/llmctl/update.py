@@ -64,11 +64,14 @@ def has_annotated_semver_tag(key: tuple[str, str]) -> bool:
 
     `apm update` resolves a full-SHA pin only to the commit behind the latest
     *annotated* semver tag. `git ls-remote --tags` dereferences an annotated tag
-    into a second `^{}` row, which is exactly that distinction.
+    into a second `^{}` row, which is exactly that distinction. A listing that
+    fails is not an upstream with no tags, so it is refused rather than answered.
     """
     result = proc.run_text(["git", "ls-remote", "--tags", remote_url(key)])
     if result.returncode != 0:
-        return False
+        raise WorkspaceError(
+            "{}: git ls-remote --tags failed: {}".format(label(key), (result.stderr or "").strip())
+        )
     return any(
         SEMVER_TAG_RE.match(line.split("\t")[-1].strip())
         for line in result.stdout.split("\n")
@@ -124,6 +127,37 @@ def clean_install_output(package_path: Path) -> None:
             target.unlink()
 
 
+def bump_untagged(
+    manifest_path: Path, before: dict[tuple[str, str], str], log: Log
+) -> tuple[set[tuple[str, str]], list[str]]:
+    """Move each pin `apm update` left alone to HEAD, if its upstream publishes no annotated tag.
+
+    Returns the keys moved and the tag listings that failed. A failed listing leaves
+    its pin where it is and asks for no HEAD: HEAD is the answer only for an upstream
+    known to publish no tags.
+    """
+    bumped: set[tuple[str, str]] = set()
+    lookup_problems: list[str] = []
+    current = pins.pins_of(yaml_io.read_yaml(manifest_path))
+    for key, sha in current.items():
+        if before.get(key, "").lower() != sha.lower():
+            continue
+        try:
+            if has_annotated_semver_tag(key):
+                continue
+        except WorkspaceError as err:
+            lookup_problems.append(str(err))
+            log(f"       {err}")
+            continue
+        head = remote_head(key)
+        if head.lower() == sha.lower():
+            continue
+        rewrite_pin(manifest_path, key, head)
+        log(f"       {label(key)}: no annotated tag upstream, moved to HEAD {head[:12]}")
+        bumped.add(key)
+    return bumped, lookup_problems
+
+
 def update_package(
     ws: Path, package: Package, review_only: bool, log: Log = print
 ) -> tuple[list[Moved], bool, str]:
@@ -136,7 +170,8 @@ def update_package(
     before = pins_at_head(ws, package.directory)
     manifest_path = package.worktree_path / "apm.yml"
 
-    problem = ""
+    problems: list[str] = []
+    bumped: set[tuple[str, str]] = set()
     if not review_only:
         result = proc.apm(["update", "--yes", "--target", "claude"], package.worktree_path)
         if result.returncode != 0:
@@ -146,27 +181,13 @@ def update_package(
             # of the others. Known case on APM 0.39.2 to 1.0.0: two or more
             # subpaths of one repo pinned at the same commit, with the owner/repo
             # written in mixed case ("Expected exactly one apm.yml entry").
-            problem = "apm update: %s" % (tail(result, 2) or "failed")
-            log(f"       {problem}")
+            problems.append("apm update: %s" % (tail(result, 2) or "failed"))
+            log(f"       {problems[-1]}")
         else:
             log("       apm update: %s" % (last_summary(result) or "no change"))
 
-        # Whatever `apm update` left alone, for a reason it cannot fix: an
-        # upstream publishing no annotated semver tag is never movable by it.
-        current = pins.pins_of(yaml_io.read_yaml(manifest_path))
-        manual = [
-            key
-            for key, sha in current.items()
-            if before.get(key, "").lower() == sha.lower() and not has_annotated_semver_tag(key)
-        ]
-        bumped = False
-        for key in manual:
-            head = remote_head(key)
-            if head.lower() == current[key].lower():
-                continue
-            rewrite_pin(manifest_path, key, head)
-            log(f"       {label(key)}: no annotated tag upstream, moved to HEAD {head[:12]}")
-            bumped = True
+        bumped, lookup_problems = bump_untagged(manifest_path, before, log)
+        problems += lookup_problems
         if bumped:
             result = proc.apm(["install", "--target", "claude"], package.worktree_path)
             if result.returncode != 0:
@@ -194,9 +215,9 @@ def update_package(
     moved = []
     for key, sha in after.items():
         if key in before and before[key].lower() != sha.lower():
-            via = "apm update" if has_annotated_semver_tag(key) else "HEAD, untagged upstream"
+            via = "HEAD, untagged upstream" if key in bumped else "apm update"
             moved.append(Moved(package.directory, key, before[key], sha, via))
-    return moved, not review_only, problem
+    return moved, not review_only, "; ".join(problems)
 
 
 def last_summary(result: proc.TextResult) -> str:
