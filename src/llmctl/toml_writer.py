@@ -15,10 +15,12 @@ import unicodedata
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Final
 
+from .errors import LlmctlError
+
 __all__ = ["TomlError", "dumps"]
 
 
-class TomlError(Exception):
+class TomlError(LlmctlError):
     """A value this emitter does not support."""
 
 

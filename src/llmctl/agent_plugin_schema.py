@@ -16,6 +16,7 @@ from typing import Final
 
 from jsonschema import Draft202012Validator
 
+from .errors import LlmctlError
 from .harness_layout import AGENT_PLUGINS_MCP_SCHEMA, AGENT_PLUGINS_SCHEMA
 
 __all__ = ["SchemaError", "bundle_problems", "schema_for", "validate"]
@@ -28,7 +29,7 @@ FILES: Final = {
 }
 
 
-class SchemaError(Exception):
+class SchemaError(LlmctlError):
     """No usable vendored schema for a `$schema` URL."""
 
 

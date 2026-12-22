@@ -34,6 +34,7 @@ from . import (
 )
 from . import github as githublib
 from . import versions as versionlib
+from .errors import LlmctlError
 from .workspace import Log, Package, WorkspaceError, git
 
 
@@ -240,7 +241,7 @@ def main(
             allow_dirty=allow_dirty,
             token=githublib.token(github_token),
         )
-    except (WorkspaceError, pack_run.PackError) as exc:
+    except LlmctlError as exc:
         raise workspace.die(exc) from None
 
 
@@ -263,7 +264,7 @@ def pack(
                 releases=changelog.history(ws, workspace.packages(root), pending=pending),
                 pi_sections=changelog.pi_sections(ws, workspace.packages(root), pending=pending),
             )
-    except pack_run.PackError as exc:
+    except LlmctlError as exc:
         raise pack_run.PackError(f"{exc}\nNothing was committed or tagged.") from exc
 
 

@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 
 from . import proc
+from .errors import LlmctlError
 
 API_ROOT = "https://api.github.com"
 USER_AGENT = "llmctl-scripts"
@@ -26,7 +27,7 @@ USER_AGENT = "llmctl-scripts"
 FORBIDDEN = int(httpx.codes.FORBIDDEN)
 
 
-class ApiError(Exception):
+class ApiError(LlmctlError):
     """A GitHub API call that failed, carrying the status it failed with.
 
     The status is an attribute rather than something to read back out of the
