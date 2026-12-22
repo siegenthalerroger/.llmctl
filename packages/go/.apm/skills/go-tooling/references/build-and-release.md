@@ -8,11 +8,20 @@ metadata:
       - "https://goreleaser.com/customization/builds/hooks/"
       - "https://goreleaser.com/customization/archive/"
       - "https://goreleaser.com/deprecations/"
+      - "https://docs.docker.com/reference/dockerfile/"
+      - "https://docs.docker.com/reference/cli/docker/container/stop/"
+      - "https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/"
+      - "https://go.dev/doc/gc-guide"
+      - "https://pkg.go.dev/runtime"
     adaptedFrom:
       - url: "https://github.com/spf13/go-skills/tree/main/go-release"
         license: MIT
         fidelity: inspiration-only
         took: "The reproducible-build rule in this file: stamp the commit date, not the build date, into artifacts; and the -trimpath and CGO_ENABLED=0 release flags."
+      - url: "https://github.com/samber/cc-skills-golang/blob/545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf/skills/golang-performance/references/runtime.md#L36-L48"
+        license: MIT
+        fidelity: inspiration-only
+        took: "Setting GOMEMLIMIT below a container memory limit; the headroom, the cases where it stays unset and the GOMAXPROCS limit-versus-request detail come from the Go GC guide and runtime docs."
 ---
 
 # Build and release
@@ -56,3 +65,8 @@ CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/app ./cmd/app
 ## Containers
 
 - `scratch` works only for a static binary that needs no CA certificates or timezone data in the image.
+- **Use the exec form, `ENTRYPOINT ["/app"]`,** so the Go binary is PID 1 and receives the stop signal. The shell form runs it under `/bin/sh -c`, which does not pass signals on ([Dockerfile reference](https://docs.docker.com/reference/dockerfile/#entrypoint)). A wrapper script ends with `exec /app "$@"`.
+- **Finish shutting down inside the platform's grace period.** SIGKILL follows SIGTERM after `terminationGracePeriodSeconds` on Kubernetes (30 s by default, [pod termination](https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/)) and after 10 s for `docker stop` on a Linux container. An entrypoint that supervises a child sets its `WaitDelay` so the child's stop and its own flush end before then ([commands.md](../../go-standards/references/commands.md#child-processes)).
+- **Set `GOMEMLIMIT` when the Go program is the only significant process under a container memory limit:** the limit minus 5–10% headroom (`GOMEMLIMIT=460MiB` under 512 MiB). The runtime does not read the cgroup memory limit; its default is no limit.
+- **Leave it unset in a CLI, and do not derive it from the container limit when the Go process supervises a child in the same container:** the limit covers only the Go runtime's own memory. Never set it to rescue a program already near its limit; raise the container limit instead ([GC guide](https://go.dev/doc/gc-guide#Suggested_uses)).
+- **Leave `GOMAXPROCS` unset when the `go` line is 1.25 or later.** The runtime derives it from the cgroup CPU limit, not the request.

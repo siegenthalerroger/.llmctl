@@ -9,6 +9,8 @@ metadata:
       - "https://go.dev/blog/osroot"
       - "https://go.dev/doc/security/best-practices"
       - "https://go.dev/doc/go1.27#runtime"
+      - "https://pkg.go.dev/net/http"
+      - "https://pkg.go.dev/log/slog"
     adaptedFrom:
       - url: "https://github.com/leeovery/agentic-skills/blob/8fa2f27054d05ce007c37b09f60594c032543c12/go/skills/go-errors/SKILL.md#L59-L72"
         license: MIT
@@ -18,15 +20,27 @@ metadata:
         license: MIT
         fidelity: partly-derived
         took: "The unexported context key type, and the rule to drain and close HTTP response bodies so connections are reused."
+      - url: "https://github.com/cosmix/loom/blob/41ad00a80704553c36a93bea5eb25b1603457bd9/skills/loom-golang/SKILL.md#L178-L206"
+        license: MIT
+        fidelity: inspiration-only
+        took: "Treating http.ErrServerClosed from ListenAndServe as the normal result of Shutdown."
       - url: "https://github.com/spf13/go-skills/blob/383c2f8916313b7f1260a6d15d92a468e4ecc89e/go/SKILL.md"
         license: MIT
         fidelity: partly-derived
         took: "The bounded-concurrency example with errgroup.SetLimit, and the advice to prefer it over a hand-rolled semaphore."
+      - url: "https://github.com/samber/cc-skills-golang/blob/545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf/skills/golang-design-patterns/references/resource-management.md#L113-L159"
+        license: MIT
+        fidelity: inspiration-only
+        took: "The need for a graceful-shutdown example; the code is rewritten from the net/http docs because upstream blocks forever when the listener fails and its golang-cli variant returns before Shutdown finishes."
+      - url: "https://github.com/samber/cc-skills-golang/blob/545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf/skills/golang-performance/references/io-networking.md#L29-L50"
+        license: MIT
+        fidelity: inspiration-only
+        took: "Raising MaxIdleConnsPerHost above its default of 2; the effect and the clone-the-default rule are corrected from net/http docs and a test, because upstream claims requests queue and builds a Transport literal."
 ---
 
 # Runtime Examples
 
-Worked ✅/❌ pairs for [go-standards §6](../SKILL.md#6-errors) through [§9](../SKILL.md#9-concurrency-and-context), plus HTTP timeouts that the core routes here. The ✅ code compiles under `go 1.27.5` with a `go 1.27` directive unless a note says otherwise.
+Worked ✅/❌ pairs for [go-standards §6](../SKILL.md#6-errors) through [§9](../SKILL.md#9-concurrency-and-context), plus the HTTP client and server patterns that the core routes here. The ✅ code compiles under `go 1.27.5` with a `go 1.27` directive unless a note says otherwise.
 
 **Contents:** [Errors](#errors) · [Resources](#resources) · [Network and HTTP](#network-and-http) · [Concurrency and context](#concurrency-and-context) · [Logging](#logging)
 
@@ -40,7 +54,7 @@ Worked ✅/❌ pairs for [go-standards §6](../SKILL.md#6-errors) through [§9](
 return fmt.Errorf("failed to load config: %v", err)
 ```
 
-✅ **GOOD** — the action names the context, `%w` keeps the chain:
+✅ **GOOD** — the action names the context, and `%w` goes last and keeps the chain:
 
 ```go
 return nil, fmt.Errorf("load config %q: %w", path, err)
@@ -48,7 +62,7 @@ return nil, fmt.Errorf("load config %q: %w", path, err)
 
 ### Sentinel first when the category matters
 
-✅ Put the sentinel at the start so the category is visible at a glance:
+✅ `%w` goes last, except a sentinel that names the error's category, which goes first:
 
 ```go
 var ErrNotFound = errors.New("not found")
@@ -135,7 +149,7 @@ func statusFor(err error) int {
 }
 ```
 
-Use the same shape for exit codes in a command: `main` maps errors to codes and nothing below it calls `os.Exit`.
+A command maps errors to exit codes in `run` the same way, and a supervising command passes its child's code through: [commands.md](./commands.md#exit-codes).
 
 ## Resources
 
@@ -210,13 +224,17 @@ func ReadInside(dir, name string) ([]byte, error) {
 exec.Command("sh", "-c", "grep "+pattern+" "+file).Output()
 ```
 
-✅ **GOOD** — an argument list, a context, and `--` before user input:
+✅ **GOOD** — an argument list, a context, and `--` before operands taken from input, for a tool that supports it:
 
 ```go
 func Grep(ctx context.Context, pattern, file string) ([]byte, error) {
 	return exec.CommandContext(ctx, "grep", "-e", pattern, "--", file).Output()
 }
 ```
+
+A program that forwards a subcommand and its flags to another tool must not insert `--`: the tool would read the forwarded flags as operands.
+
+By default a done context kills the child (`Process.Kill`, SIGKILL on Unix). A child that must stop gracefully needs `cmd.Cancel` and `cmd.WaitDelay`: [commands.md](./commands.md#child-processes).
 
 ## Network and HTTP
 
@@ -255,6 +273,9 @@ func Get(ctx context.Context, url string) ([]byte, error) {
 }
 ```
 
+- **Tune a client transport by cloning the default:** `t := http.DefaultTransport.(*http.Transport).Clone()`. A `&http.Transport{}` literal ignores `HTTPS_PROXY` and `NO_PROXY`, has no TLS-handshake or idle-connection timeout, and loses HTTP/2 once it sets `TLSClientConfig` or `DialContext`.
+- **Raise `MaxIdleConnsPerHost` on a client that sends concurrent requests to one host.** The default keeps 2 idle connections per host; every connection above 2 is closed after a burst and dialled again on the next.
+
 ### Drain and close response bodies
 
 A body that is not read to EOF and closed may keep its connection from being reused. `io.Copy(io.Discard, resp.Body)` drains a body the caller does not need:
@@ -284,9 +305,39 @@ srv := &http.Server{
 
 Bound each request body with `http.MaxBytesReader` before decoding it.
 
+### Graceful shutdown
+
+✅ `Shutdown` gets its own deadline: the signal context is already done, and a done context makes `Shutdown` return at once and cut in-flight requests. `ListenAndServe` returns `http.ErrServerClosed` as soon as `Shutdown` starts, so return only after `Shutdown` itself returns:
+
+```go
+func serve(ctx context.Context, srv *http.Server) error {
+	errCh := make(chan error, 1)
+	go func() { errCh <- srv.ListenAndServe() }()
+
+	select {
+	case err := <-errCh: // the listener failed before any shutdown
+		return fmt.Errorf("listen %s: %w", srv.Addr, err)
+	case <-ctx.Done():
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		return errors.Join(fmt.Errorf("shutdown: %w", err), srv.Close())
+	}
+	return nil
+}
+```
+
+- In `main`, take `ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)` and register `context.AfterFunc(ctx, stop)`: the first signal starts the shutdown and restores the default handler, so a second signal ends a shutdown that hangs.
+- Keep the shutdown timeout below the time the platform waits between SIGTERM and SIGKILL (`terminationGracePeriodSeconds` on Kubernetes).
+- `Shutdown` neither closes nor waits for hijacked connections such as WebSockets. Start their shutdown from a function passed to `srv.RegisterOnShutdown`.
+
 ## Concurrency and context
 
 Ownership and shutdown reviews belong to the `go-concurrency-lifecycle` skill; this section holds the code patterns.
+
+`go-concurrency-lifecycle` calls the goroutine leak profile prerelease. Go 1.27 released it (`goroutineleak`, also at `/debug/pprof/goroutineleak`; [release notes](https://go.dev/doc/go1.27#runtime)): use it when the directive is 1.27 or later.
 
 ### Every goroutine has a waiter
 
@@ -440,13 +491,21 @@ func (s *Stats) Done() int64 { return s.done.Load() }
 
 ## Logging
 
-✅ `main` builds the logger once; code below `main` receives it:
+✅ `main` builds the logger once, with the level read from the environment at start-up; code below `main` receives it:
 
 ```go
-func NewLogger() *slog.Logger {
-	return slog.New(slog.NewJSONHandler(os.Stderr, nil))
+func NewLogger(w io.Writer) (*slog.Logger, error) {
+	var level slog.LevelVar // zero value is Info
+	if s := os.Getenv("LOG_LEVEL"); s != "" {
+		if err := level.UnmarshalText([]byte(s)); err != nil {
+			return nil, fmt.Errorf("LOG_LEVEL: %w", err)
+		}
+	}
+	return slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: &level})), nil
 }
 ```
+
+`UnmarshalText` accepts `debug`, `INFO` or `warn+2`, so no `switch` on level names is needed. To change the level while the process runs, return the `*slog.LevelVar` as well: its `Set` takes effect without rebuilding the logger.
 
 ❌ **BAD** — values formatted into the message cannot be queried:
 
@@ -462,4 +521,21 @@ func ChargeFailed(ctx context.Context, l *slog.Logger, customerID string, err er
 }
 ```
 
+✅ A type that holds a secret redacts itself with `LogValue` whenever it is logged as an attribute:
+
+```go
+type Credentials struct {
+	User     string
+	Password string
+}
+
+func (c Credentials) LogValue() slog.Value {
+	return slog.GroupValue(slog.String("user", c.User), slog.String("password", "REDACTED"))
+}
+```
+
+Handlers call `LogValue` only on an attribute's own value. A struct logged as one attribute is printed by `encoding/json` or `fmt`, which never call its fields' `LogValue`, so give every logged type that contains a secret its own `LogValue`.
+
 Use `l.LogAttrs(ctx, level, msg, slog.Int("rows", n))` on hot paths to avoid the variadic allocation.
+
+A short-lived command flushes and logs its run as [commands.md](./commands.md#observability) shows.

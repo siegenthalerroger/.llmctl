@@ -53,7 +53,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:5c67d7876c270aed2bcf773aa3a86416bc5bc02aafc650fb21278750ed97522b
+  content_hash: sha256:51ddd521146c425bd64cad5c0277ab9ebc74d5e92e43d41a4792b76672b30f77
 - kind: project-relative
   target: claude
   value: .claude/skills/go-concurrency-lifecycle
@@ -152,7 +152,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:0b0c894dafaff3221441c1812e0f66e505946560e82b55802f5bfa8a0d25a8bf
+  content_hash: sha256:367f6f3221f340ae1c158363f1f28ce1d79f8695d87bcfbe69557bdf637ad9aa
 - kind: project-relative
   target: claude
   value: .claude/skills/go-scripts/references/script-template.md
@@ -161,7 +161,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:6fb07abd356fd78ce5a068013e74171a4a58d6e2b8029e9e8f9024a230210312
+  content_hash: sha256:f60db174923014b18e21ddcb850eb870faaa79c8709072b06fddcc84818a5336
 - kind: project-relative
   target: claude
   value: .claude/skills/go-standards
@@ -179,7 +179,16 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:15f722f921782034e249f48eff5b75a00ad973e88ca51485b26dc8cf7a563bb7
+  content_hash: sha256:e21893d734aa2234bbd4a1480302a38f7accb324ed546c2e3c74f693b4671475
+- kind: project-relative
+  target: claude
+  value: .claude/skills/go-standards/references/commands.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:b298d60415a743cac345b3dcb238f0da536b3974d117532cfb70041e6d50c407
 - kind: project-relative
   target: claude
   value: .claude/skills/go-standards/references/design.md
@@ -188,7 +197,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:1a9d906a559e63640f09c84d835aaa94190df644cc8cea7cf8f4b02dba264ca6
+  content_hash: sha256:c47a767b7fa2b6a3a42ec8bca6b2436bab0ea13814967f97e4c95a09657ef8a1
 - kind: project-relative
   target: claude
   value: .claude/skills/go-standards/references/idioms.md
@@ -197,7 +206,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:259f9a37cbceb804b07aa4a5d92501f66a75137ccce79dd5f4f59376378a9c46
+  content_hash: sha256:df73e45a342b85e7e21f895759651ce72a2e2be74dad86db029d4aa09478b409
 - kind: project-relative
   target: claude
   value: .claude/skills/go-standards/references/performance.md
@@ -206,7 +215,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:d4b4bb90fdd985829cb3af8512ca6860ebd945bd1c9197f0430149c2be39f5c8
+  content_hash: sha256:913019095fbc8748e5f8104e57acf27988ceb2683412b595bb55b27b3d46d054
 - kind: project-relative
   target: claude
   value: .claude/skills/go-standards/references/project-skills.md
@@ -224,7 +233,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:eb55444e0e079e2b2e19ebfc8ddf49371f3b252a19437e852d74fa8bfe45ccf5
+  content_hash: sha256:9d9046384bca39a3cd76267d37f15c9525bfd0e83104e4ec12e8a2b91e7338c4
 - kind: project-relative
   target: claude
   value: .claude/skills/go-tooling
@@ -242,7 +251,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:d6fdf0525a0dac03891fab31a838e5521431ac7bebdff8a93c5f44d02482009e
+  content_hash: sha256:dc9a43e2cd1c97179326517e4b9f981db393318837d3019f1d196f95e9ddcb49
 - kind: project-relative
   target: claude
   value: .claude/skills/go-tooling/references/bootstrap-and-layout.md
@@ -260,7 +269,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:d9064e22171260f9fd3b645b073092739228a1f59fcfaa81daa4b4f153844f3b
+  content_hash: sha256:613ba1ba9b230eb8dd0a07a1b2d7035b497a3123e8cd0dc1f134ca939e8c73f9
 - kind: project-relative
   target: claude
   value: .claude/skills/go-tooling/references/lint-and-format.md
@@ -269,7 +278,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:25cf2482b822f219d851c828435aa49cfb044461826111c588f16a4c96f9971c
+  content_hash: sha256:51ad32eb85b596ce759e86a60f4333744cd84f7793d4c2a03276a5c2d297a34b
 - kind: project-relative
   target: claude
   value: .claude/skills/go-tooling/references/modules.md
@@ -296,7 +305,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:6d574f35997417630354a4ac20d327565ee531f5ec20993f9329ccf9a5df54c9
+  content_hash: sha256:40730ef1d516d0a933b95ca583505e7152860fbed481ba8d0bd252a16650fb61
 - kind: uri
   target: lsp
   value: gopls
@@ -331,6 +340,7 @@ local_deployed_files:
 - .claude/skills/go-scripts/references/script-template.md
 - .claude/skills/go-standards
 - .claude/skills/go-standards/SKILL.md
+- .claude/skills/go-standards/references/commands.md
 - .claude/skills/go-standards/references/design.md
 - .claude/skills/go-standards/references/idioms.md
 - .claude/skills/go-standards/references/performance.md
@@ -346,19 +356,20 @@ local_deployed_files:
 - .claude/skills/go-tooling/references/testing.md
 local_deployed_file_hashes:
   .claude/commands/go-version-bump.md: sha256:6bc69b3c5a1c8c8572f4eb7ed96cfa4b87511adb70dac4bad5f5b1e27c2934a8
-  .claude/rules/go.md: sha256:5c67d7876c270aed2bcf773aa3a86416bc5bc02aafc650fb21278750ed97522b
-  .claude/skills/go-scripts/SKILL.md: sha256:0b0c894dafaff3221441c1812e0f66e505946560e82b55802f5bfa8a0d25a8bf
-  .claude/skills/go-scripts/references/script-template.md: sha256:6fb07abd356fd78ce5a068013e74171a4a58d6e2b8029e9e8f9024a230210312
-  .claude/skills/go-standards/SKILL.md: sha256:15f722f921782034e249f48eff5b75a00ad973e88ca51485b26dc8cf7a563bb7
-  .claude/skills/go-standards/references/design.md: sha256:1a9d906a559e63640f09c84d835aaa94190df644cc8cea7cf8f4b02dba264ca6
-  .claude/skills/go-standards/references/idioms.md: sha256:259f9a37cbceb804b07aa4a5d92501f66a75137ccce79dd5f4f59376378a9c46
-  .claude/skills/go-standards/references/performance.md: sha256:d4b4bb90fdd985829cb3af8512ca6860ebd945bd1c9197f0430149c2be39f5c8
+  .claude/rules/go.md: sha256:51ddd521146c425bd64cad5c0277ab9ebc74d5e92e43d41a4792b76672b30f77
+  .claude/skills/go-scripts/SKILL.md: sha256:367f6f3221f340ae1c158363f1f28ce1d79f8695d87bcfbe69557bdf637ad9aa
+  .claude/skills/go-scripts/references/script-template.md: sha256:f60db174923014b18e21ddcb850eb870faaa79c8709072b06fddcc84818a5336
+  .claude/skills/go-standards/SKILL.md: sha256:e21893d734aa2234bbd4a1480302a38f7accb324ed546c2e3c74f693b4671475
+  .claude/skills/go-standards/references/commands.md: sha256:b298d60415a743cac345b3dcb238f0da536b3974d117532cfb70041e6d50c407
+  .claude/skills/go-standards/references/design.md: sha256:c47a767b7fa2b6a3a42ec8bca6b2436bab0ea13814967f97e4c95a09657ef8a1
+  .claude/skills/go-standards/references/idioms.md: sha256:df73e45a342b85e7e21f895759651ce72a2e2be74dad86db029d4aa09478b409
+  .claude/skills/go-standards/references/performance.md: sha256:913019095fbc8748e5f8104e57acf27988ceb2683412b595bb55b27b3d46d054
   .claude/skills/go-standards/references/project-skills.md: sha256:fde0a202d805351bb7ebc675b83eeb7f92f012eea1becf4ca183abd238d4f59d
-  .claude/skills/go-standards/references/runtime.md: sha256:eb55444e0e079e2b2e19ebfc8ddf49371f3b252a19437e852d74fa8bfe45ccf5
-  .claude/skills/go-tooling/SKILL.md: sha256:d6fdf0525a0dac03891fab31a838e5521431ac7bebdff8a93c5f44d02482009e
+  .claude/skills/go-standards/references/runtime.md: sha256:9d9046384bca39a3cd76267d37f15c9525bfd0e83104e4ec12e8a2b91e7338c4
+  .claude/skills/go-tooling/SKILL.md: sha256:dc9a43e2cd1c97179326517e4b9f981db393318837d3019f1d196f95e9ddcb49
   .claude/skills/go-tooling/references/bootstrap-and-layout.md: sha256:af4a172c821a19643649c0e740fea6583f134423ef8bec3242cedd60e07b66e0
-  .claude/skills/go-tooling/references/build-and-release.md: sha256:d9064e22171260f9fd3b645b073092739228a1f59fcfaa81daa4b4f153844f3b
-  .claude/skills/go-tooling/references/lint-and-format.md: sha256:25cf2482b822f219d851c828435aa49cfb044461826111c588f16a4c96f9971c
+  .claude/skills/go-tooling/references/build-and-release.md: sha256:613ba1ba9b230eb8dd0a07a1b2d7035b497a3123e8cd0dc1f134ca939e8c73f9
+  .claude/skills/go-tooling/references/lint-and-format.md: sha256:51ad32eb85b596ce759e86a60f4333744cd84f7793d4c2a03276a5c2d297a34b
   .claude/skills/go-tooling/references/modules.md: sha256:ee4a709f32f1bd6ec1cb1aaebfb71774bacb9b191099a2a202c118aaac6b33ac
   .claude/skills/go-tooling/references/security-and-supply-chain.md: sha256:d07abfcfee5910b9e00eb40561d1ef5f7bc2123c6f6fb7fa38f344056ffb9fa4
-  .claude/skills/go-tooling/references/testing.md: sha256:6d574f35997417630354a4ac20d327565ee531f5ec20993f9329ccf9a5df54c9
+  .claude/skills/go-tooling/references/testing.md: sha256:40730ef1d516d0a933b95ca583505e7152860fbed481ba8d0bd252a16650fb61

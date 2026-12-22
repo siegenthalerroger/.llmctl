@@ -11,7 +11,7 @@ metadata:
       - "https://go.dev/doc/go1.27"
       - "https://go.dev/blog/gofix"
     adaptedFrom:
-      - url: "https://github.com/samber/cc-skills-golang/tree/main/skills/golang-lint"
+      - url: "https://github.com/samber/cc-skills-golang/blob/545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf/skills/golang-lint/SKILL.md#L91-L94"
         license: MIT
         fidelity: inspiration-only
         took: "The nolint policy in this file: a suppression names its linter and gives a reason, and the gosec, bodyclose and sqlclosecheck findings are never suppressed."

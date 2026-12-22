@@ -5,6 +5,8 @@ metadata:
       - "https://go.dev/doc/pgo"
       - "https://go.dev/doc/go1.25"
       - "https://go.dev/doc/go1.26"
+      - "https://go.dev/doc/gc-guide"
+      - "https://pkg.go.dev/runtime"
 ---
 
 # Performance
@@ -15,4 +17,4 @@ Read this file for a change whose purpose is speed, allocation or profile-guided
 - **Preallocate when the size is known:** `make([]T, 0, n)`, `make(map[K]V, n)`.
 - **Build strings with `strings.Builder`,** and use `strconv` for primitive conversions rather than `fmt`.
 - **Commit `default.pgo` for production binaries** once a profile of real load exists. The toolchain applies a `default.pgo` in the main package's directory automatically ([profile-guided optimization](https://go.dev/doc/pgo)).
-- **Do not tune the GC or `GOMAXPROCS`.** The runtime is container-aware (1.25+), and the Green Tea GC is the default (1.26+).
+- **Do not tune `GOGC` or `GOMAXPROCS`.** The runtime derives `GOMAXPROCS` from the container's CPU limit (`go` line 1.25+), and the Green Tea GC is the default (1.26+). A container memory limit needs `GOMEMLIMIT`: [build-and-release.md#containers](../../go-tooling/references/build-and-release.md#containers).

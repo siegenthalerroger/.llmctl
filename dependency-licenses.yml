@@ -365,3 +365,8 @@ github.com/cosmix/loom:
   spdx: MIT
   holder: "Copyright (c) 2026 Dimosthenis Kaponis"
   license_url: https://github.com/cosmix/loom/blob/main/LICENSE
+
+github.com/xobotyi/cc-foundry:
+  spdx: MIT
+  holder: "Copyright (c) 2026 Anton Zinovyev"
+  license_url: https://github.com/xobotyi/cc-foundry/blob/master/LICENSE
