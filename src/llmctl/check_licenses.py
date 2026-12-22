@@ -17,8 +17,8 @@ from typing import NamedTuple
 
 import typer
 
+from . import cli_options
 from . import provenance as prov
-from . import workspace
 
 
 class Report(NamedTuple):
@@ -161,7 +161,7 @@ def summary(report: Report) -> str:
 
 
 def main(
-    repo: Path = workspace.REPO_OPTION,
+    repo: Path = cli_options.REPO_OPTION,
     json_out: bool = typer.Option(False, "--json", help="Machine-readable output on stdout."),
 ) -> None:
     """Check every file's licence against the upstream terms its provenance records."""

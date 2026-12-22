@@ -44,6 +44,7 @@ from . import (
     catalog,
     changelog,
     check_references,
+    cli_options,
     gen_notices,
     harness_layout,
     install_markers,
@@ -70,6 +71,7 @@ from .bundle_plan import (
     swap_bundle,
     will_pack,
 )
+from .cli_options import Log
 from .errors import LlmctlError
 from .marketplace_tree import (
     README_SOURCE,
@@ -83,7 +85,7 @@ from .marketplace_tree import (
 from .pack_export import export_package, pack_root
 from .pack_install import audit_export, install_reproducibly
 from .pack_run import PackError, run
-from .workspace import Catalogue, Log
+from .workspace import Catalogue
 
 
 class PackReport(NamedTuple):
@@ -369,8 +371,8 @@ def preview_changelogs(
 
 
 def main(
-    repo: Path = workspace.REPO_OPTION,
-    marketplace: Path = workspace.MARKETPLACE_OPTION,
+    repo: Path = cli_options.REPO_OPTION,
+    marketplace: Path = cli_options.MARKETPLACE_OPTION,
     dry_run: bool = typer.Option(
         False, "--dry-run", help="Print what would be packed; touch nothing."
     ),
@@ -413,7 +415,7 @@ def main(
                 pi_sections=pi_sections,
             )
     except LlmctlError as exc:
-        raise workspace.die(exc) from None
+        raise cli_options.die(exc) from None
 
 
 def cli() -> None:

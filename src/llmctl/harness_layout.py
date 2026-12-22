@@ -37,9 +37,9 @@ from typing import Any
 from ruamel.yaml import YAML
 
 from . import agent_render, agent_source, agent_vocabulary, markdown_links, workspace
+from .cli_options import Log
 from .errors import LlmctlError
 from .markdown_frontmatter import frontmatter_block
-from .workspace import Log
 
 __all__ = [
     "AGENT_PLUGINS_MCP_SCHEMA",

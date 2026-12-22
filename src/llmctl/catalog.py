@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import workspace
+from . import yaml_io
 from .harness_layout import CODEX_NAMESPACE, COPILOT_NAMESPACE
 from .markdown_frontmatter import mapping_of
 
@@ -523,7 +523,7 @@ def write(
 ) -> None:
     """Write CATALOG.md and llms.txt into `marketplace`, from its bundles and apm.yml."""
     plugins = read_marketplace(marketplace, bundles, delivery)
-    catalogue = workspace.read_yaml(marketplace / "apm.yml") or {}
+    catalogue = yaml_io.read_yaml(marketplace / "apm.yml") or {}
     market = catalogue.get("marketplace") or {}
     (marketplace / CATALOG).write_text(render_catalog(plugins), encoding="utf-8")
     (marketplace / LLMS_TXT).write_text(

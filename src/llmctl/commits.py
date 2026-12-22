@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import NamedTuple
 
-from .workspace import git
+from .git import git
 
 __all__ = [
     "AREAS",

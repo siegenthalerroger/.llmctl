@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from . import agent_render, changelog, proc
+from .cli_options import Log
 from .harness_layout import (
     AgentTarget,
     LayoutError,
@@ -45,7 +46,7 @@ from .harness_layout import (
     write_json,
 )
 from .versions import version_key
-from .workspace import Catalogue, Log
+from .workspace import Catalogue
 
 __all__ = [
     "AGENTS_DIR",

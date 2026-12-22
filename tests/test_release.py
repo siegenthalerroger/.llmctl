@@ -24,9 +24,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
-from llmctl import bundle_plan, pack_marketplace, release, versions, workspace
+from llmctl import bundle_plan, git, pack_marketplace, release, versions, workspace
 from llmctl import github as githublib
-from llmctl.workspace import WorkspaceError
+from llmctl.errors import WorkspaceError
 
 from .support import write
 
@@ -147,7 +147,7 @@ class ReleaseCase(unittest.TestCase):
         for patcher in (
             mock.patch.dict(os.environ, env),
             # The origins are paths on disk, which name no GitHub repository.
-            mock.patch.object(workspace, "remote_slug", return_value=("o", "r")),
+            mock.patch.object(git, "remote_slug", return_value=("o", "r")),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -238,7 +238,7 @@ class PlanAndTagTest(ReleaseCase):
         self.release(dry_run=True)
         self.pack.assert_not_called()
         self.assertEqual(Fleet.tags(self.ws), set())
-        self.assertEqual(workspace.dirty(self.market), [])
+        self.assertEqual(git.dirty(self.market), [])
 
 
 class RefusalTest(ReleaseCase):
@@ -412,7 +412,7 @@ class HealingTest(ReleaseCase):
         printed = self.release(dry_run=True)
         self.assertIn("[dry-run] would finish", printed)
         self.assertEqual(self.published(), before)
-        self.assertEqual(workspace.dirty(self.market), [])
+        self.assertEqual(git.dirty(self.market), [])
 
     def test_a_missing_release_page_is_created_by_the_next_run(self) -> None:
         tag = f"a@{this_month(1)}"

@@ -10,8 +10,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import NamedTuple
 
-from . import agent_source, harness_layout, workspace
-from .workspace import WorkspaceError
+from . import agent_source, harness_layout, workspace, yaml_io
+from .errors import WorkspaceError
+from .git import files_at
 
 __all__ = ["McpServers", "ServerPlugin", "agent_copies_depend_on_servers", "mcp_servers_at"]
 
@@ -30,9 +31,9 @@ def _catalogue_at(repo: Path, ref: str | None) -> object:
     """The catalogue as committed at `ref`, or in the worktree when `ref` is None."""
     if ref is None:
         path = repo / workspace.CATALOGUE
-        return workspace.read_yaml(path) if path.is_file() else None
-    found = workspace.files_at(repo, ref, workspace.CATALOGUE)
-    return workspace.yaml_rt().load(found[workspace.CATALOGUE]) if found else None
+        return yaml_io.read_yaml(path) if path.is_file() else None
+    found = files_at(repo, ref, workspace.CATALOGUE)
+    return yaml_io.yaml_rt().load(found[workspace.CATALOGUE]) if found else None
 
 
 def mcp_servers_at(repo: Path | str, ref: str | None) -> McpServers:

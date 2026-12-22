@@ -22,7 +22,9 @@ from pathlib import Path
 
 from . import release_notes
 from . import versions as versionlib
-from .workspace import Package, WorkspaceError, git
+from .errors import WorkspaceError
+from .git import git
+from .workspace import Package
 
 __all__ = [
     "CHANGELOG",

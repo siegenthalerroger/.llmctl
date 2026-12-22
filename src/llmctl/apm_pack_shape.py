@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import workspace
+from . import pins
 
 __all__ = [
     "COMPONENT_DIRS",
@@ -84,7 +84,7 @@ def problems(bundle_dir: Path) -> list[str]:
         found += _keys(set(manifest), PLUGIN_KEYS, "plugin.json", exact=False)
     lock_path = entries.get("apm.lock.yaml")
     if lock_path is not None and lock_path.is_file():
-        lock = workspace.read_lock(lock_path) or {}
+        lock = pins.read_lock(lock_path) or {}
         found += _keys({str(k) for k in lock}, LOCK_KEYS, "apm.lock.yaml", exact=True)
         pack = lock.get("pack") or {}
         found += _keys({str(k) for k in pack}, PACK_KEYS, "apm.lock.yaml pack:", exact=True)

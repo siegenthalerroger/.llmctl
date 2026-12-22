@@ -25,11 +25,13 @@ from typing import ClassVar, NamedTuple, TextIO, assert_never
 
 import typer
 
+from . import cli_options, harness_layout, workspace
 from . import commits as commitlib
-from . import harness_layout, workspace
 from .bundle_inputs import McpServers, agent_copies_depend_on_servers, mcp_servers_at
-from .errors import LlmctlError
-from .workspace import Log, Package, WorkspaceError, git
+from .cli_options import Log
+from .errors import LlmctlError, WorkspaceError
+from .git import fetch_tags, git
+from .workspace import Package
 
 CALVER_RE = re.compile(r"^(?P<y>\d{4})\.(?P<m>\d{1,2})\.(?P<n>\d+)$")
 
@@ -270,7 +272,7 @@ def plan(
         raise WorkspaceError("--version applies to exactly one --package")
 
     if fetch:
-        workspace.fetch_tags(repo, log=log)
+        fetch_tags(repo, log=log)
 
     servers_at = functools.cache(functools.partial(mcp_servers_at, repo))
     plans, skips = [], []
@@ -424,7 +426,7 @@ def as_json(plans: Sequence[Plan], skips: Sequence[Skip]) -> dict:
 
 
 def main(
-    repo: Path = workspace.REPO_OPTION,
+    repo: Path = cli_options.REPO_OPTION,
     package: list[str] = typer.Option([], "--package", help="Report only these packages."),
     force: bool = typer.Option(
         False, "--force", help="Plan a --package with no commits: a re-release."
@@ -452,7 +454,7 @@ def main(
             fetch=not no_fetch,
         )
     except LlmctlError as exc:
-        raise workspace.die(exc) from None
+        raise cli_options.die(exc) from None
     if json_out:
         json.dump(as_json(plans, skips), sys.stdout, indent=2)
         print()

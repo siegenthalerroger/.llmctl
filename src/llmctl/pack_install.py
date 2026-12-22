@@ -8,9 +8,11 @@ import json
 import re
 from pathlib import Path
 
-from . import proc, workspace
+from . import proc, yaml_io
+from .cli_options import Log
+from .errors import WorkspaceError
 from .pack_run import PackError, run
-from .workspace import Log, WorkspaceError
+from .pins import SHA_RE, diff_pins, locked_of, pins_of, read_lock
 
 __all__ = [
     "FALSE_SUBSET",
@@ -39,21 +41,21 @@ def install_reproducibly(export: Path, name: str) -> None:
     through update.py, not something a release quietly absorbs.
     """
     try:
-        pins = workspace.pins_of(workspace.read_yaml(export / "apm.yml"))
+        pins = pins_of(yaml_io.read_yaml(export / "apm.yml"))
     except WorkspaceError as exc:
         raise PackError(f"{name}: {exc}") from exc
-    floating = sorted(spec for spec in pins.values() if not workspace.SHA_RE.match(spec))
+    floating = sorted(spec for spec in pins.values() if not SHA_RE.match(spec))
     if floating:
         raise PackError(
             "{}: every dependency must be pinned to a full commit SHA "
             "before it can be packed reproducibly; found {}".format(name, ", ".join(floating))
         )
 
-    before = workspace.locked_of(workspace.read_lock(export / "apm.lock.yaml") or {})
+    before = locked_of(read_lock(export / "apm.lock.yaml") or {})
     run(["apm", "install", "--no-frozen", "--target", "claude"], export)
-    after = workspace.locked_of(workspace.read_lock(export / "apm.lock.yaml") or {})
+    after = locked_of(read_lock(export / "apm.lock.yaml") or {})
 
-    moved = workspace.diff_pins(before, after)
+    moved = diff_pins(before, after)
     if moved:
         raise PackError(
             "{}: installing moved what the committed lockfile records "
@@ -83,7 +85,7 @@ def audit_failures(report: dict, export: Path) -> tuple[list[str], list[str]]:
     package, and the materialised package has its SKILL.md at the root. Every
     other failing check, and every other detail of that one, is real.
     """
-    lock = workspace.read_lock(export / "apm.lock.yaml") or {}
+    lock = read_lock(export / "apm.lock.yaml") or {}
     star = {
         str(dep["repo_url"]).lower()
         for dep in lock.get("dependencies") or []

@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from llmctl import changelog, harness_layout, release_notes, workspace
+from llmctl import git as gitlib
 from llmctl import versions as versionlib
 
 from .support import commit_all, write
@@ -49,7 +50,7 @@ class ChangelogTest(unittest.TestCase):
             "GIT_COMMITTER_EMAIL": "t@example.com",
         }
         with mock.patch.dict(os.environ, tagger):
-            workspace.tag(self.root, "a@2026.2.1", versionlib.tag_message("a", "2026.2.1", NOTES))
+            gitlib.tag(self.root, "a@2026.2.1", versionlib.tag_message("a", "2026.2.1", NOTES))
         self.packages = workspace.packages(self.root, ref="HEAD")
 
     def test_notes_recorded_in_the_tag_keep_their_headings(self) -> None:
@@ -105,7 +106,7 @@ def tag_on(root: Path, name: str, version: str, notes: str, day: str) -> None:
         "GIT_COMMITTER_EMAIL": "t@example.com",
     }
     with mock.patch.dict(os.environ, dated):
-        workspace.tag(root, f"{name}@{version}", versionlib.tag_message(name, version, notes))
+        gitlib.tag(root, f"{name}@{version}", versionlib.tag_message(name, version, notes))
 
 
 class PiChangelogTest(unittest.TestCase):
