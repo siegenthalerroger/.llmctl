@@ -20,7 +20,7 @@ from unittest import mock
 
 from llmctl import install_markers
 from llmctl.bundle import always_on
-from llmctl.core.errors import LlmctlError
+from llmctl.core.errors import LayoutError
 
 from .support import ROOT, write
 
@@ -650,5 +650,5 @@ class CodexRolesTest(unittest.TestCase):
     def test_two_plugins_with_one_role_name_fail(self) -> None:
         write_bundle(self.root, "b", "1.0")
         write(self.root, "plugins/b/com.openai/agents/plan.toml", ROLE_TOML)
-        with self.assertRaisesRegex(LlmctlError, "both a and b"):
+        with self.assertRaisesRegex(LayoutError, "both a and b"):
             install_markers.write_codex_roles(self.root, ["a", "b"], MARKET)

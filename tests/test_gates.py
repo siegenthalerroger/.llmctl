@@ -180,8 +180,9 @@ class LockfilesGateTest(RunnerCase):
         self.assertEqual(status, "fail")
         self.assertIn("no apm.lock.yaml", detail)
 
-    def test_a_pin_that_is_not_a_commit_sha_fails_before_the_lockfile_is_read(self) -> None:
+    def test_a_floating_pin_is_named_and_the_same_run_reports_the_lockfile_mismatch(self) -> None:
         self.package(manifest("main"), lock_of(OLD))
         status, detail = self.outcome("lockfiles")
         self.assertEqual(status, "fail")
         self.assertIn("must be 40-hex commit SHAs, not main", detail)
+        self.assertIn(f"owner/repo pinned at main but locked at {OLD[:12]}", detail)

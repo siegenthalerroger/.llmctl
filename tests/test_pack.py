@@ -21,11 +21,12 @@ from llmctl import pack_marketplace
 from llmctl.bundle import plan as bundle_plan
 from llmctl.bundle.manifest import packed_version
 from llmctl.core import workspace
-from llmctl.core.errors import PackError
+from llmctl.core.errors import PackError, WorkspaceError
 from llmctl.pack import install as pack_install
 from llmctl.pack import marketplace as marketplace_tree
 
 from .support import write
+from .test_pack_golden import make_workspace
 
 SUBSET_MISS = "blader/humanizer: recorded skill subset path(s) not found in package tree: *"
 
@@ -260,6 +261,22 @@ class CopyMarketplaceFilesTest(unittest.TestCase):
 REPACK_VERSIONS = {"a": "1", "b": "2"}
 
 
+class NamedPackagesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.ws = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        make_workspace(self.ws)
+
+    def test_an_omitted_option_names_no_package(self) -> None:
+        self.assertIsNone(pack_marketplace.named_packages(self.ws, []))
+
+    def test_a_listed_package_is_named(self) -> None:
+        self.assertEqual(pack_marketplace.named_packages(self.ws, ["demo"]), {"llmctl-demo"})
+
+    def test_an_unknown_name_is_refused(self) -> None:
+        with self.assertRaisesRegex(WorkspaceError, "no package matched nope"):
+            pack_marketplace.named_packages(self.ws, ["nope"])
+
+
 class RepackSetTest(unittest.TestCase):
     def test_named_packages_are_repacked_whatever_the_everything_flag_says(self) -> None:
         repack = pack_marketplace.repack_set(
@@ -269,12 +286,6 @@ class RepackSetTest(unittest.TestCase):
             named={"b"},
         )
         self.assertEqual(repack, {"b"})
-
-    def test_a_package_selection_that_names_nothing_repacks_nothing(self) -> None:
-        repack = pack_marketplace.repack_set(
-            REPACK_VERSIONS, [SimpleNamespace(name="a")], everything=True, named=set()
-        )
-        self.assertEqual(repack, set())
 
     def test_everything_repacks_every_bundle_and_otherwise_only_the_planned_ones(self) -> None:
         plans = [SimpleNamespace(name="a")]
