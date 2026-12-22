@@ -7,16 +7,21 @@ block for the gate and none for the packer. `frontmatter_block` is the rule;
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
+from frontmatter.default_handlers import YAMLHandler
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
 __all__ = [
     "FENCE",
     "Frontmatter",
+    "field",
+    "field_raw",
     "frontmatter_block",
     "mapping_of",
+    "metadata_of",
 ]
 
 FENCE = "---"
@@ -83,3 +88,36 @@ def mapping_of(text: str) -> dict[str, object]:
     except YAMLError:
         return {}
     return data if isinstance(data, dict) else {}
+
+
+def metadata_of(text: str) -> dict[str, object]:
+    """The frontmatter keys of `text` read as python-frontmatter reads them.
+
+    Its YAML 1.1 scalars are the ones the discovery budget was measured with (`yes`
+    is true), and a malformed block raises its YAML error rather than returning
+    nothing, so a broken file stops the measurement instead of skewing it.
+    """
+    block = frontmatter_block(text).block
+    if block is None:
+        return {}
+    data = YAMLHandler().load(block)
+    return data if isinstance(data, dict) else {}
+
+
+def field_raw(frontmatter: str, key: str) -> str | None:
+    """The unstripped remainder of a top-level field's line. None if absent."""
+    found = re.search(rf"(?m)^{re.escape(key)}:\s*(.*)$", frontmatter)
+    return found.group(1) if found else None
+
+
+def field(frontmatter: str, key: str) -> str | None:
+    """A top-level scalar value, unquoted. `<block>` for a block scalar."""
+    raw = field_raw(frontmatter, key)
+    if raw is None:
+        return None
+    value = raw.strip()
+    if value == "" or value in ("|", ">", "|-", ">-"):
+        return "" if value == "" else "<block>"
+    if value[:1] in ('"', "'") and value.endswith(value[:1]) and len(value) > 1:
+        value = value[1:-1]
+    return value

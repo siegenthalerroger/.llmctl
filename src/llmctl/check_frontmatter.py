@@ -33,7 +33,7 @@ from .agents import lint as agent_lint
 from .agents import source as agent_source
 from .core import cli_options, markdown_links
 from .core import provenance as prov
-from .core.markdown_frontmatter import frontmatter_block
+from .core.markdown_frontmatter import field, field_raw, frontmatter_block
 
 Kind = Literal["skill", "agent", "prompt", "instruction"]
 
@@ -109,25 +109,6 @@ def extract(text: str) -> str | None:
     The fence rule is `markdown_frontmatter.frontmatter_block`'s, the one every reader shares.
     """
     return frontmatter_block(text).block
-
-
-def field_raw(frontmatter: str, key: str) -> str | None:
-    """The unstripped remainder of a top-level field's line. None if absent."""
-    found = re.search(rf"(?m)^{re.escape(key)}:\s*(.*)$", frontmatter)
-    return found.group(1) if found else None
-
-
-def field(frontmatter: str, key: str) -> str | None:
-    """A top-level scalar value, unquoted. `<block>` for a block scalar."""
-    raw = field_raw(frontmatter, key)
-    if raw is None:
-        return None
-    value = raw.strip()
-    if value == "" or value in ("|", ">", "|-", ">-"):
-        return "" if value == "" else "<block>"
-    if value[:1] in ('"', "'") and value.endswith(value[:1]) and len(value) > 1:
-        value = value[1:-1]
-    return value
 
 
 def is_multiline(raw: str | None) -> bool:

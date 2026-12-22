@@ -605,6 +605,10 @@ class BehaviourTest(unittest.TestCase):
 
 
 BASELINE = ROOT / "packages/baseline/.apm"
+SCOPED_WITH_MALFORMED_PATHS = (
+    '---\nname: Docs\ndescription: Check links.\napplyTo: "**/*.md"\n'
+    "paths: [**/*.md]\n---\nCheck embedded links.\n"
+)
 
 
 def pack_baseline_like_apm(plugins: Path) -> Path:
@@ -660,6 +664,27 @@ class BaselineDeliveryTest(unittest.TestCase):
         # Code, writing and working style; documentation, meta and troubleshooting.
         self.assertEqual((len(bodies), len(index)), (3, 3))
         self.assertEqual(self.check(), [])
+
+    def set_description(self, value: str) -> None:
+        path = self.bundle / "instructions/documentation.instructions.md"
+        lines = path.read_text(encoding="utf-8").splitlines()
+        lines[2] = f"description: {value}"
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def test_a_doubled_apostrophe_in_a_description_arrives_as_the_hook_writes_it(self) -> None:
+        self.set_description("'Don''t skip links.'")
+        self.assertEqual(self.check(), [])
+
+    def test_escaped_double_quotes_in_a_description_arrive_as_the_hook_writes_them(self) -> None:
+        self.set_description(r'"Say \"hi\" to links."')
+        self.assertEqual(self.check(), [])
+
+    def test_a_malformed_sibling_field_keeps_a_scoped_body_out_of_both_outputs(self) -> None:
+        write(self.bundle, "instructions/links.instructions.md", SCOPED_WITH_MALFORMED_PATHS)
+        self.check()
+        self.assertNotIn("Check embedded links.", always_on.always_on_text(self.bundle))
+        extensions = "".join(p.read_text(encoding="utf-8") for p in self.marketplace.rglob("*.ts"))
+        self.assertNotIn("Check embedded links.", extensions)
 
     def test_a_hook_that_repeats_a_body_is_caught(self) -> None:
         hooks = json.loads((self.bundle / "hooks.json").read_text(encoding="utf-8"))
