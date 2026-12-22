@@ -20,7 +20,7 @@ Start with [Deploy](#deploy) to install the published plugins. If you want to ex
 | `packages/product` | Product development | PRD skills + product-manager / UX agents |
 | `packages/design` | Design work | Direction-setting, colour, typography, presentation + upstream layout / identity / data-visualisation practice |
 | `packages/python` | Python work | Source-authoring standards + single-file script discipline (PEP 723) + upstream uv / ruff / ty project tooling |
-| `packages/go` | Go work | Source-authoring standards, single-file program discipline, module / golangci-lint v2 / CI tooling, the gopls language server, an upstream goroutine-lifecycle review skill, and format / build-gate hooks |
+| `packages/go` | Go work | Source-authoring standards, single-file program discipline, module / golangci-lint v2 / CI tooling, the gopls language server and an upstream goroutine-lifecycle review skill |
 | `packages/travel` | Travel planning | Destination timing checks against public / school holidays and major events, trip planning, entry requirements, itinerary authoring + flight / hotel / ferry / stay MCP servers |
 | _root `.apm/`_ | _**Repo-local only**_ | _`meta-updater` dispatcher + the `meta-update-repo` / `meta-update-models` / `meta-refresh-steering` / `meta-review-steering` procedures, the frontmatter-validation and commit-message hooks_ |
 
@@ -35,7 +35,7 @@ For plugin installation, follow the [marketplace setup guide](https://github.com
 | `git`       | APM fetches packages over Git. This repository is public; HTTPS access does not require a GitHub login |
 | `gh`        | The `github` MCP server uses the [`shuymn/gh-mcp`](https://github.com/shuymn/gh-mcp) extension, which reuses your `gh` login instead of a Personal Access Token |
 | `npx`/`uvx` | Stdio MCP servers shell out to a companion CLI, so install the CLI for any server you enable.        |
-| `go`, `gopls` | `packages/go`: its language server runs `gopls serve`, and its hooks run `gofmt` (or `goimports` when installed), `go build` and `go vet`. Leave the official `gopls-lsp` plugin disabled beside it: each file extension goes to one server only |
+| `go`, `gopls` | `packages/go`: its language server runs `gopls serve`, which needs `go` on PATH. Leave the official `gopls-lsp` plugin disabled beside it: each file extension goes to one server only |
 
 If you use the GitHub MCP server, sign in and install its extension:
 

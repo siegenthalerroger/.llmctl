@@ -147,7 +147,7 @@ A program becomes a package the moment something imports it. Re-tier it then.
 
 ## 13. Diagnostics
 
-Fix only diagnostics this edit caused, from the language server or build gate, including affected callers. Report pre-existing failures separately; do not edit unrelated packages to clear them.
+Fix only diagnostics this edit caused, from the language server or a build, including affected callers. Report pre-existing failures separately; do not edit unrelated packages to clear them.
 
 ## 14. Finish
 
