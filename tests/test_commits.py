@@ -22,10 +22,23 @@ class ScopesTest(unittest.TestCase):
     def test_a_package_path_names_its_own_directory(self) -> None:
         self.assertEqual(commits.scopes_for(["packages/baseline/apm.yml"]), {"baseline"})
 
-    def test_each_area_names_itself(self) -> None:
-        for prefix, area in commits.AREAS:
-            with self.subTest(prefix=prefix):
-                self.assertEqual(commits.scopes_for([prefix + "probe"]), {area})
+    def test_each_area_takes_the_paths_the_convention_names(self) -> None:
+        documented = {
+            "ci": [".github/workflows/checks.yml"],
+            "tooling": [
+                "src/llmctl/core/commits.py",
+                "tests/test_commits.py",
+                "pyproject.toml",
+                "uv.lock",
+            ],
+            "meta": [".apm/instructions/style.instructions.md"],
+            "docs": ["CONTRIBUTING.md"],
+            "repo": ["apm.yml", "apm.lock.yaml", "LICENSE", "apm.marketplace.yml"],
+        }
+        for area, paths in documented.items():
+            for path in paths:
+                with self.subTest(path=path):
+                    self.assertEqual(commits.scopes_for([path]), {area})
 
     def test_a_root_markdown_file_is_docs(self) -> None:
         self.assertEqual(commits.scopes_for(["CONTRIBUTING.md"]), {"docs"})

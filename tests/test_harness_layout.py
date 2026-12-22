@@ -389,6 +389,13 @@ class PromptSkillTest(unittest.TestCase):
         with self.assertRaisesRegex(LayoutError, "prompt 'reflect' and skill 'reflect'"):
             harness_prompts.write_prompt_skills(out)
 
+    def test_a_prompt_whose_closing_fence_ends_the_file_still_becomes_a_skill(self) -> None:
+        out = bundle(self.root)
+        write(out, "commands/plan-help.md", "---\ndescription: Help me plan.\n---")
+        harness_prompts.write_prompt_skills(out, log=lambda *_: None)
+        text = (out / "skills" / "plan-help" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Help me plan.", text)
+
     def test_the_file_stem_names_the_skill_whatever_the_frontmatter_says(self) -> None:
         out = bundle(self.root)
         write(out, "commands/plan-trip.md", COMMAND.replace('name: "reflect"', 'name: "trip"'))

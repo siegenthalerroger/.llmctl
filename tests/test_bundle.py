@@ -31,12 +31,13 @@ class BundleManifestTest(unittest.TestCase):
         self.assertIsNone(bundle.packed_version(self.folder))
 
     def test_a_bundle_names_itself_by_its_manifest_not_its_folder(self) -> None:
+        staging = self.folder.parent / "staging"
         write(
-            self.folder,
+            staging,
             ".claude-plugin/plugin.json",
             json.dumps({"name": "llmctl-demo", "version": "2026.12.1"}),
         )
-        self.assertEqual(bundle.bundle_identity(self.folder), ("llmctl-demo", "2026.12.1"))
+        self.assertEqual(bundle.bundle_identity(staging), ("llmctl-demo", "2026.12.1"))
 
     def test_a_manifest_written_then_read_comes_back_unchanged(self) -> None:
         manifest = {"name": "llmctl-demo", "version": "2026.12.1", "keywords": ["a", "b"]}
