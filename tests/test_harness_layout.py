@@ -522,6 +522,16 @@ class McpServerOwnersTest(unittest.TestCase):
             {"alpha": "llmctl-b@market", "zeta": "llmctl-a@market"},
         )
 
+    def test_a_name_only_server_keeps_its_owner_and_asks_for_no_secret(self) -> None:
+        owners = harness_mcp.McpServerOwners.from_packages(self.PACKAGES, "market")
+        self.assertEqual(owners.plugin_id_by_server["alpha"], "llmctl-b@market")
+        sources = [source for package in self.PACKAGES for source in package.mcp_sources]
+        packed = {"alpha": {"command": "x"}, "zeta": {"command": "y"}}
+        self.assertEqual(harness_mcp.claude_mcp_user_config(packed, sources), ({}, {}))
+
+    def test_a_bare_name_is_read_as_a_mapping_with_only_its_name(self) -> None:
+        self.assertEqual(self.PACKAGES[1].mcp_sources, [{"name": "alpha"}])
+
     def test_a_server_declared_by_two_packages_stops_the_pack(self) -> None:
         second_owner = workspace.Package(
             directory="d",
