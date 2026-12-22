@@ -13,7 +13,7 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
-from llmctl.core.markdown_frontmatter import frontmatter_block, mapping_of
+from llmctl.core.markdown_frontmatter import field, frontmatter_block
 
 from .manifest import bundle_dir, read_claude_manifest
 
@@ -25,6 +25,7 @@ __all__ = [
     "always_on_text",
     "content_hash",
     "fenced",
+    "path_scoped_index_line",
     "pi_delivery_expected",
     "write_always_on_instructions",
 ]
@@ -37,9 +38,22 @@ HASH_CHARS = 12
 def always_on_body(text: str) -> str | None:
     """The body of an instruction without `applyTo`, the ones every session loads."""
     frontmatter = frontmatter_block(text)
-    if "applyTo" in mapping_of(text):
+    if _is_path_scoped(frontmatter.block):
         return None
     return frontmatter.body.strip() or None
+
+
+def _is_path_scoped(block: str | None) -> bool:
+    return block is not None and field(block, "applyTo") is not None
+
+
+def path_scoped_index_line(text: str) -> str | None:
+    """The `- <description>` line the SessionStart hook adds for a path-scoped instruction."""
+    block = frontmatter_block(text).block
+    if block is None or not _is_path_scoped(block):
+        return None
+    description = field(block, "description")
+    return f"- {description}" if description else None
 
 
 def fenced(text: str) -> str:
@@ -71,10 +85,7 @@ def pi_delivery_expected(bundle_dir: Path) -> list[str]:
     expected = [b for t in texts if (b := always_on_body(t))]
     hooks = bundle_dir / "hooks.json"
     if hooks.is_file() and "SessionStart" in (json.loads(hooks.read_text()).get("hooks") or {}):
-        for text in texts:
-            meta = mapping_of(text)
-            if "applyTo" in meta and (description := meta.get("description")):
-                expected.append(f"- {str(description).strip()}")
+        expected.extend(line for t in texts if (line := path_scoped_index_line(t)))
     return expected
 
 

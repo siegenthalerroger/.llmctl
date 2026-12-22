@@ -21,7 +21,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from llmctl.core.markdown_frontmatter import mapping_of
+from llmctl.core.markdown_frontmatter import metadata_of
 
 from . import always_on
 from .manifest import CLAUDE_MANIFEST, read_claude_manifest
@@ -44,7 +44,7 @@ class Size:
 
 def listing_entry(entry: Path, *, name: str) -> int:
     """Characters one skill or command adds to the discovery listing; 0 when unlisted."""
-    meta = mapping_of(entry.read_text(encoding="utf-8"))
+    meta = metadata_of(entry.read_text(encoding="utf-8"))
     if meta.get("disable-model-invocation") is True:
         return 0
     fields = [meta.get("description"), meta.get("when_to_use")]

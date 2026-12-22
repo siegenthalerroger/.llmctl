@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from yaml import YAMLError
+
 from llmctl.bundle import budget as bundle_budget
 from llmctl.bundle.budget import Size
 
@@ -88,6 +90,23 @@ class Measure(unittest.TestCase):
                 },
             )
             self.assertEqual(bundle_budget.measure(directory).always_on, len("ten chars!"))
+
+
+class ListingEntryTest(unittest.TestCase):
+    def entry(self, *lines: str) -> Path:
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        path = directory / "SKILL.md"
+        path.write_text("\n".join(("---", *lines, "---", "")), encoding="utf-8")
+        return path
+
+    def test_yes_disables_model_invocation_as_python_frontmatter_reads_it(self) -> None:
+        path = self.entry("description: Show me the docs", "disable-model-invocation: yes")
+        self.assertEqual(bundle_budget.listing_entry(path, name="demo"), 0)
+
+    def test_a_malformed_block_still_stops_the_measurement(self) -> None:
+        path = self.entry("description: Show me the docs", "x: [")
+        with self.assertRaises(YAMLError):
+            bundle_budget.listing_entry(path, name="demo")
 
 
 class Report(unittest.TestCase):
