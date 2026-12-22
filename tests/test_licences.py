@@ -7,9 +7,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import bundle_licenses, check_licenses, gen_notices
-from llmctl import github as githublib
-from llmctl import provenance as prov
+from llmctl import check_licenses, gen_notices
+from llmctl.bundle import licenses as bundle_licenses
+from llmctl.core import github as githublib
+from llmctl.core import provenance as prov
 
 from .support import SKILLS, block, frontmatter, write
 

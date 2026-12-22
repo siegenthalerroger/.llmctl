@@ -16,30 +16,22 @@ from typing import NamedTuple
 
 import typer
 
-from . import (
-    agent_plugin_schema,
-    always_on,
-    bundle_budget,
-    changelog,
-    check_frontmatter,
-    check_hook_files,
-    check_licenses,
-    check_links,
-    check_references,
-    cli_options,
-    gen_notices,
-    pack_marketplace,
-    pack_run,
-    pi_package,
-    proc,
-    workspace,
-)
-from . import commits as commitlib
-from . import gates as gatelib
-from .bundle import PLUGINS_DIR, read_claude_manifest
-from .errors import LlmctlError
-from .gates import Context, Gate, Need, Outcome, fail, ok, skip
-from .pins import SHA_RE, diff_pins, locked_of, pins_of, read_lock
+from . import check_frontmatter, check_licenses, check_links, gen_notices, pack_marketplace
+from .bundle import always_on
+from .bundle import budget as bundle_budget
+from .bundle import schema as agent_plugin_schema
+from .bundle.manifest import PLUGINS_DIR, read_claude_manifest
+from .core import cli_options, proc, workspace
+from .core import commits as commitlib
+from .core.errors import LlmctlError
+from .core.pins import SHA_RE, diff_pins, locked_of, pins_of, read_lock
+from .gates import hook_files as check_hook_files
+from .gates import references as check_references
+from .gates import runner as gatelib
+from .gates.runner import Context, Gate, Need, Outcome, fail, ok, skip
+from .harness import pi as pi_package
+from .pack import run as pack_run
+from .releases import changelog
 
 
 def gate_tooling(ctx: Context) -> Outcome:

@@ -16,8 +16,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from llmctl import bundle_plan, marketplace_tree, pack_install, pack_run, workspace
-from llmctl.bundle import packed_version
+from llmctl.bundle import plan as bundle_plan
+from llmctl.bundle.manifest import packed_version
+from llmctl.core import workspace
+from llmctl.core.errors import PackError
+from llmctl.pack import install as pack_install
+from llmctl.pack import marketplace as marketplace_tree
 
 from .support import write
 
@@ -181,11 +185,11 @@ class ReadmePluginTableTest(unittest.TestCase):
         marketplace_tree.check_readme_plugin_table(README, ["llmctl-a", "llmctl-b"])
 
     def test_a_package_missing_from_the_table_fails(self) -> None:
-        with self.assertRaisesRegex(pack_run.PackError, "missing llmctl-c"):
+        with self.assertRaisesRegex(PackError, "missing llmctl-c"):
             marketplace_tree.check_readme_plugin_table(README, ["llmctl-a", "llmctl-b", "llmctl-c"])
 
     def test_a_row_for_no_package_fails(self) -> None:
-        with self.assertRaisesRegex(pack_run.PackError, "not in the catalogue: llmctl-b"):
+        with self.assertRaisesRegex(PackError, "not in the catalogue: llmctl-b"):
             marketplace_tree.check_readme_plugin_table(README, ["llmctl-a"])
 
     def test_a_readme_without_the_section_is_not_checked(self) -> None:
@@ -215,7 +219,7 @@ class CatalogueEntriesTest(unittest.TestCase):
         )
 
     def test_a_manifest_missing_entry_keys_names_every_one_of_them(self) -> None:
-        with self.assertRaises(pack_run.PackError) as raised:
+        with self.assertRaises(PackError) as raised:
             marketplace_tree.catalogue_entries([package({"name": "p"})])
         self.assertIn("packages/p/apm.yml is missing", str(raised.exception))
         self.assertIn("`description`", str(raised.exception))
@@ -247,5 +251,5 @@ class CopyMarketplaceFilesTest(unittest.TestCase):
 
     def test_a_missing_marketplace_source_is_refused(self) -> None:
         (self.ws / "LICENSE.marketplace").unlink()
-        with self.assertRaisesRegex(pack_run.PackError, "no LICENSE.marketplace in"):
+        with self.assertRaisesRegex(PackError, "no LICENSE.marketplace in"):
             marketplace_tree.copy_marketplace_files(self.ws, self.marketplace)

@@ -29,9 +29,11 @@ from urllib.parse import unquote
 
 import typer
 
-from . import agent_lint, agent_source, cli_options, markdown_links
-from . import provenance as prov
-from .markdown_frontmatter import frontmatter_block
+from .agents import lint as agent_lint
+from .agents import source as agent_source
+from .core import cli_options, markdown_links
+from .core import provenance as prov
+from .core.markdown_frontmatter import frontmatter_block
 
 Kind = Literal["skill", "agent", "prompt", "instruction"]
 

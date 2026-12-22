@@ -10,21 +10,20 @@ from pathlib import Path
 
 from ruamel.yaml import YAML
 
-from llmctl import (
-    harness_agents,
-    harness_copilot,
-    harness_layout,
-    harness_lsp,
-    harness_manifests,
-    harness_mcp,
-    harness_names,
-    harness_prompts,
-    marketplace_tree,
-    pi_package,
-    workspace,
-)
-from llmctl.bundle import read_claude_manifest
-from llmctl.errors import LayoutError
+from llmctl.bundle.manifest import read_claude_manifest
+from llmctl.bundle.schema import AGENT_PLUGINS_MCP_SCHEMA, AGENT_PLUGINS_SCHEMA
+from llmctl.core import workspace
+from llmctl.core.errors import LayoutError
+from llmctl.harness import agents as harness_agents
+from llmctl.harness import copilot as harness_copilot
+from llmctl.harness import layout as harness_layout
+from llmctl.harness import lsp as harness_lsp
+from llmctl.harness import manifests as harness_manifests
+from llmctl.harness import mcp as harness_mcp
+from llmctl.harness import names as harness_names
+from llmctl.harness import pi as pi_package
+from llmctl.harness import prompts as harness_prompts
+from llmctl.pack import marketplace as marketplace_tree
 
 from .support import write
 
@@ -129,7 +128,7 @@ class BundleTest(unittest.TestCase):
         out = self.pack()
         manifest = load(out / "plugin.json")
         self.assertLessEqual(set(manifest), AGENT_PLUGIN_KEYS)
-        self.assertEqual(manifest["$schema"], harness_names.AGENT_PLUGINS_SCHEMA)
+        self.assertEqual(manifest["$schema"], AGENT_PLUGINS_SCHEMA)
         self.assertEqual(manifest["name"], CLAUDE_MANIFEST["name"])
         self.assertEqual(manifest["version"], CLAUDE_MANIFEST["version"])
         # The expression passed in (what add_licenses writes to apm.yml), not the Claude
@@ -153,7 +152,7 @@ class BundleTest(unittest.TestCase):
     def test_mcp_json_uses_the_agent_plugins_transports(self) -> None:
         out = self.pack()
         mcp = load(out / "mcp.json")
-        self.assertEqual(mcp["$schema"], harness_names.AGENT_PLUGINS_MCP_SCHEMA)
+        self.assertEqual(mcp["$schema"], AGENT_PLUGINS_MCP_SCHEMA)
         self.assertEqual(
             mcp["mcpServers"],
             {

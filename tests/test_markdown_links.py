@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from llmctl.markdown_links import relink
+from llmctl.core.markdown_links import relink
 
 
 class RelinkTest(unittest.TestCase):

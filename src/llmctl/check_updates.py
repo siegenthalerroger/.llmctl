@@ -28,11 +28,11 @@ from typing import Any, NamedTuple
 import httpx
 import typer
 
-from . import cli_options, workspace
-from . import github as githublib
-from . import provenance as prov
-from .git import git
-from .github import ApiError
+from .core import cli_options, workspace
+from .core import github as githublib
+from .core import provenance as prov
+from .core.git import git
+from .core.github import ApiError
 
 # The audit's own vocabulary. `Item` is one tracked upstream of one file, `Row`
 # is that item plus a verdict -- both are the JSON this prints, so they stay

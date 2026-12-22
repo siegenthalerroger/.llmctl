@@ -7,8 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import bundle_fixups, pack_run
-from llmctl import check_references as refs
+from llmctl.bundle import fixups as bundle_fixups
+from llmctl.gates import references as refs
+from llmctl.pack import run as pack_run
 
 from .support import write
 

@@ -11,7 +11,9 @@ from pathlib import Path
 
 from ruamel.yaml import YAML
 
-from llmctl import agent_lint, agent_render, agent_source
+from llmctl.agents import lint as agent_lint
+from llmctl.agents import render as agent_render
+from llmctl.agents import source as agent_source
 
 MCP_SERVERS = ["context7", "github"]
 PLUGIN_ID_BY_SERVER = {

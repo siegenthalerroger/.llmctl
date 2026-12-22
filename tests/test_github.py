@@ -15,7 +15,7 @@ from unittest import mock
 
 import httpx
 
-from llmctl import github as githublib
+from llmctl.core import github as githublib
 
 BASE = "https://api.example.test"
 Handler = Callable[[httpx.Request], httpx.Response]

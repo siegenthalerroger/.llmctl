@@ -50,4 +50,4 @@ The tooling vendors the two Agent Plugins 1.0.0 JSON schemas under
 [agentplugins/agent-plugins-spec](https://github.com/agentplugins/agent-plugins-spec)
 (`schemas/1.0.0/`). They stay under that project's Apache-2.0 licence, not the
 MIT default above; the provenance is recorded in
-[agent_plugin_schema.py](src/llmctl/agent_plugin_schema.py).
+[bundle/schema.py](src/llmctl/bundle/schema.py).

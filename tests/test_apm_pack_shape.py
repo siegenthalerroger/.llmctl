@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import apm_pack_shape
+from llmctl.bundle import shape as apm_pack_shape
 
 from .support import write
 from .test_pack_golden import CANNED_BUNDLE

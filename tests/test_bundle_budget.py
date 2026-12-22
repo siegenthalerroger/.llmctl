@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import bundle_budget
-from llmctl.bundle_budget import Size
+from llmctl.bundle import budget as bundle_budget
+from llmctl.bundle.budget import Size
 
 from .support import write
 

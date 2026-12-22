@@ -21,10 +21,10 @@ from urllib.parse import unquote
 
 import typer
 
-from . import cli_options
-from .errors import WorkspaceError
-from .git import git
-from .markdown_links import _fence_blocks, link_targets
+from .core import cli_options
+from .core.errors import WorkspaceError
+from .core.git import git
+from .core.markdown_links import _fence_blocks, link_targets
 
 __all__ = ["Report", "check", "cli", "slugs"]
 

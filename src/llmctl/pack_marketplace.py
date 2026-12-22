@@ -39,24 +39,10 @@ from typing import NamedTuple
 
 import typer
 
-from . import (
-    apm_pack_shape,
-    catalog,
-    changelog,
-    cli_options,
-    gen_notices,
-    harness_layout,
-    harness_mcp,
-    harness_prompts,
-    install_markers,
-    pi_package,
-    release_notes,
-    workspace,
-)
-from . import versions as versionlib
-from .always_on import always_on_text, write_always_on_instructions
-from .bundle import PLUGINS_DIR, bundle_dir
-from .bundle_fixups import (
+from . import gen_notices, install_markers
+from .bundle import shape as apm_pack_shape
+from .bundle.always_on import always_on_text, write_always_on_instructions
+from .bundle.fixups import (
     apply_display_name,
     apply_plugin_dependencies,
     display_name_of,
@@ -64,8 +50,9 @@ from .bundle_fixups import (
     stamp_version,
     strip_vendor_cruft,
 )
-from .bundle_licenses import add_licenses, bundle_dep_licenses
-from .bundle_plan import (
+from .bundle.licenses import add_licenses, bundle_dep_licenses
+from .bundle.manifest import PLUGINS_DIR, bundle_dir
+from .bundle.plan import (
     apm_output_name,
     bundle_dir_name,
     pack_plan,
@@ -73,9 +60,18 @@ from .bundle_plan import (
     swap_bundle,
     will_pack,
 )
-from .cli_options import Log
-from .errors import LlmctlError
-from .marketplace_tree import (
+from .core import cli_options, workspace
+from .core.cli_options import Log
+from .core.errors import LlmctlError, PackError
+from .core.workspace import Catalogue
+from .harness import layout as harness_layout
+from .harness import mcp as harness_mcp
+from .harness import pi as pi_package
+from .harness import prompts as harness_prompts
+from .pack import catalog
+from .pack.export import export_package, pack_root
+from .pack.install import audit_export, install_reproducibly
+from .pack.marketplace import (
     README_SOURCE,
     catalogue_entries,
     check_readme_plugin_table,
@@ -84,10 +80,10 @@ from .marketplace_tree import (
     read_catalogue,
     sync,
 )
-from .pack_export import export_package, pack_root
-from .pack_install import audit_export, install_reproducibly
-from .pack_run import PackError, run
-from .workspace import Catalogue
+from .pack.run import run
+from .releases import changelog
+from .releases import notes as release_notes
+from .releases import plan as versionlib
 
 
 class PackReport(NamedTuple):

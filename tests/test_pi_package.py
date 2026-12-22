@@ -21,8 +21,10 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from llmctl import always_on, marketplace_tree, pi_package
-from llmctl.errors import LayoutError
+from llmctl.bundle import always_on
+from llmctl.core.errors import LayoutError
+from llmctl.harness import pi as pi_package
+from llmctl.pack import marketplace as marketplace_tree
 
 from .support import ROOT, write
 

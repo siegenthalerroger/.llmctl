@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from llmctl import check_updates as cu
-from llmctl import provenance as prov
+from llmctl.core import provenance as prov
 
 from .support import ROOT, SKILLS, FakeGitHub, block, commit_all, frontmatter, write
 

@@ -19,7 +19,8 @@ from types import ModuleType
 from unittest import mock
 
 from llmctl import install_markers
-from llmctl.errors import LlmctlError
+from llmctl.bundle import always_on
+from llmctl.core.errors import LlmctlError
 
 from .support import ROOT, write
 
@@ -45,7 +46,7 @@ def published(root: Path, *, baseline: str = "2026.12.2", style: str = "Be brief
     """A marketplace tree with the files the doctor reads."""
     catalogue = {"name": MARKET, "plugins": [{"name": "llmctl-baseline", "version": baseline}]}
     write(root, ".claude-plugin/marketplace.json", json.dumps(catalogue))
-    block = install_markers.always_on_block("llmctl-baseline", baseline, style)
+    block = always_on.always_on_block("llmctl-baseline", baseline, style)
     write(root, "ALWAYS_ON_INSTRUCTIONS.md", f"# Always-on\n\n```markdown\n{block}\n```\n")
     role = install_markers.role_file(
         "llmctl-baseline", baseline, "plan", ROLE_TOML, "cp x .codex/agents/"
@@ -92,17 +93,17 @@ def setUpModule() -> None:
 class MarkerAgreementTest(unittest.TestCase):
     def test_hashes_agree_with_the_packer(self) -> None:
         for text in ("a\r\nb  \n\n", "\n\nx", ""):
-            self.assertEqual(doctor.content_hash(text), install_markers.content_hash(text))
+            self.assertEqual(doctor.content_hash(text), always_on.content_hash(text))
 
     def test_a_pasted_block_reads_as_current_until_it_changes(self) -> None:
-        block = install_markers.always_on_block("llmctl-baseline", "1", "Rule one.\nRule two.")
+        block = always_on.always_on_block("llmctl-baseline", "1", "Rule one.\nRule two.")
         (found,) = doctor.check_always_on(f"mine\n\n{block}\n\nmore", None)
         self.assertEqual(found["state"], "current")
         (edited,) = doctor.check_always_on(block.replace("Rule two.", "Rule 2."), None)
         self.assertEqual(edited["state"], "edited")
 
     def test_a_block_cut_short_is_reported(self) -> None:
-        block = install_markers.always_on_block("llmctl-baseline", "1", "Rule.")
+        block = always_on.always_on_block("llmctl-baseline", "1", "Rule.")
         (found,) = doctor.check_always_on(block.rsplit("<!--", 1)[0], None)
         self.assertEqual(found["state"], "end marker missing")
 
@@ -173,7 +174,7 @@ class DoctorTest(_Home):
         self.assertEqual(rows["Pi"], [])
 
     def test_an_outdated_paste_and_role_are_found_and_the_role_updated(self) -> None:
-        old = install_markers.always_on_block("llmctl-baseline", "2026.12.2", "Be brief.")
+        old = always_on.always_on_block("llmctl-baseline", "2026.12.2", "Be brief.")
         write(self.home, ".claude/CLAUDE.md", f"# Mine\n\n{old}\n")
         role = install_markers.role_file("llmctl-baseline", "2026.12.2", "plan", "old = 1\n", "cp")
         path = write(self.cwd, ".codex/agents/plan.toml", role)
@@ -219,7 +220,7 @@ class DoctorTest(_Home):
 
     def test_a_paste_beside_a_delivering_plugin_is_reported_as_doubled(self) -> None:
         self.install_everywhere(codex_hooks=True)
-        block = install_markers.always_on_block("llmctl-baseline", "2026.12.3", "Be briefer.")
+        block = always_on.always_on_block("llmctl-baseline", "2026.12.3", "Be briefer.")
         write(self.home, ".codex/AGENTS.md", block)
         write(self.home, ".claude/CLAUDE.md", block)
         write(self.home, ".copilot/copilot-instructions.md", block)

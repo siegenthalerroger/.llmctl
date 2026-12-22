@@ -15,8 +15,9 @@ from unittest import mock
 
 from rich.console import Console
 
-from llmctl import check, gates
-from llmctl.gates import Context, Gate, Need, Outcome, Runner
+from llmctl import check
+from llmctl.gates import runner as gates
+from llmctl.gates.runner import Context, Gate, Need, Outcome, Runner
 
 from .support import commit_all, write
 

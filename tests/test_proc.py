@@ -1,4 +1,4 @@
-"""Every program the tooling starts goes through `llmctl.proc`.
+"""Every program the tooling starts goes through `llmctl.core.proc`.
 
 One home means one answer to how output is decoded and what a failed command
 returns; a second `subprocess.run` elsewhere is where the two drift apart.
@@ -10,9 +10,10 @@ import ast
 import unittest
 from pathlib import Path
 
-from llmctl import proc
+from llmctl.core import proc
 
-SOURCES = Path(proc.__file__).parent
+SOURCES = Path(proc.__file__).parents[1]
+HOME = "core/proc.py"
 
 
 def imports_subprocess(source: str) -> bool:
@@ -26,11 +27,12 @@ def imports_subprocess(source: str) -> bool:
 class OneHomeForSubprocess(unittest.TestCase):
     def test_only_proc_imports_subprocess(self) -> None:
         offenders = sorted(
-            path.name
-            for path in SOURCES.glob("*.py")
-            if path.name != "proc.py" and imports_subprocess(path.read_text(encoding="utf-8"))
+            path.relative_to(SOURCES).as_posix()
+            for path in SOURCES.rglob("*.py")
+            if path.relative_to(SOURCES).as_posix() != HOME
+            and imports_subprocess(path.read_text(encoding="utf-8"))
         )
-        self.assertEqual(offenders, [], "start the program through llmctl.proc instead")
+        self.assertEqual(offenders, [], "start the program through llmctl.core.proc instead")
 
 
 class RunText(unittest.TestCase):

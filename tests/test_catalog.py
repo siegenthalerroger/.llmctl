@@ -7,7 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import catalog, pack_marketplace
+from llmctl import pack_marketplace
+from llmctl.pack import catalog
 
 from .support import write
 

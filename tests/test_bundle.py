@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import bundle
+from llmctl.bundle import manifest as bundle
 
 from .support import write
 

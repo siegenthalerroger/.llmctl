@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import commits
+from llmctl.core import commits
 
 from .support import commit, commit_all, head, write
 

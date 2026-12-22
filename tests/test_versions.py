@@ -9,21 +9,18 @@ import unittest
 from collections.abc import Sequence
 from pathlib import Path
 
-from llmctl import (
-    agent_render,
-    agent_source,
-    harness_layout,
-    marketplace_tree,
-    pack_export,
-    pack_marketplace,
-    pack_run,
-    release_notes,
-    workspace,
-    yaml_io,
-)
-from llmctl import versions as versionlib
-from llmctl.bundle_inputs import ServerPlugin
-from llmctl.errors import WorkspaceError
+from llmctl import pack_marketplace
+from llmctl.agents import render as agent_render
+from llmctl.agents import source as agent_source
+from llmctl.core import workspace, yaml_io
+from llmctl.core.errors import WorkspaceError
+from llmctl.harness import layout as harness_layout
+from llmctl.harness.inputs import ServerPlugin
+from llmctl.pack import export as pack_export
+from llmctl.pack import marketplace as marketplace_tree
+from llmctl.pack import run as pack_run
+from llmctl.releases import notes as release_notes
+from llmctl.releases import plan as versionlib
 
 from .support import commit_all, write
 

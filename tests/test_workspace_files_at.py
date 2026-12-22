@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import git, workspace
+from llmctl.core import git, workspace
 
 from .support import commit_all, write
 
@@ -47,7 +47,7 @@ class FilesAtTest(unittest.TestCase):
     def test_the_text_is_read_as_utf8_whatever_the_locale(self) -> None:
         self.commit({"a.md": "café\n"})
         script = (
-            "import sys; from llmctl import git; "
+            "import sys; from llmctl.core import git; "
             "sys.stdout.buffer.write(git.files_at(sys.argv[1], 'HEAD', 'a.md')['a.md']"
             ".encode('utf-8'))"
         )
