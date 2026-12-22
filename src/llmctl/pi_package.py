@@ -37,13 +37,9 @@ from typing import Any, Final
 from . import agent_render, changelog, proc
 from .bundle import PLUGINS_DIR, bundle_dir, read_claude_manifest, write_json
 from .cli_options import Log
-from .harness_layout import (
-    AgentTarget,
-    LayoutError,
-    prompt_skill_names,
-    read_agents,
-    write_agent_copies,
-)
+from .errors import LayoutError
+from .harness_agents import AgentTarget, read_agents, write_agent_copies
+from .harness_prompts import prompt_skill_names
 from .versions import version_key
 from .workspace import Catalogue
 

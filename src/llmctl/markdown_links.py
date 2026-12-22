@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
-__all__ = ["link_targets", "relative_targets", "relink"]
+__all__ = ["link_targets", "relative_targets", "relink", "write_relinked_copy"]
 
 # `[text](target)` or `[text](target "title")`: the opening, the target, the rest.
 # A target holding a space is not a link this rewrites.
@@ -133,3 +133,10 @@ def link_targets(text: str) -> Iterator[str]:
             yield match.group(2)
         for match in _REFERENCE_DEFINITION.finditer(segment):
             yield match.group(2)
+
+
+def write_relinked_copy(text: str, *, source_dir: Path, target: Path, rewrites_links: bool) -> None:
+    """Write `text` to `target`, its relative links rewritten when it is Markdown."""
+    if rewrites_links:
+        text = relink(text, source_dir=source_dir, target_dir=target.parent)
+    target.write_text(text, encoding="utf-8", newline="\n")

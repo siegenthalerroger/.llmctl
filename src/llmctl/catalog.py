@@ -23,7 +23,7 @@ from typing import Any
 
 from . import yaml_io
 from .bundle import CLAUDE_MANIFEST, bundle_dir
-from .harness_layout import CODEX_NAMESPACE, COPILOT_NAMESPACE
+from .harness_names import CODEX_NAMESPACE, COPILOT_NAMESPACE
 from .markdown_frontmatter import mapping_of
 
 __all__ = [

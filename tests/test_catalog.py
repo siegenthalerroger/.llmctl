@@ -231,7 +231,7 @@ class PackedDeliveryTest(unittest.TestCase):
         self.assertEqual(rows["MCP server", "local"].harnesses.get("Pi"), "✓")
 
     def test_the_mapping_uses_the_packers_own_name_for_the_skill(self) -> None:
-        """The file stem, as harness_layout.prompt_skill_name names it, never a `name` key."""
+        """The file stem, as harness_prompts.prompt_skill_name names it, never a `name` key."""
         command = self.root / BUNDLE / "commands/go.md"
         command.write_text(md("other", "Goes."), encoding="utf-8")
         self.assertEqual(pack_marketplace.prompt_skills(self.root / BUNDLE), {"go.md": "go"})

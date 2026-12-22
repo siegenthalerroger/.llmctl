@@ -2,7 +2,7 @@
 
 The release planner compares these between a package's last tag and the
 snapshot being released, so it reads them through the same functions the
-packer renders with (`harness_layout.McpServerOwners`, `agent_source`).
+packer renders with (`harness_mcp.McpServerOwners`, `agent_source`).
 """
 
 from __future__ import annotations
@@ -10,9 +10,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import NamedTuple
 
-from . import agent_source, harness_layout, workspace, yaml_io
-from .errors import WorkspaceError
+from . import agent_source, workspace, yaml_io
+from .errors import LayoutError, WorkspaceError
 from .git import files_at
+from .harness_mcp import McpServerOwners
 
 __all__ = ["McpServers", "ServerPlugin", "agent_copies_depend_on_servers", "mcp_servers_at"]
 
@@ -45,10 +46,8 @@ def mcp_servers_at(repo: Path | str, ref: str | None) -> McpServers:
     where = ref or "the worktree"
     try:
         name = workspace.marketplace_name(_catalogue_at(repo, ref))
-        owners = harness_layout.McpServerOwners.from_packages(
-            workspace.packages(repo, ref=ref), name
-        )
-    except (harness_layout.LayoutError, WorkspaceError) as error:
+        owners = McpServerOwners.from_packages(workspace.packages(repo, ref=ref), name)
+    except (LayoutError, WorkspaceError) as error:
         raise WorkspaceError(f"at {where}: {error}") from error
     return frozenset(ServerPlugin(*pair) for pair in owners.plugin_id_by_server.items())
 

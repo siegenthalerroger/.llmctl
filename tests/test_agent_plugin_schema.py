@@ -8,24 +8,24 @@ import unittest
 from pathlib import Path
 
 from llmctl import agent_plugin_schema as aps
-from llmctl import harness_layout as hl
+from llmctl import harness_manifests, harness_mcp, harness_names
 
-PLUGIN = aps.schema_for(hl.AGENT_PLUGINS_SCHEMA)
-MCP = aps.schema_for(hl.AGENT_PLUGINS_MCP_SCHEMA)
+PLUGIN = aps.schema_for(harness_names.AGENT_PLUGINS_SCHEMA)
+MCP = aps.schema_for(harness_names.AGENT_PLUGINS_MCP_SCHEMA)
 
 
 def manifest(**overrides: object) -> dict:
-    return {"$schema": hl.AGENT_PLUGINS_SCHEMA, "name": "llmctl-demo", **overrides}
+    return {"$schema": harness_names.AGENT_PLUGINS_SCHEMA, "name": "llmctl-demo", **overrides}
 
 
 def mcp(servers: dict) -> dict:
-    return {"$schema": hl.AGENT_PLUGINS_MCP_SCHEMA, "mcpServers": servers}
+    return {"$schema": harness_names.AGENT_PLUGINS_MCP_SCHEMA, "mcpServers": servers}
 
 
 class VendoredSchemas(unittest.TestCase):
     def test_each_constant_has_a_vendored_copy(self) -> None:
-        self.assertEqual(PLUGIN["$id"], hl.AGENT_PLUGINS_SCHEMA)
-        self.assertEqual(MCP["$id"], hl.AGENT_PLUGINS_MCP_SCHEMA)
+        self.assertEqual(PLUGIN["$id"], harness_names.AGENT_PLUGINS_SCHEMA)
+        self.assertEqual(MCP["$id"], harness_names.AGENT_PLUGINS_MCP_SCHEMA)
 
     def test_an_unknown_schema_url_is_refused(self) -> None:
         with self.assertRaises(aps.SchemaError):
@@ -45,14 +45,14 @@ class PluginManifest(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as tmp:
             bundle = Path(tmp)
-            hl.write_agent_plugin_manifest(
+            harness_manifests.write_agent_plugin_manifest(
                 bundle, base, category="development", license_expression="MIT"
             )
             self.assertEqual(aps.bundle_problems(bundle), [])
 
     def test_violations_are_reported_with_their_path(self) -> None:
         cases = {
-            "wrong $schema": manifest(**{"$schema": hl.AGENT_PLUGINS_MCP_SCHEMA}),
+            "wrong $schema": manifest(**{"$schema": harness_names.AGENT_PLUGINS_MCP_SCHEMA}),
             "bad name": manifest(name="Llmctl--Demo"),
             "unknown key": manifest(displayName="Demo"),
             "author extra key": manifest(author={"name": "x", "handle": "y"}),
@@ -63,7 +63,7 @@ class PluginManifest(unittest.TestCase):
             with self.subTest(label):
                 self.assertNotEqual(aps.validate(instance, PLUGIN), [])
         self.assertEqual(
-            aps.validate({"$schema": hl.AGENT_PLUGINS_SCHEMA}, PLUGIN),
+            aps.validate({"$schema": harness_names.AGENT_PLUGINS_SCHEMA}, PLUGIN),
             ["$: 'name' is a required property"],
         )
 
@@ -77,7 +77,7 @@ class McpFile(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             bundle = Path(tmp)
             (bundle / ".mcp.json").write_text(json.dumps({"mcpServers": servers}), encoding="utf-8")
-            hl.write_agent_plugin_mcp(bundle)
+            harness_mcp.write_agent_plugin_mcp(bundle)
             self.assertEqual(aps.bundle_problems(bundle), [])
 
     def test_each_server_must_match_exactly_one_transport(self) -> None:

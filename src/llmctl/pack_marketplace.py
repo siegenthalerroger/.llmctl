@@ -46,6 +46,8 @@ from . import (
     cli_options,
     gen_notices,
     harness_layout,
+    harness_mcp,
+    harness_prompts,
     install_markers,
     pi_package,
     release_notes,
@@ -105,7 +107,7 @@ class Packer:
     plugins_dir: Path
     dep_map: dict
     scratch: Path
-    owners: harness_layout.McpServerOwners
+    owners: harness_mcp.McpServerOwners
     log: Callable = print
 
     def pack(self, package: workspace.Package, version: str, category: str) -> Path:
@@ -115,7 +117,24 @@ class Packer:
         there once every bundle of the pack has been built, so a failure leaves the
         marketplace as it was.
         """
-        export = self.scratch / package.directory
+        display_name = self._export(package, version)
+        apm_output = self._apm_pack(package, version)
+        bundle_dir = self._stage(package, apm_output)
+        self._require_expected_shape(package, bundle_dir)
+        self._make_claude_plugin(bundle_dir, package, display_name)
+        carried = self._add_licences(bundle_dir, package, version)
+        self._write_harness_copies(bundle_dir, package, category, carried)
+        return bundle_dir
+
+    def _export_dir(self, package: workspace.Package) -> Path:
+        return self.scratch / package.directory
+
+    def _packed_dir(self, package: workspace.Package) -> Path:
+        return self.scratch / f"{package.directory}.packed"
+
+    def _export(self, package: workspace.Package, version: str) -> str | None:
+        """Export the package's sources to scratch at `version`; return its display name."""
+        export = self._export_dir(package)
         export_package(self.root, package.directory, export)
         stamp_version(export / "apm.yml", version)
         display_name = display_name_of(export / "apm.yml")
@@ -125,8 +144,12 @@ class Packer:
                 f"missing; commit one "
                 "(update.py produces it) before packing"
             )
+        return display_name
 
-        packed = self.scratch / f"{package.directory}.packed"
+    def _apm_pack(self, package: workspace.Package, version: str) -> Path:
+        """Install from the committed lockfile, audit, and `apm pack`; return apm's output."""
+        export = self._export_dir(package)
+        packed = self._packed_dir(package)
         shutil.rmtree(packed, ignore_errors=True)
 
         install_reproducibly(export, package.name)
@@ -137,18 +160,29 @@ class Packer:
         apm_output = packed / apm_output_name(package.name, version)
         if not apm_output.is_dir():
             raise PackError(f"{package.name}: apm pack did not produce {apm_output}")
+        return apm_output
+
+    def _stage(self, package: workspace.Package, apm_output: Path) -> Path:
+        """Move apm's output into the staged bundle folder and drop the pack folder."""
         bundle_dir = staged_bundle_dir(self.scratch, package)
         shutil.rmtree(bundle_dir.parent, ignore_errors=True)
         bundle_dir.parent.mkdir(parents=True)
         shutil.move(str(apm_output), str(bundle_dir))
-        shutil.rmtree(packed, ignore_errors=True)
+        shutil.rmtree(self._packed_dir(package), ignore_errors=True)
+        return bundle_dir
 
+    def _require_expected_shape(self, package: workspace.Package, bundle_dir: Path) -> None:
         if shape := apm_pack_shape.problems(bundle_dir):
             raise PackError(
                 f"{package.name}: apm pack output changed shape ({'; '.join(shape)}); "
                 f"{apm_pack_shape.REMEDY}"
             )
         self.log("       apm pack output: expected shape")
+
+    def _make_claude_plugin(
+        self, bundle_dir: Path, package: workspace.Package, display_name: str | None
+    ) -> None:
+        """Turn apm's layout into a Claude plugin: no vendored cruft, manifest at the root."""
         dropped = strip_vendor_cruft(bundle_dir)
         if dropped:
             paths = ", ".join(dropped)
@@ -157,6 +191,10 @@ class Packer:
             raise PackError(f"{package.name}: packed bundle has no plugin.json")
         apply_display_name(bundle_dir, display_name)
         apply_plugin_dependencies(bundle_dir, package.plugin_dependencies)
+
+    def _add_licences(
+        self, bundle_dir: Path, package: workspace.Package, version: str
+    ) -> list[str]:
         carried = add_licenses(
             self.root,
             bundle_dir,
@@ -165,6 +203,11 @@ class Packer:
             bundle_dep_licenses(bundle_dir, self.dep_map),
         )
         self.log("       licences: {}".format(", ".join(carried)))
+        return carried
+
+    def _write_harness_copies(
+        self, bundle_dir: Path, package: workspace.Package, category: str, carried: list[str]
+    ) -> None:
         harness_layout.write_harness_components(
             bundle_dir,
             category=category,
@@ -173,7 +216,6 @@ class Packer:
             mcp_sources=package.mcp_sources,
             log=self.log,
         )
-        return bundle_dir
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -183,7 +225,7 @@ class PackInputs:
     packages: list[workspace.Package]
     catalogue: Catalogue
     marketplace_name: str
-    owners: harness_layout.McpServerOwners
+    owners: harness_mcp.McpServerOwners
 
 
 def read_pack_inputs(root: Path) -> PackInputs:
@@ -191,8 +233,16 @@ def read_pack_inputs(root: Path) -> PackInputs:
     packages = workspace.packages(root)
     catalogue = read_catalogue(root)
     name = workspace.marketplace_name(catalogue)
-    owners = harness_layout.McpServerOwners.from_packages(packages, name)
+    owners = harness_mcp.McpServerOwners.from_packages(packages, name)
     return PackInputs(packages=packages, catalogue=catalogue, marketplace_name=name, owners=owners)
+
+
+class _Built(NamedTuple):
+    """Which bundles a pack keeps, which it packs, and where the packed ones are staged."""
+
+    packed: list[str]
+    kept: list[str]
+    staged: list[tuple[str, Path]]
 
 
 def pack_all(
@@ -223,19 +273,51 @@ def pack_all(
     root, marketplace, scratch = Path(root), Path(marketplace), Path(scratch)
     inputs = read_pack_inputs(root)
     entries = catalogue_entries(inputs.packages)
+    _check_readme(root, entries)
+    categories = {entry["name"]: entry["category"] for entry in entries}
+    _require_versions(inputs.packages, versions)
+
+    packer = _packer_for(root, marketplace, scratch, inputs, log)
+    marketplace.mkdir(parents=True, exist_ok=True)
+    built = _build_bundles(packer, inputs.packages, versions, repack, categories)
+    # Only now does the live tree change: a bundle that failed above left it as it was.
+    for bundle, staged in built.staged:
+        swap_bundle(staged, packer.plugins_dir / bundle)
+
+    bundles = [bundle_dir_name(name) for name in versions]
+    removed = _emit_marketplace_files(root, marketplace, inputs, entries, versions, bundles, log)
+    _write_bundle_docs(marketplace, bundles, releases, pi_sections)
+    install_markers.write_codex_roles(marketplace, bundles, inputs.marketplace_name)
+    _write_pi_package(marketplace, inputs, bundles, versions, log)
+    run(["apm", "pack"], marketplace)
+    catalog.write(marketplace, bundles, packed_delivery(marketplace, bundles))
+    gen_notices.write(root, marketplace)
+    log(
+        f"[done] {len(built.packed)} bundle(s) packed, {len(built.kept)} kept, both "
+        f"marketplace manifests in {marketplace}"
+    )
+    return PackReport(built.packed, built.kept, removed, versions)
+
+
+def _check_readme(root: Path, entries: list[dict[str, str]]) -> None:
     if (readme := root / README_SOURCE).is_file():
         check_readme_plugin_table(
             readme.read_text(encoding="utf-8"), [entry["name"] for entry in entries]
         )
-    categories = {entry["name"]: entry["category"] for entry in entries}
 
-    missing = {p.name for p in inputs.packages} - set(versions)
+
+def _require_versions(packages: Sequence[workspace.Package], versions: dict[str, str]) -> None:
+    missing = {p.name for p in packages} - set(versions)
     if missing:
         raise PackError("no version for {}".format(", ".join(sorted(missing))))
 
+
+def _packer_for(
+    root: Path, marketplace: Path, scratch: Path, inputs: PackInputs, log: Log
+) -> Packer:
     # Workspace data, not tooling data: a private repo declares its own
     # upstreams, and holds none of this code. Absent means none.
-    packer = Packer(
+    return Packer(
         root=root,
         plugins_dir=marketplace / PLUGINS_DIR,
         dep_map=gen_notices.read_license_map(root / "dependency-licenses.yml"),
@@ -243,32 +325,64 @@ def pack_all(
         owners=inputs.owners,
         log=log,
     )
-    marketplace.mkdir(parents=True, exist_ok=True)
 
-    packed, kept, built = [], [], []
-    for package in inputs.packages:
+
+def _build_bundles(
+    packer: Packer,
+    packages: Sequence[workspace.Package],
+    versions: dict[str, str],
+    repack: set[str],
+    categories: dict[str, str],
+) -> _Built:
+    built = _Built(packed=[], kept=[], staged=[])
+    for package in packages:
         version = versions[package.name]
         bundle = bundle_dir_name(package.name)
         if not will_pack(packer.plugins_dir, package.name, version, repack):
-            kept.append(bundle)
+            built.kept.append(bundle)
             continue
-        log(f"[pack] {package.name} {version}")
-        built.append((bundle, packer.pack(package, version, categories[package.name])))
-        packed.append(bundle)
-    # Only now does the live tree change: a bundle that failed above left it as it was.
-    for bundle, staged in built:
-        swap_bundle(staged, packer.plugins_dir / bundle)
+        packer.log(f"[pack] {package.name} {version}")
+        built.staged.append((bundle, packer.pack(package, version, categories[package.name])))
+        built.packed.append(bundle)
+    return built
 
+
+def _emit_marketplace_files(
+    root: Path,
+    marketplace: Path,
+    inputs: PackInputs,
+    entries: list[dict[str, str]],
+    versions: dict[str, str],
+    bundles: list[str],
+    log: Log,
+) -> list[str]:
+    """Write the catalogue and copied sources, delete the rest; return what was deleted."""
     emit_catalogue(inputs.catalogue, marketplace, entries, versions)
     copy_marketplace_files(root, marketplace)
-    bundles = [bundle_dir_name(name) for name in versions]
     removed = sync(marketplace, set(bundles))
     for entry in removed:
         log(f"[sync] removed {entry}")
+    return removed
+
+
+def _write_bundle_docs(
+    marketplace: Path,
+    bundles: list[str],
+    releases: Sequence[changelog.Entry],
+    pi_sections: Sequence[changelog.PiSection],
+) -> None:
     write_always_on_instructions(marketplace, bundles)
     changelog.write(marketplace, releases)
     changelog.write_pi(marketplace, pi_sections)
-    install_markers.write_codex_roles(marketplace, bundles, inputs.marketplace_name)
+
+
+def _write_pi_package(
+    marketplace: Path,
+    inputs: PackInputs,
+    bundles: list[str],
+    versions: dict[str, str],
+    log: Log,
+) -> None:
     pi_package.write_pi_agents(marketplace, bundles, log=log)
     extensions = pi_package.write_pi_extensions(
         marketplace,
@@ -283,25 +397,20 @@ def pack_all(
         versions=versions,
         extensions=extensions,
     )
-    run(["apm", "pack"], marketplace)
-    catalog.write(marketplace, bundles, packed_delivery(marketplace, bundles))
-    gen_notices.write(root, marketplace)
-    log(
-        f"[done] {len(packed)} bundle(s) packed, {len(kept)} kept, both "
-        f"marketplace manifests in {marketplace}"
-    )
-    return PackReport(packed, kept, removed, versions)
 
 
 def prompt_skills(bundle_dir: Path) -> dict[str, str]:
-    """Each packed command mapped to the skill `harness_layout.write_prompt_skills` wrote
+    """Each packed command mapped to the skill `harness_prompts.write_prompt_skills` wrote
     it as, where that skill is in the bundle; a bundle packed without them maps nothing."""
     commands = bundle_dir / "commands"
     return {
         command.name: name
         for command in sorted(commands.glob("*.md") if commands.is_dir() else [])
         if (
-            bundle_dir / "skills" / (name := harness_layout.prompt_skill_name(command)) / "SKILL.md"
+            bundle_dir
+            / "skills"
+            / (name := harness_prompts.prompt_skill_name(command))
+            / "SKILL.md"
         ).is_file()
     }
 

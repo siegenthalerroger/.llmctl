@@ -31,105 +31,193 @@ class Report(NamedTuple):
     obligated: list[prov.Entry]
 
 
+class _EntryView(NamedTuple):
+    """One provenance entry, with the file it sits in and what the file declares."""
+
+    rel: str
+    record: prov.Record
+    entry: prov.Entry
+
+    @property
+    def fidelity(self) -> str:
+        return prov.effective_fidelity(self.entry)
+
+    @property
+    def upstream(self) -> str:
+        return self.entry.license or ""
+
+    @property
+    def where(self) -> str:
+        return f"{self.entry.kind} -> {self.entry.url}"
+
+
+class _Verdict(NamedTuple):
+    """What one entry rule found. Returning one ends that entry's checks."""
+
+    errors: list[tuple[str, str]]
+    warnings: list[tuple[str, str]]
+
+
+def _malformed(record: prov.Record, rel: str) -> list[tuple[str, str]]:
+    # Each problem already says what it costs: a block, an entry or a field.
+    return [(rel, problem) for problem in record.malformed]
+
+
+def _unknown_declared(record: prov.Record, rel: str) -> list[tuple[str, str]]:
+    declared = record.declared
+    if not declared or declared in prov.KNOWN_LICENSES:
+        return []
+    return [
+        (
+            rel,
+            "declares unknown licence `{}`; known: {}".format(
+                declared, ", ".join(prov.KNOWN_LICENSES)
+            ),
+        )
+    ]
+
+
+def _took_without_fidelity(view: _EntryView) -> _Verdict | None:
+    entry = view.entry
+    if not (entry.kind == prov.BINDING and entry.took and not entry.fidelity):
+        return None
+    # `took` records a borrowing; the binding default says nothing was reproduced.
+    # Nothing in `took` tells an idea from copied wording, so the gate does not
+    # guess: left to the default, reproduced wording would pass obligation-free.
+    return _Verdict(
+        [
+            (
+                view.rel,
+                f"{view.where}: `took` is set but `fidelity` is not - state it: "
+                "`inspiration-only` or `structural-echo` if no wording was copied, "
+                "`partly-derived` or `largely-derived` plus the upstream `license` "
+                "if it was",
+            )
+        ],
+        [],
+    )
+
+
+def _unknown_fidelity(view: _EntryView) -> _Verdict | None:
+    entry = view.entry
+    if not entry.fidelity or entry.fidelity in prov.FIDELITIES:
+        return None
+    return _Verdict(
+        [
+            (
+                view.rel,
+                "{}: unknown fidelity `{}`; allowed: {}".format(
+                    view.where, entry.fidelity, ", ".join(prov.FIDELITIES)
+                ),
+            )
+        ],
+        [],
+    )
+
+
+def _without_obligation(view: _EntryView) -> _Verdict | None:
+    entry = view.entry
+    if prov.OBLIGATION.get(view.fidelity, True):
+        return None
+    # Nothing protected was copied, so no upstream terms attach. A licence
+    # may still be recorded for the notices, but is not required.
+    if entry.license and entry.license not in prov.KNOWN_LICENSES:
+        return _Verdict([], [(view.rel, f"{view.where}: unrecognised licence `{entry.license}`")])
+    return _Verdict([], [])
+
+
+def _missing_upstream(view: _EntryView) -> _Verdict | None:
+    if view.upstream:
+        return None
+    return _Verdict(
+        [
+            (
+                view.rel,
+                f"{view.where}: fidelity `{view.fidelity}` copies expression, so the "
+                "upstream `license:` is required",
+            )
+        ],
+        [],
+    )
+
+
+def _unknown_upstream(view: _EntryView) -> _Verdict | None:
+    if view.upstream in prov.PERMITTED_OUTBOUND:
+        return None
+    return _Verdict([(view.rel, f"{view.where}: unknown upstream licence `{view.upstream}`")], [])
+
+
+def _no_grant(view: _EntryView) -> _Verdict | None:
+    if prov.PERMITTED_OUTBOUND[view.upstream]:
+        return None
+    return _Verdict(
+        [
+            (
+                view.rel,
+                f"{view.where}: upstream is `{view.upstream}` - no grant of rights, so no "
+                "licence can carry it. Reduce the borrowing to a fidelity that "
+                "attaches no terms (inspiration-only or structural-echo), or drop it",
+            )
+        ],
+        [],
+    )
+
+
+def _not_permitted(view: _EntryView) -> _Verdict | None:
+    permitted = prov.PERMITTED_OUTBOUND[view.upstream]
+    effective = view.record.effective
+    if effective in permitted:
+        return None
+    source = " (declared)" if view.record.declared else " (repo default)"
+    return _Verdict(
+        [
+            (
+                view.rel,
+                "{}: upstream `{}` at fidelity `{}` requires this file "
+                "to be one of [{}], but it is `{}`{}".format(
+                    view.where,
+                    view.upstream,
+                    view.fidelity,
+                    ", ".join(permitted),
+                    effective,
+                    source,
+                ),
+            )
+        ],
+        [],
+    )
+
+
+_ENTRY_RULES = (
+    _took_without_fidelity,
+    _unknown_fidelity,
+    _without_obligation,
+    _missing_upstream,
+    _unknown_upstream,
+    _no_grant,
+    _not_permitted,
+)
+
+
+def _entry_verdict(view: _EntryView) -> _Verdict:
+    """The first rule that speaks for an entry decides it; none means it passes."""
+    for rule in _ENTRY_RULES:
+        if (verdict := rule(view)) is not None:
+            return verdict
+    return _Verdict([], [])
+
+
 def check_file(
     record: prov.Record, root: Path
 ) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     """Return (errors, warnings) for one parsed file."""
-    errors, warnings = [], []
     rel = os.path.relpath(record.path, root).replace("\\", "/")
-
-    # Each problem already says what it costs: a block, an entry or a field.
-    errors.extend((rel, problem) for problem in record.malformed)
-
-    declared = record.declared
-    effective = record.effective
-    if declared and declared not in prov.KNOWN_LICENSES:
-        errors.append(
-            (
-                rel,
-                "declares unknown licence `{}`; known: {}".format(
-                    declared, ", ".join(prov.KNOWN_LICENSES)
-                ),
-            )
-        )
-
+    errors = [*_malformed(record, rel), *_unknown_declared(record, rel)]
+    warnings = []
     for entry in record.entries:
-        fidelity = prov.effective_fidelity(entry)
-        where = f"{entry.kind} -> {entry.url}"
-
-        if entry.kind == prov.BINDING and entry.took and not entry.fidelity:
-            # `took` records a borrowing; the binding default says nothing was reproduced.
-            # Nothing in `took` tells an idea from copied wording, so the gate does not
-            # guess: left to the default, reproduced wording would pass obligation-free.
-            errors.append(
-                (
-                    rel,
-                    f"{where}: `took` is set but `fidelity` is not - state it: "
-                    "`inspiration-only` or `structural-echo` if no wording was copied, "
-                    "`partly-derived` or `largely-derived` plus the upstream `license` "
-                    "if it was",
-                )
-            )
-            continue
-
-        if entry.fidelity and entry.fidelity not in prov.FIDELITIES:
-            errors.append(
-                (
-                    rel,
-                    "{}: unknown fidelity `{}`; allowed: {}".format(
-                        where, entry.fidelity, ", ".join(prov.FIDELITIES)
-                    ),
-                )
-            )
-            continue
-
-        if not prov.OBLIGATION.get(fidelity, True):
-            # Nothing protected was copied, so no upstream terms attach. A licence
-            # may still be recorded for the notices, but is not required.
-            if entry.license and entry.license not in prov.KNOWN_LICENSES:
-                warnings.append((rel, f"{where}: unrecognised licence `{entry.license}`"))
-            continue
-
-        upstream = entry.license
-        if not upstream:
-            errors.append(
-                (
-                    rel,
-                    f"{where}: fidelity `{fidelity}` copies expression, so the "
-                    "upstream `license:` is required",
-                )
-            )
-            continue
-        if upstream not in prov.PERMITTED_OUTBOUND:
-            errors.append((rel, f"{where}: unknown upstream licence `{upstream}`"))
-            continue
-
-        permitted = prov.PERMITTED_OUTBOUND[upstream]
-        if not permitted:
-            errors.append(
-                (
-                    rel,
-                    f"{where}: upstream is `{upstream}` - no grant of rights, so no "
-                    "licence can carry it. Reduce the borrowing to a fidelity that "
-                    "attaches no terms (inspiration-only or structural-echo), or drop it",
-                )
-            )
-            continue
-        if effective not in permitted:
-            errors.append(
-                (
-                    rel,
-                    "{}: upstream `{}` at fidelity `{}` requires this file "
-                    "to be one of [{}], but it is `{}`{}".format(
-                        where,
-                        upstream,
-                        fidelity,
-                        ", ".join(permitted),
-                        effective,
-                        " (repo default)" if not declared else " (declared)",
-                    ),
-                )
-            )
+        verdict = _entry_verdict(_EntryView(rel=rel, record=record, entry=entry))
+        errors.extend(verdict.errors)
+        warnings.extend(verdict.warnings)
     return errors, warnings
 
 
