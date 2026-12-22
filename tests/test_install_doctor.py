@@ -76,29 +76,14 @@ def args(home: Path, source: Path, cwd: Path, **extra: object) -> object:
     return type("Args", (), {**parser_defaults, **extra})()
 
 
-HARNESS_CLIS = ("claude", "codex", "copilot", "pi")
-HARNESS_LOCATIONS = ("CODEX_HOME", "CLAUDE_CODE_PLUGIN_CACHE_DIR")
-
-
-def environ_without_harnesses() -> dict[str, str]:
-    """This process's environment as a machine with no harness installed would have it.
-
-    The doctor asks each harness CLI on PATH for its version and reads these
-    variables for where a harness keeps its plugins, so a developer's own
-    installs would otherwise decide what a report built from a scratch home says.
-    """
-    directories = os.environ.get("PATH", "").split(os.pathsep)
-    without_clis = [
-        directory
-        for directory in directories
-        if not any((Path(directory) / cli).exists() for cli in HARNESS_CLIS)
-    ]
-    kept = {name: value for name, value in os.environ.items() if name not in HARNESS_LOCATIONS}
-    return {**kept, "PATH": os.pathsep.join(without_clis)}
-
-
 def setUpModule() -> None:
-    isolation = mock.patch.dict(os.environ, environ_without_harnesses(), clear=True)
+    """Give every test the environment of a machine with no harness installed.
+
+    The doctor asks each harness CLI on PATH for its version and reads CODEX_HOME and
+    CLAUDE_CODE_PLUGIN_CACHE_DIR for where a harness keeps its plugins, so a developer's
+    own installs would otherwise decide what a report built from a scratch home says.
+    """
+    isolation = mock.patch.dict(os.environ, {"PATH": ""}, clear=True)
     isolation.start()
     unittest.addModuleCleanup(isolation.stop)
 

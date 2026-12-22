@@ -36,9 +36,10 @@ class AgentRulesTest(unittest.TestCase):
         # Pi and Codex each lack the level, so the lint reports two errors.
         self.assertEqual(len(errors_for("reasoning-effort: none\n")), 2)
 
-    def test_what_the_lint_warns_about_is_a_gate_warning(self) -> None:
-        errors, warnings = check("disallowedTools: Bash\n")
+    def test_every_warning_the_lint_finds_is_a_gate_warning(self) -> None:
+        errors, warnings = check("disallowedTools: Bash, mcp__github\n")
         self.assertEqual(errors, [])
+        self.assertTrue(any("Pi cannot exclude" in w for w in warnings), warnings)
         self.assertTrue(any("so it keeps Bash" in w for w in warnings), warnings)
 
     def test_frontmatter_the_agent_parser_refuses_is_one_error(self) -> None:
