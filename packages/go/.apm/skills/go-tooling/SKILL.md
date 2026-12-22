@@ -82,7 +82,7 @@ Details in [lint-and-format.md](./references/lint-and-format.md).
 Details in [security-and-supply-chain.md](./references/security-and-supply-chain.md).
 
 - **Gate changes on `go tool govulncheck ./...`** and run it on a schedule too; new advisories appear without code changes.
-- **Run `govulncheck -mode binary` on release artifacts.** Source mode reports only reachable calls; binary mode checks what was shipped. A GoReleaser post-build hook can run it on each binary so a finding stops the release.
+- **Run `go tool govulncheck -mode binary` on release artifacts.** Source mode reports only reachable calls; binary mode checks what was shipped. A GoReleaser post-build hook can run it on each binary so a finding stops the release.
 - **Parse the output when a gate uses `-json` or SARIF.** Those formats exit 0 even when findings exist.
 
 ## 5. Tests

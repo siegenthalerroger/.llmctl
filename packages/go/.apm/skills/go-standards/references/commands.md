@@ -80,7 +80,7 @@ func exitStatus(cmd *exec.Cmd, err error) int {
 	switch {
 	case errors.Is(err, exec.ErrNotFound), errors.Is(err, fs.ErrNotExist):
 		return 127
-	case errors.Is(err, fs.ErrPermission):
+	case errors.Is(err, fs.ErrPermission), errors.Is(err, syscall.ENOEXEC):
 		return 126
 	default:
 		return 125
@@ -95,7 +95,7 @@ func exitStatus(cmd *exec.Cmd, err error) int {
 | ignores SIGTERM | 137, after `WaitDelay` |
 | traps SIGTERM and exits 0 | 0, while `Run` returns `context canceled` |
 | not found, by name or by path | 127 |
-| not executable, or a directory | 126 |
+| not executable, a directory, or an executable file in no runnable format | 126 |
 
 - **`exec.CommandContext` alone sends SIGKILL on cancel,** so a supervisor stopped by SIGTERM kills its child with no chance to clean up. Set `cmd.Cancel` to send SIGTERM, and `cmd.WaitDelay` to how long the child may take before SIGKILL.
 - **Fit `WaitDelay`, plus the supervisor's own flush, inside the platform's grace period:** Kubernetes sends SIGKILL `terminationGracePeriodSeconds` after SIGTERM, 30 s by default ([pod termination](https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/)); [`docker stop`](https://docs.docker.com/reference/cli/docker/container/stop/) waits 10 s for a Linux container.

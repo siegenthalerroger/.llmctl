@@ -17,7 +17,7 @@ metadata:
 
 - Pin it: `go get -tool golang.org/x/vuln/cmd/govulncheck@v1.11.0` and run `go tool govulncheck ./...`. Do not use `@latest`.
 - Source mode (`./...`) reports vulnerabilities whose vulnerable function is reachable from your code. This is the gate on changes.
-- Binary mode (`govulncheck -mode binary ./bin/app`) checks the shipped binary. Run it on release artifacts.
+- Binary mode (`go tool govulncheck -mode binary ./bin/app`) checks the shipped binary. Run it on release artifacts.
 - Exit status is non-zero when findings exist in text mode. With `-json`, `-format sarif` or `-format openvex` it exits 0 regardless, so a gate on those formats must read the output.
 - The Go vulnerability database has no severity labels by design. Do not invent a severity threshold.
 - Run it on a schedule as well as on each change: advisories appear for code that has not changed.

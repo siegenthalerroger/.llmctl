@@ -57,7 +57,7 @@ CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/app ./cmd/app
 - Start the file with `version: 2`. Run `goreleaser check` after every edit; it reports deprecated keys.
 - Deprecated keys to avoid: `archives.format` (use `formats`), `snapshot.name_template` (use `version_template`), `brews` (use `homebrew_casks`), `dockers` (use `dockers_v2`).
 - Stamp `mod_timestamp: "{{ .CommitTimestamp }}"` and `{{ .CommitDate }}` so a rebuild of the same commit is byte-identical.
-- Post-build hooks run for each build target with `{{ .Path }}` set to the absolute binary path. A failing post hook fails the build before any publisher runs (GoReleaser v2.20.6, `internal/pipe/build/build.go`, "post hook failed"). For the vulnerability gate, the hook is `govulncheck -mode binary "{{ .Path }}"`.
+- Post-build hooks run for each build target with `{{ .Path }}` set to the absolute binary path. A failing post hook fails the build before any publisher runs (GoReleaser v2.20.6, `internal/pipe/build/build.go`, "post hook failed"). For the vulnerability gate, the hook is `go tool govulncheck -mode binary "{{ .Path }}"`: a hook runs in GoReleaser's working directory unless it sets `dir`, so set `dir` to the module root when `.goreleaser.yaml` is elsewhere. Bare `govulncheck` needs a separate install, which a clean runner lacks and which can differ from the pinned version.
 - Changelog generation needs the full git history, so the release checkout must not be shallow.
 - The main package must declare the `version`, `commit` and `date` variables that `-X` targets.
 - Pin the GoReleaser version exactly in every workflow that runs it.
