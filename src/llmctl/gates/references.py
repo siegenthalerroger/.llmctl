@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from llmctl.core import pins, workspace
-from llmctl.core.markdown_frontmatter import mapping_of
+from llmctl.core.markdown_frontmatter import keys_of_file
 from llmctl.core.workspace import CROSS_MARKETPLACE, DEPENDENCIES_KEY, declared_dependencies
 
 __all__ = [
@@ -74,7 +74,7 @@ def owned_by(package_dir: Path, lock: Mapping | None) -> Owned:
     for path in (apm / "agents").glob("*.md"):
         stem = path.name.removesuffix(".md").removesuffix(".agent")
         agents.add(stem)
-        title = mapping_of(path.read_text(encoding="utf-8")).get("name")
+        title = keys_of_file(path).get("name")
         if isinstance(title, str) and title.strip():
             titles[title.strip()] = stem
     for dep in (lock or {}).get("dependencies") or []:
@@ -122,12 +122,12 @@ def _steering_files(package_dir: Path) -> Iterable[Path]:
 
 def _soft_for(path: Path, package_dir: Path) -> set[str]:
     """The soft references a file may make: its own, and its skill's for a file inside one."""
-    soft = soft_references(mapping_of(path.read_text(encoding="utf-8")))
+    soft = soft_references(keys_of_file(path))
     skills = package_dir / ".apm" / "skills"
     if path.is_relative_to(skills) and path.name != "SKILL.md":
         owner = skills / path.relative_to(skills).parts[0] / "SKILL.md"
         if owner.is_file():
-            soft |= soft_references(mapping_of(owner.read_text(encoding="utf-8")))
+            soft |= soft_references(keys_of_file(owner))
     return soft
 
 

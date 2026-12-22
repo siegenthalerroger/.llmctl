@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 from llmctl.bundle import fixups as bundle_fixups
+from llmctl.core.errors import LayoutError
 from llmctl.gates import references as refs
 from llmctl.pack import run as pack_run
 
@@ -36,6 +37,11 @@ class ReferencesTest(unittest.TestCase):
 
     def errors(self) -> list[tuple[str, str]]:
         return refs.check(self.root).errors
+
+    def test_a_fence_the_rule_refuses_is_an_error_naming_the_file(self) -> None:
+        write(self.root, "packages/core/.apm/agents/broken.agent.md", "---\nname: Broken\n--- \n")
+        with self.assertRaisesRegex(LayoutError, "broken.agent.md: .*whitespace follows"):
+            refs.check(self.root)
 
     def test_every_form_of_reference_is_found(self) -> None:
         owned = refs.owned_by(self.root / "packages/core", None)
