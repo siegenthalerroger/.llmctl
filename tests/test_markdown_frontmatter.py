@@ -26,6 +26,17 @@ class BodyTest(unittest.TestCase):
 
 
 class MappingTest(unittest.TestCase):
+    def test_whitespace_after_a_fence_is_refused_and_named(self) -> None:
+        cases = {
+            "---  \nname: x\n---\nbody\n": "whitespace follows the opening fence",
+            "---\nname: x\n---\t\nbody\n": "whitespace follows the closing `---` fence",
+        }
+        for text, problem in cases.items():
+            with self.subTest(text=text):
+                found = frontmatter_block(text)
+                self.assertIsNone(found.block)
+                self.assertEqual(found.problems, (problem,))
+
     def test_the_keys_are_read_whatever_the_line_endings(self) -> None:
         for text in ("---\nname: a\n---\nBody\n", "---\r\nname: a\r\n---\r\nBody\r\n"):
             with self.subTest(text=text):
