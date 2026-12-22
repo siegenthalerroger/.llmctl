@@ -8,7 +8,7 @@ do something about one kind of failure catches that kind.
 
 from __future__ import annotations
 
-__all__ = ["LlmctlError", "WorkspaceError"]
+__all__ = ["LayoutError", "LlmctlError", "WorkspaceError"]
 
 
 class LlmctlError(Exception):
@@ -17,3 +17,7 @@ class LlmctlError(Exception):
 
 class WorkspaceError(LlmctlError):
     """Anything a caller should report and exit on, rather than trace back."""
+
+
+class LayoutError(LlmctlError):
+    """A bundle or marketplace that cannot be laid out for some harness."""

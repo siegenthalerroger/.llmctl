@@ -290,72 +290,136 @@ def release(
     # with what gets published.
     plans, skips = versionlib.plan(ws, ref="HEAD", only=only, force=force, version=version)
     versionlib.report(plans, skips)
+    client = _github_client(token)
+    if not plans:
+        _release_nothing(
+            ws,
+            marketplace,
+            only,
+            client,
+            dry_run=dry_run,
+            no_push=no_push,
+            allow_dirty=allow_dirty,
+        )
+        return
 
+    notes = _release_notes(ws, plans, client)
+    every = workspace.packages(ws, ref="HEAD")
+    released = {plan.name for plan in plans}
+    # A package released again now supersedes its unfinished tag: the pack
+    # replaces that bundle, so the marketplace never carries it.
+    stranded = unfinished(ws, marketplace, [p for p in every if p.name not in released])
+    if dry_run:
+        _preview_release(plans, notes, stranded)
+        return
+
+    refuse_dirty(marketplace, allow_dirty)
+    refuse_taken_tags(ws, plans)
+    pack(ws, marketplace, plans, notes)
+    if not _publish_release(ws, marketplace, plans, notes, stranded, no_push=no_push):
+        return
+    if client:
+        _publish_release_pages(ws, every, released, stranded, plans, notes, client)
+    print(f"\nReleased and pushed {len(plans)} package(s).")
+
+
+def _github_client(token: str) -> githublib.GitHub | None:
     client = githublib.GitHub(token) if token else None
     if not client:
         print(
             "[note] no GitHub token; release notes will carry commits only, and "
             "no release page is published"
         )
+    return client
 
-    if not plans:
-        print("\nnothing to release")
-        selected = workspace.select(ws, list(only), ref="HEAD")
-        stranded = unfinished(ws, marketplace, selected)
-        if stranded and dry_run:
-            print("[dry-run] would finish: {}".format(", ".join(stranded)))
-        elif stranded:
-            refuse_dirty(marketplace, allow_dirty)
-            print("[heal] finishing: {}".format(", ".join(stranded)))
-            pack(ws, marketplace, [], {})
-            subject = "chore(release): finish {}".format(", ".join(stranded))
-            if not publish(ws, marketplace, {}, stranded, subject, no_push=no_push):
-                return
-        if client and not (dry_run or no_push):
-            ensure_releases(ws, selected, client)
-        return
 
+def _release_notes(
+    ws: Path, plans: Sequence[versionlib.Plan], client: githublib.GitHub | None
+) -> dict[str, str]:
     owner, repo_name = git.remote_slug(ws) if client else ("", "")
     pulls: dict = {}
-    notes = {
+    return {
         p.name: release_notes.build(p, owner, repo_name, client=client, cache=pulls) for p in plans
     }
 
-    released = {plan.name for plan in plans}
-    every = workspace.packages(ws, ref="HEAD")
-    # A package released again now supersedes its unfinished tag: the pack
-    # replaces that bundle, so the marketplace never carries it.
-    stranded = unfinished(ws, marketplace, [p for p in every if p.name not in released])
 
-    if dry_run:
-        for plan in plans:
-            print(f"\n--- {plan.name}@{plan.next}\n{notes[plan.name]}")
-        if stranded:
-            print("[dry-run] would finish: {}".format(", ".join(stranded)))
-        print("\n[dry-run] no files written")
+def _release_nothing(
+    ws: Path,
+    marketplace: Path,
+    only: Sequence[str],
+    client: githublib.GitHub | None,
+    *,
+    dry_run: bool,
+    no_push: bool,
+    allow_dirty: bool,
+) -> None:
+    """With nothing planned, finish any unfinished marketplace half and its release pages."""
+    print("\nnothing to release")
+    selected = workspace.select(ws, list(only), ref="HEAD")
+    stranded = unfinished(ws, marketplace, selected)
+    if stranded and dry_run:
+        print("[dry-run] would finish: {}".format(", ".join(stranded)))
+    elif stranded and not _finish_stranded(
+        ws, marketplace, stranded, no_push=no_push, allow_dirty=allow_dirty
+    ):
         return
+    if client and not (dry_run or no_push):
+        ensure_releases(ws, selected, client)
 
+
+def _finish_stranded(
+    ws: Path, marketplace: Path, stranded: Sequence[str], *, no_push: bool, allow_dirty: bool
+) -> bool:
+    """Re-pack and push the stranded tags' bundles; False when nothing was pushed."""
     refuse_dirty(marketplace, allow_dirty)
-    refuse_taken_tags(ws, plans)
+    print("[heal] finishing: {}".format(", ".join(stranded)))
+    pack(ws, marketplace, [], {})
+    subject = "chore(release): finish {}".format(", ".join(stranded))
+    return publish(ws, marketplace, {}, stranded, subject, no_push=no_push)
 
-    pack(ws, marketplace, plans, notes)
 
+def _preview_release(
+    plans: Sequence[versionlib.Plan], notes: dict[str, str], stranded: Sequence[str]
+) -> None:
+    for plan in plans:
+        print(f"\n--- {plan.name}@{plan.next}\n{notes[plan.name]}")
+    if stranded:
+        print("[dry-run] would finish: {}".format(", ".join(stranded)))
+    print("\n[dry-run] no files written")
+
+
+def _publish_release(
+    ws: Path,
+    marketplace: Path,
+    plans: Sequence[versionlib.Plan],
+    notes: dict[str, str],
+    stranded: Sequence[str],
+    *,
+    no_push: bool,
+) -> bool:
     summary = ", ".join(f"{p.name} {p.next}" for p in plans)
     fresh = {
         f"{p.name}@{p.next}": versionlib.tag_message(p.name, p.next, notes[p.name]) for p in plans
     }
-    if not publish(ws, marketplace, fresh, stranded, f"chore(release): {summary}", no_push=no_push):
-        return
+    return publish(ws, marketplace, fresh, stranded, f"chore(release): {summary}", no_push=no_push)
 
-    if client:
-        finished = released | {tag.partition("@")[0] for tag in stranded}
-        ensure_releases(
-            ws,
-            [p for p in every if p.name in finished],
-            client,
-            prepared={f"{p.name}@{p.next}": notes[p.name] for p in plans},
-        )
-    print(f"\nReleased and pushed {len(plans)} package(s).")
+
+def _publish_release_pages(
+    ws: Path,
+    every: Sequence[Package],
+    released: set[str],
+    stranded: Sequence[str],
+    plans: Sequence[versionlib.Plan],
+    notes: dict[str, str],
+    client: githublib.GitHub,
+) -> None:
+    finished = released | {tag.partition("@")[0] for tag in stranded}
+    ensure_releases(
+        ws,
+        [p for p in every if p.name in finished],
+        client,
+        prepared={f"{p.name}@{p.next}": notes[p.name] for p in plans},
+    )
 
 
 def publish(

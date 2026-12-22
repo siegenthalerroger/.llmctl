@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from llmctl import always_on, marketplace_tree, pi_package
-from llmctl import harness_layout as hl
+from llmctl.errors import LayoutError
 
 from .support import ROOT, write
 
@@ -180,7 +180,7 @@ class HookTranslationTest(unittest.TestCase):
         return hooks
 
     def refused(self, event: str, group: dict, message: str) -> None:
-        with self.assertRaisesRegex(hl.LayoutError, message):
+        with self.assertRaisesRegex(LayoutError, message):
             self.translate(event, group)
 
     def test_a_command_hook_keeps_its_contract(self) -> None:
@@ -275,7 +275,7 @@ class HookTranslationTest(unittest.TestCase):
 class McpTranslationTest(unittest.TestCase):
     def test_a_command_value_pi_would_run_stops_the_pack(self) -> None:
         servers = {"s": {"type": "http", "url": "https://x", "headers": {"A": "!cat key"}}}
-        with self.assertRaisesRegex(hl.LayoutError, "run as a command"):
+        with self.assertRaisesRegex(LayoutError, "run as a command"):
             pi_package.pi_mcp_servers(servers, bundle="b", log=lambda _: None)
 
     def test_secret_references_pass_through_for_pi_to_expand(self) -> None:
@@ -288,7 +288,7 @@ class McpTranslationTest(unittest.TestCase):
             marketplace = Path(tmp)
             make_bundle(marketplace / "plugins", name="llmctl-a", servers={"my-docs": {"url": "u"}})
             make_bundle(marketplace / "plugins", name="llmctl-b", servers={"my_docs": {"url": "u"}})
-            with self.assertRaisesRegex(hl.LayoutError, "same server"):
+            with self.assertRaisesRegex(LayoutError, "same server"):
                 pi_package.write_pi_extensions(
                     marketplace,
                     ["llmctl-a", "llmctl-b"],

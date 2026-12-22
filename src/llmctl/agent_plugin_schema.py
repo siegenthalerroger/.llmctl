@@ -2,7 +2,7 @@
 
 Offline, from the copies under `schemas/agent-plugins-1.0.0/`, taken unchanged
 from agentplugins/agent-plugins-spec at 60180fb9e381d83ece886cdfd6cc312fb09ed95d
-(`schemas/1.0.0/`, Apache-2.0). Their `$id` is the URL `harness_layout` writes
+(`schemas/1.0.0/`, Apache-2.0). Their `$id` is the URL `harness_names` holds
 into each file's `$schema`, so a layout that moves to another schema version has
 no copy here and fails rather than passing unchecked.
 """
@@ -17,7 +17,7 @@ from typing import Final
 from jsonschema import Draft202012Validator
 
 from .errors import LlmctlError
-from .harness_layout import AGENT_PLUGINS_MCP_SCHEMA, AGENT_PLUGINS_SCHEMA
+from .harness_names import AGENT_PLUGINS_MCP_SCHEMA, AGENT_PLUGINS_SCHEMA
 
 __all__ = ["SchemaError", "bundle_problems", "schema_for", "validate"]
 

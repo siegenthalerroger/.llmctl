@@ -24,7 +24,7 @@ from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
-from llmctl import harness_layout, pack_marketplace, workspace
+from llmctl import harness_mcp, pack_marketplace, workspace
 
 from .support import write
 
@@ -135,7 +135,7 @@ def pack(
         plugins_dir=tmp / "marketplace" / "plugins",
         dep_map=pack_marketplace.gen_notices.read_license_map(tmp / "ws/dependency-licenses.yml"),
         scratch=tmp / "scratch",
-        owners=harness_layout.McpServerOwners({}),
+        owners=harness_mcp.McpServerOwners({}),
         log=logged.append,
     )
     with (

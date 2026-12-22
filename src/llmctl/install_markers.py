@@ -22,7 +22,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from .bundle import bundle_dir, bundle_identity
-from .harness_layout import CODEX_NAMESPACE, LayoutError
+from .errors import LayoutError
+from .harness_names import CODEX_NAMESPACE
 
 __all__ = [
     "ALWAYS_ON_TAG",

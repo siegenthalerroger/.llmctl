@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import shutil
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
+from typing import NamedTuple
 
 import typer
 
@@ -248,6 +250,117 @@ def report_bundle_sizes(ctx: Context, plugins: Path) -> list[str]:
     return over
 
 
+class _Checked(NamedTuple):
+    """One pack check's result: the Outcome that ends the gate, or what a pass adds."""
+
+    failure: Outcome | None = None
+    note: str | None = None
+    warnings: tuple[str, ...] = ()
+
+
+def _check_versions(marketplace: Path) -> _Checked:
+    payload = pack_run.pack_json(["--dry-run", "--offline", "--check-versions"], marketplace)
+    if payload.get("ok", False):
+        return _Checked()
+    misaligned = [
+        p for p in (payload.get("version_alignment") or {}).get("packages", []) if not p.get("ok")
+    ]
+    detail = "; ".join(
+        "{}: {}".format(p["path"], p.get("reason")) for p in misaligned
+    ) or "; ".join(str(e) for e in payload.get("errors") or [])
+    return _Checked(
+        failure=fail(
+            f"apm pack --check-versions rejected the marketplace: {detail[:250]}",
+            errors=payload.get("errors"),
+        )
+    )
+
+
+def _check_bundles(marketplace: Path, package_count: int) -> _Checked:
+    bundles = sorted((marketplace / PLUGINS_DIR).iterdir())
+    # Offline, so each bundle's Agent Plugins files are held to their schema
+    # wherever the gate runs, with or without a harness CLI.
+    bad = [
+        f"{bundle.name}: Agent Plugins {problem}"
+        for bundle in bundles
+        for problem in agent_plugin_schema.bundle_problems(bundle)
+    ]
+    if shutil.which("claude"):
+        for bundle in bundles:
+            # --strict: a field the runtime tolerates but does not read is
+            # still a bundle that says something no harness acts on.
+            got = proc.run_text(["claude", "plugin", "validate", "--strict", "."], bundle)
+            if got.returncode != 0:
+                detail = (got.stderr or got.stdout).strip()[:90]
+                bad.append(f"{bundle.name}: claude plugin validate: {detail}")
+        note = f"{package_count} bundle(s) validated by schema and claude CLI"
+    else:
+        note = f"{package_count} bundle(s) validated by schema; claude CLI absent, not run"
+    if bad:
+        return _Checked(
+            failure=fail("bundle validation: {}".format("; ".join(bad))[:300], errors=bad)
+        )
+    return _Checked(note=note)
+
+
+def _check_pi_delivery(marketplace: Path, scratch: Path) -> _Checked:
+    if not (node := pi_package.node_command()):
+        return _Checked(note="no Node 22.6 or later; Pi delivery not checked")
+    # What a Pi session gets from each plugin's generated extension, with
+    # the plugin's real SessionStart hooks run: every always-on text once.
+    problems = []
+    for bundle in sorted((marketplace / PLUGINS_DIR).iterdir()):
+        name = read_claude_manifest(bundle)["name"]
+        problems += pi_package.check_delivery(
+            marketplace,
+            name,
+            expected=always_on.pi_delivery_expected(bundle),
+            node=node,
+            scratch=scratch,
+        )
+    if problems:
+        return _Checked(
+            failure=fail("Pi delivery: {}".format("; ".join(problems))[:300], errors=problems)
+        )
+    return _Checked(note="Pi delivery checked")
+
+
+def _check_sizes(ctx: Context, marketplace: Path) -> _Checked:
+    over = report_bundle_sizes(ctx, marketplace / PLUGINS_DIR)
+    return _Checked(
+        note=f"{len(over)} row(s) over the skill-discovery target", warnings=tuple(over)
+    )
+
+
+def _check_notices(marketplace: Path) -> _Checked:
+    text = (marketplace / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
+    missing = gen_notices.unrecorded(text)
+    if not missing:
+        return _Checked()
+    return _Checked(
+        failure=fail(
+            "no licence or copyright holder recorded in dependency-licenses.yml for {}".format(
+                ", ".join(missing)
+            )
+        )
+    )
+
+
+def _pack_checks(
+    ctx: Context, marketplace: Path, scratch: Path, package_count: int
+) -> Iterator[_Checked]:
+    """Each check of the packed marketplace, run as the caller asks for it.
+
+    Lazy on purpose: a caller that stops at the first failure leaves the later
+    checks, and their output, undone.
+    """
+    yield _check_versions(marketplace)
+    yield _check_bundles(marketplace, package_count)
+    yield _check_pi_delivery(marketplace, scratch)
+    yield _check_sizes(ctx, marketplace)
+    yield _check_notices(marketplace)
+
+
 def gate_pack(ctx: Context) -> Outcome:
     """Does every package still pack into a marketplace a host would accept?"""
     packages = workspace.packages(ctx.repo)
@@ -255,6 +368,7 @@ def gate_pack(ctx: Context) -> Outcome:
     # pack_all packs every package afresh, and Packer.pack refuses an apm pack
     # output that is not apm_pack_shape's, so reaching the notes means it held.
     notes = ["raw apm pack output has the expected shape"]
+    warnings: list[str] = []
     with tempfile.TemporaryDirectory(prefix="llmctl-check-") as tmp:
         marketplace = Path(tmp) / "marketplace"
         try:
@@ -270,77 +384,16 @@ def gate_pack(ctx: Context) -> Outcome:
         except LlmctlError as exc:
             return fail(str(exc).strip().split("\n")[0][:300], error=str(exc))
 
-        payload = pack_run.pack_json(["--dry-run", "--offline", "--check-versions"], marketplace)
-        if not payload.get("ok", False):
-            misaligned = [
-                p
-                for p in (payload.get("version_alignment") or {}).get("packages", [])
-                if not p.get("ok")
-            ]
-            detail = "; ".join(
-                "{}: {}".format(p["path"], p.get("reason")) for p in misaligned
-            ) or "; ".join(str(e) for e in payload.get("errors") or [])
-            return fail(
-                f"apm pack --check-versions rejected the marketplace: {detail[:250]}",
-                errors=payload.get("errors"),
-            )
-
-        bundles = sorted((marketplace / PLUGINS_DIR).iterdir())
-        # Offline, so each bundle's Agent Plugins files are held to their schema
-        # wherever the gate runs, with or without a harness CLI.
-        bad = [
-            f"{bundle.name}: Agent Plugins {problem}"
-            for bundle in bundles
-            for problem in agent_plugin_schema.bundle_problems(bundle)
-        ]
-        if shutil.which("claude"):
-            for bundle in bundles:
-                # --strict: a field the runtime tolerates but does not read is
-                # still a bundle that says something no harness acts on.
-                got = proc.run_text(["claude", "plugin", "validate", "--strict", "."], bundle)
-                if got.returncode != 0:
-                    detail = (got.stderr or got.stdout).strip()[:90]
-                    bad.append(f"{bundle.name}: claude plugin validate: {detail}")
-            notes.append(f"{len(packages)} bundle(s) validated by schema and claude CLI")
-        else:
-            notes.append(
-                f"{len(packages)} bundle(s) validated by schema; claude CLI absent, not run"
-            )
-        if bad:
-            return fail("bundle validation: {}".format("; ".join(bad))[:300], errors=bad)
-
-        # What a Pi session gets from each plugin's generated extension, with
-        # the plugin's real SessionStart hooks run: every always-on text once.
-        if node := pi_package.node_command():
-            problems = []
-            for bundle in sorted((marketplace / PLUGINS_DIR).iterdir()):
-                name = read_claude_manifest(bundle)["name"]
-                problems += pi_package.check_delivery(
-                    marketplace,
-                    name,
-                    expected=always_on.pi_delivery_expected(bundle),
-                    node=node,
-                    scratch=Path(tmp),
-                )
-            if problems:
-                return fail("Pi delivery: {}".format("; ".join(problems))[:300], errors=problems)
-            notes.append("Pi delivery checked")
-        else:
-            notes.append("no Node 22.6 or later; Pi delivery not checked")
-
-        over = report_bundle_sizes(ctx, marketplace / PLUGINS_DIR)
-        notes.append(f"{len(over)} row(s) over the skill-discovery target")
-
-        text = (marketplace / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
-        missing = gen_notices.unrecorded(text)
-        if missing:
-            return fail(
-                "no licence or copyright holder recorded in dependency-licenses.yml for {}".format(
-                    ", ".join(missing)
-                )
-            )
+        for checked in _pack_checks(ctx, marketplace, Path(tmp), len(packages)):
+            if checked.failure is not None:
+                return checked.failure
+            if checked.note is not None:
+                notes.append(checked.note)
+            warnings.extend(checked.warnings)
     detail = "; ".join(notes)
-    return ok(f"{len(packages)} package(s) packed from their lockfiles; {detail}", warnings=over)
+    return ok(
+        f"{len(packages)} package(s) packed from their lockfiles; {detail}", warnings=warnings
+    )
 
 
 GATES = [

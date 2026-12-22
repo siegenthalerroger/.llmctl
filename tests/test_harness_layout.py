@@ -10,9 +10,21 @@ from pathlib import Path
 
 from ruamel.yaml import YAML
 
-from llmctl import harness_layout as hl
-from llmctl import marketplace_tree, pi_package, workspace
+from llmctl import (
+    harness_agents,
+    harness_copilot,
+    harness_layout,
+    harness_lsp,
+    harness_manifests,
+    harness_mcp,
+    harness_names,
+    harness_prompts,
+    marketplace_tree,
+    pi_package,
+    workspace,
+)
 from llmctl.bundle import read_claude_manifest
+from llmctl.errors import LayoutError
 
 from .support import write
 
@@ -56,7 +68,9 @@ skills: ['x']
 Load [x](../skills/x/SKILL.md) first, then act on `$ARGUMENTS`.
 """
 
-OWNERS = hl.McpServerOwners({"context7": "llmctl-demo@market", "github": "llmctl-demo@market"})
+OWNERS = harness_mcp.McpServerOwners(
+    {"context7": "llmctl-demo@market", "github": "llmctl-demo@market"}
+)
 
 AGENT_PLUGIN_KEYS = {
     "$schema",
@@ -97,8 +111,8 @@ class BundleTest(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.logged: list[str] = []
 
-    def lay_out(self, out: Path, owners: hl.McpServerOwners = OWNERS) -> None:
-        hl.write_harness_components(
+    def lay_out(self, out: Path, owners: harness_mcp.McpServerOwners = OWNERS) -> None:
+        harness_layout.write_harness_components(
             out,
             category="Productivity",
             license_expression="Apache-2.0 AND MIT",
@@ -115,7 +129,7 @@ class BundleTest(unittest.TestCase):
         out = self.pack()
         manifest = load(out / "plugin.json")
         self.assertLessEqual(set(manifest), AGENT_PLUGIN_KEYS)
-        self.assertEqual(manifest["$schema"], hl.AGENT_PLUGINS_SCHEMA)
+        self.assertEqual(manifest["$schema"], harness_names.AGENT_PLUGINS_SCHEMA)
         self.assertEqual(manifest["name"], CLAUDE_MANIFEST["name"])
         self.assertEqual(manifest["version"], CLAUDE_MANIFEST["version"])
         # The expression passed in (what add_licenses writes to apm.yml), not the Claude
@@ -139,7 +153,7 @@ class BundleTest(unittest.TestCase):
     def test_mcp_json_uses_the_agent_plugins_transports(self) -> None:
         out = self.pack()
         mcp = load(out / "mcp.json")
-        self.assertEqual(mcp["$schema"], hl.AGENT_PLUGINS_MCP_SCHEMA)
+        self.assertEqual(mcp["$schema"], harness_names.AGENT_PLUGINS_MCP_SCHEMA)
         self.assertEqual(
             mcp["mcpServers"],
             {
@@ -152,7 +166,7 @@ class BundleTest(unittest.TestCase):
 
     def test_a_header_secret_stops_the_pack(self) -> None:
         servers = {"api": {"type": "http", "url": "https://x/mcp", "headers": {"A": "${TOKEN}"}}}
-        with self.assertRaises(hl.LayoutError):
+        with self.assertRaises(LayoutError):
             self.pack(servers)
 
     def test_a_server_without_its_command_or_url_stops_the_pack(self) -> None:
@@ -161,12 +175,12 @@ class BundleTest(unittest.TestCase):
             "url": {"type": "http"},
         }
         for key, config in cases.items():
-            with self.subTest(key), self.assertRaisesRegex(hl.LayoutError, f"has no `{key}`"):
-                hl.agent_plugin_server("api", config)
+            with self.subTest(key), self.assertRaisesRegex(LayoutError, f"has no `{key}`"):
+                harness_mcp.agent_plugin_server("api", config)
 
     def test_copilot_components_live_under_its_namespace(self) -> None:
         out = self.pack()
-        copilot = out / hl.COPILOT_NAMESPACE
+        copilot = out / harness_names.COPILOT_NAMESPACE
         agent = (copilot / "agents" / "explore.agent.md").read_text(encoding="utf-8")
         meta = YAML(typ="safe").load(agent.split("---\n")[1])
         self.assertEqual(meta["model"], ["claude-haiku-4.5"])
@@ -182,7 +196,9 @@ class BundleTest(unittest.TestCase):
     def test_codex_roles_wait_in_the_codex_namespace(self) -> None:
         out = self.pack()
         role = tomllib.loads(
-            (out / hl.CODEX_NAMESPACE / "agents" / "explore.toml").read_text(encoding="utf-8")
+            (out / harness_names.CODEX_NAMESPACE / "agents" / "explore.toml").read_text(
+                encoding="utf-8"
+            )
         )
         self.assertEqual(role["name"], "explore")
         self.assertNotIn("sandbox_mode", role)
@@ -229,16 +245,16 @@ class BundleTest(unittest.TestCase):
         out = bundle(self.root)
         denier = AGENT.replace("Edit, Write, NotebookEdit", "mcp__github__create_issue")
         write(out, "agents/denier.agent.md", denier)
-        agents = hl.read_agents(out / "agents")
-        hl.rewrite_claude_agent_tool_names(agents, OWNERS, log=self.logged.append)
-        hl.write_copilot_agents(out, agents, OWNERS, log=self.logged.append)
-        before = (out / hl.COPILOT_NAMESPACE / "agents" / "denier.agent.md").read_text(
+        agents = harness_agents.read_agents(out / "agents")
+        harness_agents.rewrite_claude_agent_tool_names(agents, OWNERS, log=self.logged.append)
+        harness_agents.write_copilot_agents(out, agents, OWNERS, log=self.logged.append)
+        before = (out / harness_names.COPILOT_NAMESPACE / "agents" / "denier.agent.md").read_text(
             encoding="utf-8"
         )
         fresh = bundle(self.root / "fresh")
         write(fresh, "agents/denier.agent.md", denier)
         self.lay_out(fresh)
-        after = (fresh / hl.COPILOT_NAMESPACE / "agents" / "denier.agent.md").read_text(
+        after = (fresh / harness_names.COPILOT_NAMESPACE / "agents" / "denier.agent.md").read_text(
             encoding="utf-8"
         )
         self.assertEqual(before, after)
@@ -247,7 +263,7 @@ class BundleTest(unittest.TestCase):
         out = bundle(self.root)
         write(out, "agents/explore.md", AGENT)
         with self.assertRaisesRegex(
-            hl.LayoutError, "explore.agent.md and explore.md are both agent 'explore'"
+            LayoutError, "explore.agent.md and explore.md are both agent 'explore'"
         ):
             self.lay_out(out)
 
@@ -259,8 +275,8 @@ class BundleTest(unittest.TestCase):
     def test_an_unrenderable_agent_names_its_bundle_and_file(self) -> None:
         out = bundle(self.root)
         write(out, "agents/bad.agent.md", "---\nname: B\ndescription: d\ntools: [read]\n---\n")
-        with self.assertRaises(hl.LayoutError) as caught:
-            self.lay_out(out, hl.McpServerOwners({}))
+        with self.assertRaises(LayoutError) as caught:
+            self.lay_out(out, harness_mcp.McpServerOwners({}))
         self.assertIn(f"{out.name}: bad.agent.md", str(caught.exception))
 
 
@@ -284,13 +300,13 @@ class LanguageServerTest(unittest.TestCase):
 
     def test_claude_reads_the_servers_inline_and_the_root_file_goes(self) -> None:
         out = self.apm_bundle(LSP_SERVERS)
-        hl.write_lsp_servers(out)
+        harness_lsp.write_lsp_servers(out)
         self.assertFalse((out / ".lsp.json").exists())
         self.assertEqual(load(out / ".claude-plugin" / "plugin.json")["lspServers"], LSP_SERVERS)
 
     def test_copilot_gets_its_own_shape_under_its_namespace(self) -> None:
         out = self.apm_bundle(LSP_SERVERS)
-        hl.write_lsp_servers(out)
+        harness_lsp.write_lsp_servers(out)
         self.assertEqual(
             load(out / "com.github.copilot" / "lsp.json"),
             {
@@ -306,22 +322,22 @@ class LanguageServerTest(unittest.TestCase):
 
     def test_a_bundle_without_servers_gets_no_lsp_files(self) -> None:
         out = bundle(self.root)
-        hl.write_lsp_servers(out)
+        harness_lsp.write_lsp_servers(out)
         self.assertFalse((out / "com.github.copilot" / "lsp.json").exists())
         self.assertNotIn("lspServers", load(out / ".claude-plugin" / "plugin.json"))
 
     def test_a_server_without_its_command_stops_the_pack(self) -> None:
         out = self.apm_bundle({"ty": {"extensionToLanguage": {".py": "python"}}})
-        with self.assertRaisesRegex(hl.LayoutError, "language server 'ty' has no `command`"):
-            hl.write_lsp_servers(out)
+        with self.assertRaisesRegex(LayoutError, "language server 'ty' has no `command`"):
+            harness_lsp.write_lsp_servers(out)
 
     def test_a_manifest_that_already_declares_servers_stops_the_pack(self) -> None:
         out = self.apm_bundle(LSP_SERVERS)
         manifest = load(out / ".claude-plugin" / "plugin.json")
         manifest["lspServers"] = {}
         write(out, ".claude-plugin/plugin.json", json.dumps(manifest))
-        with self.assertRaisesRegex(hl.LayoutError, "already declares lspServers"):
-            hl.write_lsp_servers(out)
+        with self.assertRaisesRegex(LayoutError, "already declares lspServers"):
+            harness_lsp.write_lsp_servers(out)
 
 
 class PromptSkillTest(unittest.TestCase):
@@ -331,7 +347,7 @@ class PromptSkillTest(unittest.TestCase):
 
     def write_skills(self) -> Path:
         out = bundle(self.root)
-        hl.write_prompt_skills(out, log=self.logged.append)
+        harness_prompts.write_prompt_skills(out, log=self.logged.append)
         return out
 
     def test_a_prompt_becomes_a_user_invoked_skill(self) -> None:
@@ -371,37 +387,37 @@ class PromptSkillTest(unittest.TestCase):
     def test_a_prompt_named_like_a_skill_stops_the_pack(self) -> None:
         out = bundle(self.root)
         write(out, "skills/reflect/SKILL.md", "---\nname: reflect\ndescription: R.\n---\n")
-        with self.assertRaisesRegex(hl.LayoutError, "prompt 'reflect' and skill 'reflect'"):
-            hl.write_prompt_skills(out)
+        with self.assertRaisesRegex(LayoutError, "prompt 'reflect' and skill 'reflect'"):
+            harness_prompts.write_prompt_skills(out)
 
     def test_the_file_stem_names_the_skill_whatever_the_frontmatter_says(self) -> None:
         out = bundle(self.root)
         write(out, "commands/plan-trip.md", COMMAND.replace('name: "reflect"', 'name: "trip"'))
-        hl.write_prompt_skills(out, log=lambda *_: None)
+        harness_prompts.write_prompt_skills(out, log=lambda *_: None)
         text = (out / "skills" / "plan-trip" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("name: plan-trip\n", text)
         self.assertFalse((out / "skills" / "trip").exists())
-        self.assertEqual(hl.prompt_skill_names(out), ["plan-trip", "reflect"])
+        self.assertEqual(harness_prompts.prompt_skill_names(out), ["plan-trip", "reflect"])
 
     def test_a_file_stem_that_is_no_skill_name_stops_the_pack(self) -> None:
-        with self.assertRaisesRegex(hl.LayoutError, "not a valid skill name"):
-            hl.prompt_skill_name(Path("Plan_Trip.md"))
+        with self.assertRaisesRegex(LayoutError, "not a valid skill name"):
+            harness_prompts.prompt_skill_name(Path("Plan_Trip.md"))
 
     def test_the_stem_is_what_clashes_with_a_skill(self) -> None:
         out = bundle(self.root)
         write(out, "commands/x.md", COMMAND)  # frontmatter says "reflect", the file says "x"
-        with self.assertRaisesRegex(hl.LayoutError, "prompt 'x' and skill 'x'"):
-            hl.write_prompt_skills(out)
+        with self.assertRaisesRegex(LayoutError, "prompt 'x' and skill 'x'"):
+            harness_prompts.write_prompt_skills(out)
 
     def test_a_prompt_without_a_description_stops_the_pack(self) -> None:
-        with self.assertRaisesRegex(hl.LayoutError, "no description"):
-            hl.render_prompt_skill({"name": "x"}, "Body.\n", name="x")
+        with self.assertRaisesRegex(LayoutError, "no description"):
+            harness_prompts.render_prompt_skill({"name": "x"}, "Body.\n", name="x")
 
     def test_no_commands_writes_no_skills(self) -> None:
         out = bundle(self.root)
         (out / "commands" / "reflect.md").unlink()
         (out / "commands").rmdir()
-        hl.write_prompt_skills(out)
+        harness_prompts.write_prompt_skills(out)
         self.assertEqual(sorted(p.name for p in (out / "skills").iterdir()), ["x"])
 
 
@@ -420,7 +436,7 @@ class ClaudeMcpSecretsTest(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
     def test_a_header_secret_becomes_a_sensitive_option(self) -> None:
-        options, servers = hl.claude_mcp_user_config(
+        options, servers = harness_mcp.claude_mcp_user_config(
             {"context7": PACKED_CONTEXT7}, [CONTEXT7_SOURCE]
         )
         self.assertEqual(
@@ -438,18 +454,18 @@ class ClaudeMcpSecretsTest(unittest.TestCase):
 
     def test_an_env_secret_keeps_its_surrounding_text(self) -> None:
         source = {"name": "api", "command": "x", "env": {"AUTH": "Bearer ${env:API_TOKEN}"}}
-        _, servers = hl.claude_mcp_user_config({"api": {"command": "x"}}, [source])
+        _, servers = harness_mcp.claude_mcp_user_config({"api": {"command": "x"}}, [source])
         self.assertEqual(servers["api"]["env"], {"AUTH": "Bearer ${user_config.api_token}"})
 
     def test_a_server_without_secrets_is_left_to_mcp_json(self) -> None:
         source = {"name": "github", "command": "gh", "args": ["mcp"]}
         self.assertEqual(
-            hl.claude_mcp_user_config({"github": {"command": "gh"}}, [source]), ({}, {})
+            harness_mcp.claude_mcp_user_config({"github": {"command": "gh"}}, [source]), ({}, {})
         )
 
     def test_the_claude_manifest_carries_them_and_mcp_json_stays_clean(self) -> None:
         out = bundle(self.root, {"context7": PACKED_CONTEXT7})
-        hl.write_harness_components(
+        harness_layout.write_harness_components(
             out,
             category="Productivity",
             license_expression="MIT",
@@ -491,12 +507,12 @@ class McpServerOwnersTest(unittest.TestCase):
     )
 
     def test_servers_come_from_every_package(self) -> None:
-        owners = hl.McpServerOwners.from_packages(self.PACKAGES, "market")
+        owners = harness_mcp.McpServerOwners.from_packages(self.PACKAGES, "market")
         self.assertEqual(owners.server_names, ("alpha", "zeta"))
 
     def test_each_server_maps_to_the_plugin_that_declares_it(self) -> None:
         self.assertEqual(
-            hl.McpServerOwners.from_packages(self.PACKAGES, "market").plugin_id_by_server,
+            harness_mcp.McpServerOwners.from_packages(self.PACKAGES, "market").plugin_id_by_server,
             {"alpha": "llmctl-b@market", "zeta": "llmctl-a@market"},
         )
 
@@ -508,9 +524,9 @@ class McpServerOwnersTest(unittest.TestCase):
             manifest={"dependencies": {"mcp": ["zeta"]}},
         )
         with self.assertRaisesRegex(
-            hl.LayoutError, "'zeta' is declared by both llmctl-a and llmctl-d"
+            LayoutError, "'zeta' is declared by both llmctl-a and llmctl-d"
         ):
-            hl.McpServerOwners.from_packages((*self.PACKAGES, second_owner), "market")
+            harness_mcp.McpServerOwners.from_packages((*self.PACKAGES, second_owner), "market")
 
     def test_a_server_named_like_a_claude_plugin_server_stops_the_pack(self) -> None:
         for name in ("plugin", "plugin_docs"):
@@ -520,8 +536,8 @@ class McpServerOwnersTest(unittest.TestCase):
                 name="llmctl-d",
                 manifest={"dependencies": {"mcp": [name]}},
             )
-            with self.subTest(name), self.assertRaisesRegex(hl.LayoutError, "rename it"):
-                hl.McpServerOwners.from_packages((package,), "market")
+            with self.subTest(name), self.assertRaisesRegex(LayoutError, "rename it"):
+                harness_mcp.McpServerOwners.from_packages((package,), "market")
 
 
 CLAUDE_HOOKS = {
@@ -551,7 +567,7 @@ class CopilotHooksTest(unittest.TestCase):
 
     def test_claude_hooks_become_copilot_hooks(self) -> None:
         self.assertEqual(
-            hl.copilot_hooks(CLAUDE_HOOKS),
+            harness_copilot.copilot_hooks(CLAUDE_HOOKS),
             {
                 "version": 1,
                 "hooks": {
@@ -584,66 +600,72 @@ class CopilotHooksTest(unittest.TestCase):
                 ]
             }
         }
-        (entry,) = hl.copilot_hooks(guard)["hooks"]["PreToolUse"]
+        (entry,) = harness_copilot.copilot_hooks(guard)["hooks"]["PreToolUse"]
         self.assertEqual(entry, {"type": "command", "bash": "g", "matcher": "Bash"})
 
     def test_no_hooks_key_writes_no_copilot_hooks(self) -> None:
         out = bundle(self.root)
-        hl.write_copilot_hooks(out, read_claude_manifest(out))
-        self.assertFalse((out / hl.COPILOT_NAMESPACE / "hooks").exists())
+        harness_copilot.write_copilot_hooks(out, read_claude_manifest(out))
+        self.assertFalse((out / harness_names.COPILOT_NAMESPACE / "hooks").exists())
 
     def test_a_missing_hooks_file_stops_the_pack(self) -> None:
         out = bundle(self.root)
         self.declare_hooks(out)
-        with self.assertRaises(hl.LayoutError):
-            hl.write_copilot_hooks(out, read_claude_manifest(out))
+        with self.assertRaises(LayoutError):
+            harness_copilot.write_copilot_hooks(out, read_claude_manifest(out))
 
     def test_the_manifest_hooks_file_is_written_for_copilot(self) -> None:
         out = bundle(self.root)
         self.declare_hooks(out)
         write(out, "hooks.json", json.dumps(CLAUDE_HOOKS))
-        hl.write_copilot_hooks(out, read_claude_manifest(out))
-        written = load(out / hl.COPILOT_NAMESPACE / "hooks" / "hooks.json")
-        self.assertEqual(written, hl.copilot_hooks(CLAUDE_HOOKS))
+        harness_copilot.write_copilot_hooks(out, read_claude_manifest(out))
+        written = load(out / harness_names.COPILOT_NAMESPACE / "hooks" / "hooks.json")
+        self.assertEqual(written, harness_copilot.copilot_hooks(CLAUDE_HOOKS))
 
     def test_a_hook_copilot_cannot_run_stops_the_pack(self) -> None:
         prompt = {"hooks": {"Stop": [{"hooks": [{"type": "prompt", "prompt": "x"}]}]}}
-        with self.assertRaises(hl.LayoutError):
-            hl.copilot_hooks(prompt)
+        with self.assertRaises(LayoutError):
+            harness_copilot.copilot_hooks(prompt)
 
     def test_a_command_hook_without_a_command_stops_the_pack(self) -> None:
         hooks = {"hooks": {"Pre": [{"hooks": [{"type": "command"}]}]}}
-        with self.assertRaisesRegex(hl.LayoutError, "on Pre has no `command`"):
-            hl.copilot_hooks(hooks)
+        with self.assertRaisesRegex(LayoutError, "on Pre has no `command`"):
+            harness_copilot.copilot_hooks(hooks)
 
     def test_hooks_declared_inline_stop_the_pack(self) -> None:
         out = bundle(self.root)
         for declared in (CLAUDE_HOOKS, ["./hooks.json"]):
             manifest = {**CLAUDE_MANIFEST, "hooks": declared}
-            with self.subTest(type(declared).__name__), self.assertRaises(hl.LayoutError):
-                hl.write_copilot_hooks(out, manifest)
+            with self.subTest(type(declared).__name__), self.assertRaises(LayoutError):
+                harness_copilot.write_copilot_hooks(out, manifest)
 
     def test_codex_reads_the_hooks_from_its_root_manifest_extension(self) -> None:
         out = bundle(self.root)
         self.declare_hooks(out)
         write(out, "hooks.json", json.dumps(CLAUDE_HOOKS))
         base = read_claude_manifest(out)
-        hl.write_agent_plugin_manifest(out, base, category="Productivity", license_expression="MIT")
-        codex = load(out / "plugin.json")["extensions"][hl.CODEX_NAMESPACE]
+        harness_manifests.write_agent_plugin_manifest(
+            out, base, category="Productivity", license_expression="MIT"
+        )
+        codex = load(out / "plugin.json")["extensions"][harness_names.CODEX_NAMESPACE]
         self.assertEqual(codex["hooks"], "./hooks.json")
 
     def test_no_hooks_key_declares_no_codex_hooks(self) -> None:
         out = bundle(self.root)
         base = read_claude_manifest(out)
-        hl.write_agent_plugin_manifest(out, base, category="Productivity", license_expression="MIT")
-        self.assertNotIn("hooks", load(out / "plugin.json")["extensions"][hl.CODEX_NAMESPACE])
+        harness_manifests.write_agent_plugin_manifest(
+            out, base, category="Productivity", license_expression="MIT"
+        )
+        self.assertNotIn(
+            "hooks", load(out / "plugin.json")["extensions"][harness_names.CODEX_NAMESPACE]
+        )
 
     def test_a_hooks_path_outside_the_bundle_stops_the_pack(self) -> None:
         out = bundle(self.root)
         write(self.root, "hooks.json", json.dumps(CLAUDE_HOOKS))
         manifest = {**CLAUDE_MANIFEST, "hooks": "../hooks.json"}
-        with self.assertRaisesRegex(hl.LayoutError, "outside the bundle"):
-            hl.write_copilot_hooks(out, manifest)
+        with self.assertRaisesRegex(LayoutError, "outside the bundle"):
+            harness_copilot.write_copilot_hooks(out, manifest)
 
 
 class PiPackageTest(unittest.TestCase):
@@ -669,7 +691,7 @@ class PiPackageTest(unittest.TestCase):
     def test_two_bundles_with_the_same_agent_stop_the_pack(self) -> None:
         other = self.marketplace / "plugins" / "llmctl-other"
         write(other, "agents/explore.agent.md", AGENT)
-        with self.assertRaises(hl.LayoutError) as caught:
+        with self.assertRaises(LayoutError) as caught:
             pi_package.write_pi_agents(
                 self.marketplace,
                 ["llmctl-demo", "llmctl-other"],
@@ -706,7 +728,7 @@ class PiPackageTest(unittest.TestCase):
 
     def test_pi_takes_each_prompt_as_a_template_not_also_as_its_skill(self) -> None:
         out = bundle(self.marketplace / "plugins")
-        hl.write_prompt_skills(out, log=lambda *_: None)
+        harness_prompts.write_prompt_skills(out, log=lambda *_: None)
         pi_package.write_pi_package(
             self.marketplace,
             {"marketplace": {}},
