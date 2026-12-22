@@ -743,6 +743,16 @@ class LintTest(unittest.TestCase):
     def test_a_level_every_harness_has_is_accepted(self) -> None:
         self.assertEqual(agent_lint.lint(agent_with(**{"reasoning-effort": "xhigh"})).errors, ())
 
-    def test_a_mixed_allowlist_warns_that_codex_keeps_built_in_tools(self) -> None:
-        warnings = agent_lint.lint(agent_with(tools=["Read", "mcp__github__get_issue"])).warnings
-        self.assertTrue(any("Codex cannot limit built-in tools" in w for w in warnings), warnings)
+    def test_an_allowlist_lints_with_the_codex_built_in_tools_warning_alone(self) -> None:
+        for tools in (["Read", "mcp__github__get_issue"], ["mcp__docs__search"]):
+            with self.subTest(tools=tools):
+                findings = agent_lint.lint(agent_with(tools=tools))
+                self.assertEqual(findings.errors, ())
+                self.assertEqual(len(findings.warnings), 1, findings.warnings)
+                self.assertIn("Codex cannot limit built-in tools", findings.warnings[0])
+
+    def test_a_codex_model_needs_no_copilot_model_beside_it(self) -> None:
+        self.assertEqual(
+            agent_lint.lint(agent_with(metadata={"models": {"codex": "gpt-6.2-sol"}})),
+            agent_lint.Findings(),
+        )
