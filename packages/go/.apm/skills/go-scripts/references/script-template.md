@@ -24,16 +24,18 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"syscall"
 )
 
-func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
+func main() { os.Exit(run(context.Background(), os.Args[1:], os.Stdout, os.Stderr)) }
 
-// run owns the defers. main only converts its result into an exit status, because
-// os.Exit and log.Fatal skip deferred calls.
-func run(args []string, stdout, stderr *os.File) int {
+// run owns the defers; main only turns its result into an exit status, because
+// os.Exit and log.Fatal skip deferred calls. The streams are io.Writers so a
+// test can pass buffers once the file moves into a module.
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("hello", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	name := fs.String("name", "world", "who to greet")
@@ -44,9 +46,10 @@ func run(args []string, stdout, stderr *os.File) int {
 		return 2
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	_ = ctx // pass ctx to anything that blocks
+	context.AfterFunc(ctx, stop) // a second signal ends a hung shutdown
+	_ = ctx                      // pass ctx to anything that blocks
 
 	if _, err := fmt.Fprintln(stdout, "hello", *name); err != nil {
 		fmt.Fprintln(stderr, "error:", err)
