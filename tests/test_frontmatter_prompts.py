@@ -45,7 +45,3 @@ class PromptRulesTest(unittest.TestCase):
             "packages/p/.apm/instructions/x.instructions.md", "instruction", text
         )
         self.assertIn("frontmatter is missing a non-empty `name`", errors)
-
-
-if __name__ == "__main__":
-    unittest.main()

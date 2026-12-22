@@ -118,7 +118,3 @@ class RecommendationTest(unittest.TestCase):
         ):
             row = cu.audit_adapted(item(kind), never_committed, self.client, options)
             self.assertEqual(row["recommendation"], expected)
-
-
-if __name__ == "__main__":
-    unittest.main()

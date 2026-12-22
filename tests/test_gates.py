@@ -127,7 +127,3 @@ class CheckGatesTest(RunnerCase):
 
     def test_pack_skips_offline(self) -> None:
         self.assertEqual(self.outcome("pack", offline=True), ("skip", "needs network: --offline"))
-
-
-if __name__ == "__main__":
-    unittest.main()

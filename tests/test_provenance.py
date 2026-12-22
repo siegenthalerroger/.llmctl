@@ -295,7 +295,3 @@ class FrontmatterShapeTest(unittest.TestCase):
             with self.subTest(suffix):
                 self.assertReported("\ufeff" + CLEAN, "byte order mark", rel)
                 self.assertEqual(prov.default_license_for(rel), prov.DEFAULT_CONTENT)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -537,7 +537,3 @@ class UnfinishedTest(unittest.TestCase):
         self.commit(self.market)
         self.assertEqual(release.committed_version("a", self.market), "")
         self.assertEqual(release.unfinished(self.ws, self.market, [self.package]), ["a@2026.1.1"])
-
-
-if __name__ == "__main__":
-    unittest.main()

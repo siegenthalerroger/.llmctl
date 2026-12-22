@@ -144,7 +144,3 @@ class PluginDependenciesTest(unittest.TestCase):
     def test_no_dependencies_leaves_the_manifest_alone(self) -> None:
         bundle_fixups.apply_plugin_dependencies(self.root, [])
         self.assertNotIn("dependencies", self.manifest())
-
-
-if __name__ == "__main__":
-    unittest.main()

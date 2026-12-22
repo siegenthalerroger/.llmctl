@@ -90,7 +90,3 @@ class ContractTest(unittest.TestCase):
         self.assertEqual(json.loads(done.stdout)["permissionDecision"], "deny")
         off = run("root", SCRIPT, bash("git commit -m 'bad'"), env={"LLMCTL_HOOKS_OFF": "all"})
         self.assertEqual(off.returncode, 0)
-
-
-if __name__ == "__main__":
-    unittest.main()

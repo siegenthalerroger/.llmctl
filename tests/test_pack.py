@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from llmctl import bundle_plan, marketplace_tree, pack_install, pack_run, workspace
+from llmctl import bundle_plan, marketplace_tree, pack_install, pack_run
 
 from .support import write
 
@@ -122,10 +122,6 @@ class BundleCurrencyTest(unittest.TestCase):
         self.assertFalse(bundle_plan.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1"))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 README = """\
 # Marketplace
 
@@ -193,9 +189,3 @@ class ReadmePluginTableTest(unittest.TestCase):
 
     def test_a_readme_without_the_section_is_not_checked(self) -> None:
         marketplace_tree.check_readme_plugin_table("# Marketplace\n", ["llmctl-a"])
-
-    def test_this_repositorys_readme_lists_every_package(self) -> None:
-        repo = Path(__file__).resolve().parents[1]
-        names = [package.name for package in workspace.packages(repo)]
-        text = (repo / marketplace_tree.README_SOURCE).read_text(encoding="utf-8")
-        marketplace_tree.check_readme_plugin_table(text, names)

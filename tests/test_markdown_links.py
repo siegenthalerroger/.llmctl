@@ -76,7 +76,3 @@ class RelinkTest(unittest.TestCase):
     def test_absolute_paths_are_left_alone(self) -> None:
         text = "[a](/abs/path.md)"
         self.assertEqual(relink(text, source_dir=Path("/b/x"), target_dir=Path("/b/y/z")), text)
-
-
-if __name__ == "__main__":
-    unittest.main()

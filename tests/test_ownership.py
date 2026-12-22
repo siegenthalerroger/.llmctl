@@ -71,7 +71,3 @@ class OwnershipTest(unittest.TestCase):
                 self.assertEqual(self.owners(f"{skill}/{leaf}"), ["meta-refresh-steering"], leaf)
         self.assertEqual(self.owners(f"{MODELS_DIR}SKILL.md"), ["meta-update-models"])
         self.assertEqual(self.owners(f"{MODELS_DIR}references/anything.md"), ["meta-update-models"])
-
-
-if __name__ == "__main__":
-    unittest.main()

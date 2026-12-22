@@ -97,7 +97,3 @@ class ShowDiffTest(unittest.TestCase):
         lines = self.run_diff(client)
         self.assertTrue(any("history is older" in line for line in lines))
         self.assertFalse(any("unavailable" in line for line in lines))
-
-
-if __name__ == "__main__":
-    unittest.main()

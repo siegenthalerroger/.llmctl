@@ -65,7 +65,3 @@ class FilesAtTest(unittest.TestCase):
         committed = [p.directory for p in workspace.packages(self.root, ref="HEAD")]
         self.assertEqual(committed, ["a", "a-b"])
         self.assertEqual(committed, [p.directory for p in workspace.packages(self.root)])
-
-
-if __name__ == "__main__":
-    unittest.main()

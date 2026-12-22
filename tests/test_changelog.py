@@ -195,10 +195,6 @@ class PiChangelogTest(unittest.TestCase):
         self.assertEqual(changelog.PI_CHANGELOG, "pi/CHANGELOG.md")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class LayoutMigrationNotesTest(unittest.TestCase):
     """Package `a` was last tagged at layout 3; its release now moves it to layout 4."""
 

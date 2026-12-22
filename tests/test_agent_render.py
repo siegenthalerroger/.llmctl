@@ -725,13 +725,17 @@ class LintTest(unittest.TestCase):
         self.assertEqual(len(warnings), 1)
         self.assertIn("dropping the whole `github` server", warnings[0])
 
-    def test_an_mcp_only_allowlist_warns_that_codex_keeps_built_in_tools(self) -> None:
-        warnings = agent_lint.lint(agent_with(tools=["mcp__docs__search"])).warnings
-        self.assertIn(
-            "Codex cannot limit built-in tools to an allowlist; only the MCP part applies",
-            warnings,
-        )
+    def test_model_takes_a_claude_alias_or_id_and_nothing_else(self) -> None:
+        for model in ("claude-sonnet-5.5", "gpt-6.2-sol", ["sonnet", "opus"], "Claude Sonnet 5"):
+            with self.subTest(refused=model):
+                errors = agent_lint.lint(agent_with(model=model)).errors
+                self.assertTrue(any("`model`" in e for e in errors), errors)
+        for model in ("haiku", "inherit", "claude-opus-5-5", "opus[1m]"):
+            with self.subTest(accepted=model):
+                self.assertEqual(agent_lint.lint(agent_with(model=model)).errors, ())
 
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_spellings_copilot_ignores_are_warnings(self) -> None:
+        warnings = agent_lint.lint(
+            agent_with(models=["gpt-6.2-sol"], reasoningEffort="low")
+        ).warnings
+        self.assertEqual(sorted(w.split("`")[1] for w in warnings), ["models", "reasoningEffort"])

@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import ModuleType
+from unittest import mock
 
 from llmctl import install_markers
 
@@ -74,6 +76,27 @@ def args(home: Path, source: Path, cwd: Path, **extra: object) -> object:
     return type("Args", (), {**parser_defaults, **extra})()
 
 
+HARNESS_CLIS = ("claude", "codex", "copilot", "pi")
+HARNESS_LOCATIONS = ("CODEX_HOME", "CLAUDE_CODE_PLUGIN_CACHE_DIR")
+
+
+def environ_without_harnesses() -> dict[str, str]:
+    """This process's environment as a machine with no harness installed would have it.
+
+    The doctor asks each harness CLI on PATH for its version and reads these
+    variables for where a harness keeps its plugins, so a developer's own
+    installs would otherwise decide what a report built from a scratch home says.
+    """
+    directories = os.environ.get("PATH", "").split(os.pathsep)
+    without_clis = [
+        directory
+        for directory in directories
+        if not any((Path(directory) / cli).exists() for cli in HARNESS_CLIS)
+    ]
+    kept = {name: value for name, value in os.environ.items() if name not in HARNESS_LOCATIONS}
+    return {**kept, "PATH": os.pathsep.join(without_clis)}
+
+
 class MarkerAgreementTest(unittest.TestCase):
     def test_hashes_agree_with_the_packer(self) -> None:
         for text in ("a\r\nb  \n\n", "\n\nx", ""):
@@ -103,6 +126,7 @@ class _Home(unittest.TestCase):
 
     def setUp(self) -> None:
         tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(mock.patch.dict(os.environ, environ_without_harnesses(), clear=True))
         self.home, self.cwd = tmp / "home", tmp / "repo"
         self.cwd.mkdir()
         self.source = published(tmp / "market", baseline="2026.12.3", style="Be briefer.")
@@ -636,7 +660,3 @@ class CodexRolesTest(unittest.TestCase):
         write(self.root, "plugins/b/com.openai/agents/plan.toml", ROLE_TOML)
         with self.assertRaisesRegex(ValueError, "both a and b"):
             install_markers.write_codex_roles(self.root, ["a", "b"], MARKET)
-
-
-if __name__ == "__main__":
-    unittest.main()
