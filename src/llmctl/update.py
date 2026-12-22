@@ -215,7 +215,12 @@ def update_package(
     moved = []
     for key, sha in after.items():
         if key in before and before[key].lower() != sha.lower():
-            via = "HEAD, untagged upstream" if key in bumped else "apm update"
+            try:
+                untagged = key in bumped or (review_only and not has_annotated_semver_tag(key))
+            except WorkspaceError as err:
+                problems.append(str(err))
+                untagged = False
+            via = "HEAD, untagged upstream" if untagged else "apm update"
             moved.append(Moved(package.directory, key, before[key], sha, via))
     return moved, not review_only, "; ".join(problems)
 
