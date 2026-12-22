@@ -24,6 +24,7 @@ from .bundle.manifest import PLUGINS_DIR, read_claude_manifest
 from .core import cli_options, proc, workspace
 from .core import commits as commitlib
 from .core.errors import LlmctlError
+from .core.markdown_frontmatter import fence_whitespace_warnings
 from .core.pins import SHA_RE, diff_pins, locked_of, pins_of, read_lock
 from .gates import hook_files as check_hook_files
 from .gates import references as check_references
@@ -318,9 +319,14 @@ def _check_pi_delivery(marketplace: Path, scratch: Path) -> _Checked:
 
 
 def _check_sizes(ctx: Context, marketplace: Path) -> _Checked:
-    over = report_bundle_sizes(ctx, marketplace / PLUGINS_DIR)
+    plugins = marketplace / PLUGINS_DIR
+    over = report_bundle_sizes(ctx, plugins)
+    read_past = fence_whitespace_warnings(plugins)
+    for warning in read_past:
+        ctx.console.print(f"  [yellow]warning:[/] {warning}", highlight=False)
     return _Checked(
-        note=f"{len(over)} row(s) over the skill-discovery target", warnings=tuple(over)
+        note=f"{len(over)} row(s) over the skill-discovery target",
+        warnings=(*over, *read_past),
     )
 
 

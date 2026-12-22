@@ -109,11 +109,23 @@ class ListingEntryTest(unittest.TestCase):
         with self.assertRaises(YAMLError):
             bundle_budget.listing_entry(path, name="demo")
 
-    def test_a_fence_the_rule_refuses_stops_the_measurement_too(self) -> None:
+    def test_whitespace_after_a_fence_is_read_past_with_the_same_count(self) -> None:
         directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
         path = directory / "SKILL.md"
-        path.write_text("---\ndescription: Show me the docs\n--- \nBody\n", encoding="utf-8")
-        with self.assertRaisesRegex(LayoutError, "whitespace follows the closing"):
+        for field, size in (("disable-model-invocation: yes", 0), ("x: 3", 20)):
+            with self.subTest(field=field):
+                text = f"---\ndescription: Show me the docs\n{field}\n--- \nBody\n"
+                path.write_text(text, encoding="utf-8")
+                self.assertEqual(bundle_budget.listing_entry(path, name="demo"), size)
+        path.write_text("---\ndescription: Show me the docs\nx: [\n--- \n", encoding="utf-8")
+        with self.assertRaises(YAMLError):
+            bundle_budget.listing_entry(path, name="demo")
+
+    def test_any_other_fence_the_rule_refuses_stops_the_measurement(self) -> None:
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        path = directory / "SKILL.md"
+        path.write_text("---\ndescription: Show me the docs\nBody\n", encoding="utf-8")
+        with self.assertRaisesRegex(LayoutError, "no closing"):
             bundle_budget.listing_entry(path, name="demo")
 
     def test_a_file_without_a_block_is_listed_by_its_name_alone(self) -> None:
