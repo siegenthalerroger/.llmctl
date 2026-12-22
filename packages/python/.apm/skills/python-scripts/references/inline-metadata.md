@@ -1,87 +1,93 @@
-# Inline Script Metadata Reference
+---
+metadata:
+  provenance:
+    authoritativeSpec:
+      - "https://github.com/astral-sh/uv/blob/main/docs/concepts/indexes.md"
+      - "https://github.com/astral-sh/ty/blob/main/docs/scripts.md"
+---
 
-Detail for [python-scripts §1–§4](../SKILL.md#1-the-hard-rule-dependencies-are-declared-in-the-file). The format is PEP 723, maintained as the *inline script metadata* specification in the Python packaging specs; the tools below are implementations of it, not the standard itself.
+# Inline Script Metadata
+
+Detail for [python-scripts §1](../SKILL.md#1-dependencies-live-in-the-file) to [§3](../SKILL.md#3-reproducibility). The format is the packaging specification *inline script metadata*, which began as PEP 723. Runners implement it.
 
 ## The block
 
-```python
-# /// script
-# requires-python = ">=3.12"
-# dependencies = [
-#     "httpx>=0.28",
-#     "rich>=14",
-# ]
-# ///
-```
+| Field | Value |
+|---|---|
+| `requires-python` | A version specifier, `">=3.14"` |
+| `dependencies` | A list of requirement strings, each with a lower bound |
+| `[tool.<name>]` | Settings for one tool; others ignore them |
 
-Mechanics that actually bite:
+- The first line is exactly `# /// script`, the last exactly `# ///`.
+- Every line between is `# ` and then TOML, or a bare `#`. A missing space or a second `script` block is an error.
+- To the interpreter it is only comments. `python x.py` ignores it.
 
-- The opening line is exactly `# /// script` and the closing line exactly `# ///`.
-- Every content line is `#` followed by a single space and then TOML, or a bare `#` for a blank line. A missing space is a parse failure.
-- Only **one** `script` block per file.
-- Anything before it in the file is fine (a shebang, a comment); convention is shebang → block → docstring.
-- The block is inert to the interpreter — it is comments. Running the file with a plain interpreter ignores it entirely, which is exactly why a runner is needed.
+## Runners
 
-## Fields
+| Runner | Command |
+|---|---|
+| uv | `uv run --script x.py` |
+| pipx | `pipx run x.py` |
+| hatch | `hatch run x.py` |
+| pdm | `pdm run x.py` |
+| pip 26+ | `pip install --requirements-from-script x.py`: installs into the current environment and does not run the script |
 
-| Field | Required | Notes |
-|---|---|---|
-| `requires-python` | Always set it | A PEP 508 specifier, e.g. `">=3.12"`. Decides which interpreter the runner provisions. |
-| `dependencies` | When anything non-stdlib is imported | A list of PEP 508 requirement strings. Always carry lower bounds. |
-| `[tool.<name>]` | Optional | Tool-specific tables, e.g. `[tool.uv]` for index configuration. Other runners ignore tables that are not theirs. |
+uv keeps one environment per script, outside the repository. Its progress goes to stderr, so stdout stays clean; add `--quiet` to the shebang only where stderr is captured too.
 
-## Writing the block with tooling
+`uv run --with ipdb x.py` adds a package for one run. Never use it in place of declaring a dependency.
 
-Prefer letting the tool edit it — it keeps the TOML valid and resolves the specifier for you:
+## Locking
 
 ```bash
-uv init --script report.py --python 3.12     # scaffold a new script with the block
-uv add --script report.py httpx rich          # add dependencies to an existing script
-uv remove --script report.py rich             # remove one
+uv lock --script x.py              # writes x.py.lock
+uv run --locked --script x.py      # fails if the lock is stale
+uv lock --script x.py --upgrade    # moves the versions
 ```
 
-## Running
-
-| Runner | Command | Notes |
-|---|---|---|
-| uv | `uv run report.py` | Resolves and caches an environment per dependency set; re-runs are near-instant. |
-| uv (explicit) | `uv run --script report.py` | Forces script mode; what the shebang uses. |
-| pipx | `pipx run report.py` | Reads the same block. |
-| hatch / pdm / pixi | their own `run` entry points | pixi extends the block with `[tool.pixi]` for conda channels. |
-| pip 26+ | `pip install --requirements-from-script report.py` | Installs the declared dependencies into the *current* environment without running the script. Use only when that environment is one you control. |
-
-Ad-hoc extras for a single invocation, without editing the file: `uv run --with ipdb report.py`. Do not use this as a substitute for declaring a real dependency — the next person will not know to pass it.
-
-## Locking and reproducibility
-
-```bash
-uv lock --script report.py       # writes report.py.lock beside the script
-uv run --script report.py        # subsequent runs resolve from the lock
-```
-
-Alternatives when a lockfile is not wanted:
-
-- **Upper bounds** in the block for the dependency whose API you consume directly: `"httpx>=0.28,<0.29"`.
-- **`--exclude-newer 2026-09-01`** to resolve as of a date, for an audit-grade rerun of an old script.
-
-## Alternate indexes
-
-Private or supplementary indexes go in a tool table inside the block, so the script stays self-contained:
+A cutoff, with or without a lockfile:
 
 ```python
 # /// script
-# requires-python = ">=3.12"
-# dependencies = ["internal-client>=2"]
+# requires-python = ">=3.14"
+# dependencies = ["httpx>=0.28"]
 #
 # [tool.uv]
-# extra-index-url = ["https://pypi.internal.example/simple"]
+# exclude-newer = "7 days"
 # ///
 ```
 
-Credentials never go in the block. Supply them through the runner's environment variables.
+A fixed date (`"2026-09-01T00:00:00Z"`) replays an old resolution. A duration keeps out releases too new to have been vetted. Set the cutoff before adding dependencies: `uv add` writes a lower bound for the newest version it may use.
 
-## Limits
+`UV_LOCKED=1` or `UV_FROZEN=1` in the environment makes a script without a lockfile fail.
 
-- It declares **dependencies**, not packaging. A script cannot be `pip install`ed, cannot expose a console entry point, and has no version. Those are the graduation signals in [§9](../SKILL.md#9-when-a-script-must-become-a-project).
-- Resolution happens per unique dependency set. A long list costs real time on the first run of each new set, though runners cache aggressively afterwards.
-- A checker or editor that does not understand the block will report the imports as unresolved. Type checkers with script support (ty among them) resolve the block's dependencies separately from any surrounding project environment.
+## Private indexes
+
+Tie the package to its index, so that a public package of the same name can never be installed instead:
+
+```python
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["internal-client>=2"]
+#
+# [[tool.uv.index]]
+# name = "internal"
+# url = "https://pypi.internal.example/simple"
+# explicit = true
+#
+# [tool.uv.sources]
+# internal-client = { index = "internal" }
+# ///
+```
+
+Credentials never go in the block; uv reads them from the environment.
+
+## Type checking
+
+`uv check --script x.py` runs ty with the script's dependencies. For the editor and plain `ty check`, set this in the project's `pyproject.toml`:
+
+```toml
+[tool.ty.project-manager]
+script = "uv"
+```
+
+It is in preview, and it installs a script's dependencies when the file is opened. Leave it off in repositories you do not trust.
