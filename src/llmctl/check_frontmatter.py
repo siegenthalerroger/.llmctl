@@ -29,7 +29,7 @@ from urllib.parse import unquote
 
 import typer
 
-from . import agent_lint, agent_source, markdown_links, workspace
+from . import agent_lint, agent_source, cli_options, markdown_links
 from . import provenance as prov
 from .markdown_frontmatter import frontmatter_block
 
@@ -499,7 +499,7 @@ def run_hook(root: Path) -> int:
 
 
 def main(
-    repo: Path = workspace.REPO_OPTION,
+    repo: Path = cli_options.REPO_OPTION,
     files: list[Path] = typer.Argument(
         None, metavar="[FILE]...", help="Validate these files instead of the tree."
     ),

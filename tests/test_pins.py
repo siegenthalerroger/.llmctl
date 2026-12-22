@@ -12,7 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import update, workspace
+from llmctl import pins, update
+from llmctl.errors import WorkspaceError
 
 from .support import write
 
@@ -35,13 +36,13 @@ dependencies:
 class PinOfTest(unittest.TestCase):
     def test_object_form_keys_like_the_string_form(self) -> None:
         self.assertEqual(
-            workspace.pin_of({"git": "Blader/Humanizer", "ref": SHA, "skills": ["*"]}),
-            workspace.pin_of(f"blader/humanizer#{SHA}"),
+            pins.pin_of({"git": "Blader/Humanizer", "ref": SHA, "skills": ["*"]}),
+            pins.pin_of(f"blader/humanizer#{SHA}"),
         )
 
     def test_object_path_is_the_subpath(self) -> None:
         self.assertEqual(
-            workspace.pin_of({"git": "github.com/owner/repo", "path": "/skills/a/", "ref": SHA}),
+            pins.pin_of({"git": "github.com/owner/repo", "path": "/skills/a/", "ref": SHA}),
             (("owner/repo", "skills/a"), SHA),
         )
 
@@ -52,8 +53,8 @@ class PinOfTest(unittest.TestCase):
             {"git": "git@github.com:owner/repo.git", "ref": SHA},
             42,
         ):
-            with self.subTest(dep=dep), self.assertRaises(workspace.WorkspaceError):
-                workspace.pin_of(dep)
+            with self.subTest(dep=dep), self.assertRaises(WorkspaceError):
+                pins.pin_of(dep)
 
 
 class RewritePinTest(unittest.TestCase):

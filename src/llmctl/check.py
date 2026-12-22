@@ -25,6 +25,7 @@ from . import (
     check_licenses,
     check_links,
     check_references,
+    cli_options,
     gen_notices,
     pack_marketplace,
     pack_run,
@@ -36,6 +37,7 @@ from . import commits as commitlib
 from . import gates as gatelib
 from .errors import LlmctlError
 from .gates import Context, Gate, Need, Outcome, fail, ok, skip
+from .pins import SHA_RE, diff_pins, locked_of, pins_of, read_lock
 
 
 def gate_tooling(ctx: Context) -> Outcome:
@@ -203,15 +205,15 @@ def gate_lockfiles(ctx: Context) -> Outcome:
     packages = workspace.packages(ctx.repo)
     problems = []
     for package in packages:
-        pins = workspace.pins_of(package.manifest)
-        floating = [spec for spec in pins.values() if not workspace.SHA_RE.match(spec)]
+        pins = pins_of(package.manifest)
+        floating = [spec for spec in pins.values() if not SHA_RE.match(spec)]
         if floating:
             problems.append(
                 "{}: pins must be 40-hex commit SHAs, not {}".format(
                     package.directory, ", ".join(floating)
                 )
             )
-        lock = workspace.read_lock(package.worktree_path / "apm.lock.yaml")
+        lock = read_lock(package.worktree_path / "apm.lock.yaml")
         if lock is None:
             problems.append(
                 f"{package.directory}: no apm.lock.yaml -- packing installs from it, so "
@@ -220,9 +222,9 @@ def gate_lockfiles(ctx: Context) -> Outcome:
             continue
         problems += [
             f"{package.directory}: {problem}"
-            for problem in workspace.diff_pins(
+            for problem in diff_pins(
                 pins,
-                workspace.locked_of(lock),
+                locked_of(lock),
                 gone="%s is pinned but not in the lockfile",
                 new="%s is locked but no longer declared",
                 moved="%s pinned at %s but locked at %s",
@@ -377,7 +379,7 @@ GATES = [
 
 
 def main(
-    repo: Path = workspace.REPO_OPTION,
+    repo: Path = cli_options.REPO_OPTION,
     since: str = typer.Option(
         "",
         "--since",

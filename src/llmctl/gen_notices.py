@@ -23,10 +23,10 @@ from typing import NamedTuple
 import typer
 from ruamel.yaml import YAML
 
+from . import cli_options, install_markers, pins
 from . import github as githublib
-from . import install_markers, workspace
 from . import provenance as prov
-from .workspace import Log
+from .cli_options import Log
 
 UNRECORDED = "UNRECORDED"
 
@@ -58,7 +58,7 @@ def read_license_map(path: Path) -> dict:
 
 def read_lock_dependencies(bundle_dir: str | Path) -> list[dict]:
     """Every dependency recorded in a packed bundle's apm.lock.yaml."""
-    lock = workspace.read_lock(Path(bundle_dir) / "apm.lock.yaml")
+    lock = pins.read_lock(Path(bundle_dir) / "apm.lock.yaml")
     return [dict(d) for d in (lock or {}).get("dependencies") or [] if d.get("repo_url")]
 
 
@@ -471,8 +471,8 @@ def verify(licenses: dict, gh: githublib.GitHub, log: Log = print) -> int:
 
 
 def main(
-    repo: Path = workspace.REPO_OPTION,
-    marketplace: Path = workspace.MARKETPLACE_OPTION,
+    repo: Path = cli_options.REPO_OPTION,
+    marketplace: Path = cli_options.MARKETPLACE_OPTION,
     check: bool = typer.Option(
         False,
         "--check",

@@ -22,9 +22,9 @@ from typing import NamedTuple
 
 import typer
 
-from . import workspace
+from . import cli_options, workspace
 from .errors import LlmctlError
-from .workspace import git
+from .git import git
 
 # What governs what. The guidance is one skill per column of the repository's
 # own type table: `meta-steering` owns what the model reads, `meta-harness`
@@ -225,16 +225,16 @@ def report(rows: Sequence[Row], out=sys.stdout) -> None:
 
 
 def main(
-    repo: Path = workspace.REPO_OPTION,
-    include: str = workspace.INCLUDE_OPTION,
-    exclude: list[str] = workspace.EXCLUDE_OPTION,
+    repo: Path = cli_options.REPO_OPTION,
+    include: str = cli_options.INCLUDE_OPTION,
+    exclude: list[str] = cli_options.EXCLUDE_OPTION,
     json_out: bool = typer.Option(False, "--json", help="Machine-readable output on stdout."),
 ) -> None:
     """Show which steering files predate the guidance that governs them."""
     try:
         rows = review(repo.resolve(), include, exclude)
     except LlmctlError as exc:
-        raise workspace.die(exc) from None
+        raise cli_options.die(exc) from None
 
     if json_out:
         json.dump(

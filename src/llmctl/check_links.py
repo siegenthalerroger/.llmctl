@@ -21,7 +21,9 @@ from urllib.parse import unquote
 
 import typer
 
-from . import workspace
+from . import cli_options
+from .errors import WorkspaceError
+from .git import git
 from .markdown_links import _fence_blocks, link_targets
 
 __all__ = ["Report", "check", "cli", "slugs"]
@@ -88,12 +90,12 @@ def slugs(text: str) -> set[str]:
 def _markdown_files(repo: Path) -> list[Path]:
     """The repository's tracked and unignored Markdown files; a walk where git is no help."""
     try:
-        listed = workspace.git(
+        listed = git(
             ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.md"],
             repo,
             strip_whitespace=False,
         )
-    except (workspace.WorkspaceError, OSError):
+    except (WorkspaceError, OSError):
         found = [
             path
             for path in repo.rglob("*.md")
@@ -148,7 +150,7 @@ def check(repo: Path) -> Report:
     return Report(errors, len(files))
 
 
-def main(repo: Path = workspace.REPO_OPTION) -> None:
+def main(repo: Path = cli_options.REPO_OPTION) -> None:
     """Print every relative Markdown link that does not resolve. Exit 1 if any."""
     report = check(repo)
     for rel, message in report.errors:

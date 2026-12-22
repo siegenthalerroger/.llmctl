@@ -9,7 +9,7 @@ import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
-from . import check_references, harness_layout, workspace
+from . import check_references, harness_layout, yaml_io
 from .pack_run import PackError
 
 __all__ = [
@@ -72,9 +72,9 @@ KEEP_PREFIXES = ("LICENSE", "LICENCE", "NOTICE", "COPYING")
 
 
 def stamp_version(manifest: Path, version: str) -> None:
-    data = workspace.read_yaml(manifest)
+    data = yaml_io.read_yaml(manifest)
     data["version"] = version
-    workspace.write_yaml(manifest, data)
+    yaml_io.write_yaml(manifest, data)
 
 
 def relocate_manifest(bundle_dir: Path) -> bool:
@@ -102,7 +102,7 @@ def display_name_of(manifest: Path) -> str | None:
     APM ignores the key rather than carrying it into the plugin.json it
     generates, so the packer reads it here.
     """
-    value = (workspace.read_yaml(manifest) or {}).get("displayName")
+    value = (yaml_io.read_yaml(manifest) or {}).get("displayName")
     if value is None:
         return None
     if not isinstance(value, str) or not value.strip():

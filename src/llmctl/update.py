@@ -24,10 +24,13 @@ from typing import NamedTuple
 import typer
 from ruamel.yaml import YAML
 
-from . import gen_notices, proc, workspace
+from . import cli_options, gen_notices, pins, proc, workspace, yaml_io
 from . import github as githublib
-from .errors import LlmctlError
-from .workspace import Log, Package, WorkspaceError, label
+from .cli_options import Log
+from .errors import LlmctlError, WorkspaceError
+from .git import git
+from .pins import label
+from .workspace import Package
 
 
 # `via` is how the pin moved: what `apm update` did, or the manual HEAD bump for
@@ -80,32 +83,32 @@ def remote_head(key: tuple[str, str]) -> str:
             "git ls-remote {} failed: {}".format(remote_url(key), (result.stderr or "").strip())
         )
     head = result.stdout.split("\t")[0].strip()
-    if not workspace.SHA_RE.match(head):
+    if not pins.SHA_RE.match(head):
         raise WorkspaceError(f"{label(key)}: unreadable HEAD from git ls-remote")
     return head
 
 
 def pins_at_head(ws: Path, directory: str) -> dict:
     """The pins as committed, which is the baseline every move is measured from."""
-    committed = workspace.git(["show", f"HEAD:packages/{directory}/apm.yml"], ws, check=False)
+    committed = git(["show", f"HEAD:packages/{directory}/apm.yml"], ws, check=False)
     if not committed:
         return {}
-    return workspace.pins_of(YAML(typ="safe").load(committed) or {})
+    return pins.pins_of(YAML(typ="safe").load(committed) or {})
 
 
 def rewrite_pin(manifest_path: Path, key: tuple[str, str], new_sha: str) -> None:
     """Move one pin in place -- the `#sha` or an object's `ref:` -- keeping every comment."""
-    data = workspace.read_yaml(manifest_path)
+    data = yaml_io.read_yaml(manifest_path)
     deps = (data.get("dependencies") or {}).get("apm") or []
     for index, spec in enumerate(deps):
-        if workspace.pin_of(spec)[0] != key:
+        if pins.pin_of(spec)[0] != key:
             continue
         if isinstance(spec, str):
             location, _, _ = spec.partition("#")
             deps[index] = f"{location}#{new_sha}"
         else:
             spec["ref"] = new_sha
-        workspace.write_yaml(manifest_path, data)
+        yaml_io.write_yaml(manifest_path, data)
         return
     raise WorkspaceError(f"{manifest_path}: no pin to rewrite for {label(key)}")
 
@@ -149,7 +152,7 @@ def update_package(
 
         # Whatever `apm update` left alone, for a reason it cannot fix: an
         # upstream publishing no annotated semver tag is never movable by it.
-        current = workspace.pins_of(workspace.read_yaml(manifest_path))
+        current = pins.pins_of(yaml_io.read_yaml(manifest_path))
         manual = [
             key
             for key, sha in current.items()
@@ -170,11 +173,11 @@ def update_package(
                     f"apm install failed in packages/{package.directory}\n{tail(result)}"
                 )
 
-    after = workspace.pins_of(workspace.read_yaml(manifest_path))
-    lock = workspace.read_lock(package.worktree_path / "apm.lock.yaml")
-    drift = workspace.diff_pins(
+    after = pins.pins_of(yaml_io.read_yaml(manifest_path))
+    lock = pins.read_lock(package.worktree_path / "apm.lock.yaml")
+    drift = pins.diff_pins(
         after,
-        workspace.locked_of(lock or {}),
+        pins.locked_of(lock or {}),
         gone="%s is pinned but not in the lockfile",
         new="%s is locked but no longer declared",
         moved="%s is pinned at %s but locked at %s",
@@ -389,7 +392,7 @@ def preview(packages: Sequence[Package], log: Log = print) -> None:
 
 
 def main(
-    repo: Path = workspace.REPO_OPTION,
+    repo: Path = cli_options.REPO_OPTION,
     package: list[str] = typer.Option(
         [], "--package", help="Only these packages (directory or name)."
     ),
@@ -431,7 +434,7 @@ def main(
             moved.extend(found)
             print(f"       {len(found)} pin(s) moved")
     except LlmctlError as exc:
-        raise workspace.die(exc) from None
+        raise cli_options.die(exc) from None
 
     token = githublib.token(github_token)
     client = githublib.GitHub(token) if token else None

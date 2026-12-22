@@ -28,9 +28,10 @@ from typing import Any, NamedTuple
 import httpx
 import typer
 
+from . import cli_options, workspace
 from . import github as githublib
 from . import provenance as prov
-from . import workspace
+from .git import git
 from .github import ApiError
 
 # The audit's own vocabulary. `Item` is one tracked upstream of one file, `Row`
@@ -110,7 +111,7 @@ def probe(url: str) -> httpx.Response:
 
 def last_commit(repo: Path | str, path: str) -> dict[str, str]:
     """The local file's last commit, or empty strings when it has none."""
-    out = workspace.git(["log", "-n", "1", "--format=%H|%cI", "--", str(path)], repo, check=False)
+    out = git(["log", "-n", "1", "--format=%H|%cI", "--", str(path)], repo, check=False)
     sha, _, date = out.partition("|")
     return {"sha": sha, "date": date}
 
@@ -395,12 +396,12 @@ def report(output: dict[str, Any]) -> None:
 
 
 def main(
-    repo: Path = workspace.REPO_OPTION,
+    repo: Path = cli_options.REPO_OPTION,
     specs: bool = typer.Option(
         False, "--specs", help="Audit authoritativeSpec sources instead of adaptedFrom."
     ),
-    include: str = workspace.INCLUDE_OPTION,
-    exclude: list[str] = workspace.EXCLUDE_OPTION,
+    include: str = cli_options.INCLUDE_OPTION,
+    exclude: list[str] = cli_options.EXCLUDE_OPTION,
     json_out: bool = typer.Option(False, "--json", help="Machine-readable output."),
     change_details: bool = typer.Option(
         False, "--change-details", help="Also collect the upstream commits behind a change."

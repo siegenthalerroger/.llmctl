@@ -19,10 +19,11 @@ from llmctl import (
     pack_run,
     release_notes,
     workspace,
+    yaml_io,
 )
 from llmctl import versions as versionlib
 from llmctl.bundle_inputs import ServerPlugin
-from llmctl.workspace import WorkspaceError
+from llmctl.errors import WorkspaceError
 
 from .support import commit_all, write
 
@@ -295,7 +296,7 @@ class DirtyCheckoutTest(_TaggedPackages):
                 inputs = self.pack_inputs(source)
                 marketplace = Path(self.enterContext(tempfile.TemporaryDirectory()))
                 marketplace_tree.emit_catalogue(inputs.catalogue, marketplace, [], {})
-                emitted = workspace.read_yaml(marketplace / "apm.yml")
+                emitted = yaml_io.read_yaml(marketplace / "apm.yml")
                 self.assertEqual(emitted["name"], name)
 
     def test_an_uncommitted_package_is_not_versioned_by_a_release(self) -> None:

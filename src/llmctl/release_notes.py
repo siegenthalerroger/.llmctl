@@ -14,8 +14,11 @@ from typing import TYPE_CHECKING
 from . import bundle_inputs, harness_layout, workspace
 from . import commits as commitlib
 from . import versions as versionlib
+from .cli_options import Log
+from .errors import WorkspaceError
+from .git import git
 from .versions import Forced, LayoutChange, McpServerChanges, Plan
-from .workspace import Log, Package, WorkspaceError, git
+from .workspace import Package
 
 if TYPE_CHECKING:
     from pathlib import Path

@@ -8,8 +8,12 @@ do something about one kind of failure catches that kind.
 
 from __future__ import annotations
 
-__all__ = ["LlmctlError"]
+__all__ = ["LlmctlError", "WorkspaceError"]
 
 
 class LlmctlError(Exception):
     """A failure to report to the user and exit on, rather than trace back."""
+
+
+class WorkspaceError(LlmctlError):
+    """Anything a caller should report and exit on, rather than trace back."""

@@ -21,7 +21,7 @@ from typing import Literal
 
 from rich.console import Console
 
-from .workspace import git
+from .git import git
 
 __all__ = ["Context", "Gate", "Need", "Outcome", "Runner", "Status", "fail", "ok", "skip"]
 

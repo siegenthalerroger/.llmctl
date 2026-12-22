@@ -14,7 +14,7 @@ import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
-from . import catalog, changelog, install_markers, pi_package, workspace
+from . import catalog, changelog, install_markers, pi_package, workspace, yaml_io
 from .bundle_plan import bundle_dir_name
 from .pack_run import PackError
 from .workspace import Catalogue
@@ -76,7 +76,7 @@ def read_catalogue(ws: Path) -> Catalogue:
     path = ws / CATALOGUE
     if not path.is_file():
         raise PackError(f"no {CATALOGUE} in {ws} -- the marketplace catalogue is authored there")
-    data = workspace.read_yaml(path)
+    data = yaml_io.read_yaml(path)
     if ((data or {}).get("marketplace") or {}).get("packages"):
         raise PackError(
             f"{CATALOGUE} lists packages; the list is generated from packages/*/apm.yml "
@@ -128,7 +128,7 @@ def emit_catalogue(
         "# workspace - do not edit here. Every file in this repository is generated\n"
         "# output; the sources live in the steering repository.\n"
     )
-    workspace.write_yaml(marketplace / "apm.yml", data, header=header)
+    yaml_io.write_yaml(marketplace / "apm.yml", data, header=header)
 
 
 README_SOURCE = "README.marketplace.md"

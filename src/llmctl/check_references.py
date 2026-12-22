@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
-from . import workspace
+from . import pins, workspace
 from .markdown_frontmatter import mapping_of
 
 __all__ = [
@@ -170,7 +170,7 @@ def check(repo: Path) -> Report:
     repo = repo.resolve()
     packages = workspace.packages(repo)
     owned = {
-        p.name: owned_by(p.worktree_path, workspace.read_lock(p.worktree_path / "apm.lock.yaml"))
+        p.name: owned_by(p.worktree_path, pins.read_lock(p.worktree_path / "apm.lock.yaml"))
         for p in packages
     }
     deps = {p.name: declared_dependencies(p.manifest) for p in packages}
