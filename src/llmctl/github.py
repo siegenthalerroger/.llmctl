@@ -71,7 +71,14 @@ def iso(value: str) -> str:
 
 
 class GitHub:
-    def __init__(self, auth: str = "", base_url: str = API_ROOT, timeout: float = 30.0) -> None:
+    def __init__(
+        self,
+        auth: str = "",
+        base_url: str = API_ROOT,
+        timeout: float = 30.0,
+        *,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
         headers = {
             "User-Agent": USER_AGENT,
             "Accept": "application/vnd.github+json",
@@ -81,7 +88,11 @@ class GitHub:
             headers["Authorization"] = f"Bearer {auth}"
         self.authenticated = bool(auth)
         self.client = httpx.Client(
-            base_url=base_url, headers=headers, timeout=timeout, follow_redirects=True
+            base_url=base_url,
+            headers=headers,
+            timeout=timeout,
+            follow_redirects=True,
+            transport=transport,
         )
 
     # -- transport ------------------------------------------------------

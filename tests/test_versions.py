@@ -398,3 +398,29 @@ class LayoutChangePlanTest(_TaggedPackages):
         self.assertEqual(
             plan.reason, versionlib.LayoutChange(previous=0, current=harness_layout.LAYOUT)
         )
+
+
+class CheckForcedTest(_TaggedPackages):
+    """A forced version is a fresh CalVer that sorts above the tag the next run measures from."""
+
+    def test_a_version_that_is_not_calver_is_refused(self) -> None:
+        with self.assertRaisesRegex(WorkspaceError, "is not YYYY.M.N"):
+            versionlib.check_forced(self.root, "a", "a@2026.1.1", "2026.1")
+
+    def test_a_version_already_tagged_is_refused(self) -> None:
+        with self.assertRaisesRegex(WorkspaceError, "a@2026.1.1 already exists"):
+            versionlib.check_forced(self.root, "a", "a@2026.1.1", "2026.1.1")
+
+    def test_a_version_that_does_not_sort_above_the_baseline_is_refused(self) -> None:
+        for previous, version in (("a@2026.1.1", "2026.1.0"), ("a@2026.1.10", "2026.1.9")):
+            with (
+                self.subTest(previous=previous, version=version),
+                self.assertRaisesRegex(WorkspaceError, "does not sort above"),
+            ):
+                versionlib.check_forced(self.root, "a", previous, version)
+
+    def test_a_version_above_the_baseline_is_accepted(self) -> None:
+        versionlib.check_forced(self.root, "a", "a@2026.1.1", "2026.1.2")
+
+    def test_with_no_earlier_release_any_fresh_version_is_accepted(self) -> None:
+        versionlib.check_forced(self.root, "a", None, "2026.2.1")

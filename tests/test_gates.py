@@ -127,3 +127,60 @@ class CheckGatesTest(RunnerCase):
 
     def test_pack_skips_offline(self) -> None:
         self.assertEqual(self.outcome("pack", offline=True), ("skip", "needs network: --offline"))
+
+
+OLD = "1" * 40
+NEW_PIN = "2" * 40
+
+
+def manifest(ref: str) -> str:
+    return f"name: p\ndependencies:\n  apm:\n    - owner/repo#{ref}\n"
+
+
+def lock_of(commit: str) -> str:
+    return f"dependencies:\n- repo_url: owner/repo\n  resolved_commit: {commit}\n"
+
+
+class LockfilesGateTest(RunnerCase):
+    """The lockfile gate compares each manifest's pins with its lockfile, nothing else."""
+
+    def package(self, manifest_text: str, lock_text: str | None) -> None:
+        write(self.repo, "packages/p/apm.yml", manifest_text)
+        if lock_text is not None:
+            write(self.repo, "packages/p/apm.lock.yaml", lock_text)
+
+    def outcome(self, key: str) -> tuple[str, str]:
+        runner = Runner(check.GATES, only=[key])
+        runner.run(quiet(self.repo))
+        row = runner.rows[0]
+        return row["status"], row["detail"]
+
+    def test_a_lockfile_resolving_exactly_the_pins_passes(self) -> None:
+        self.package(manifest(OLD), lock_of(OLD))
+        self.assertEqual(
+            self.outcome("lockfiles"), ("pass", "1 package lockfile(s) match their pins")
+        )
+
+    def test_a_pin_moved_without_its_lockfile_fails_naming_the_dependency(self) -> None:
+        self.package(manifest(NEW_PIN), lock_of(OLD))
+        status, detail = self.outcome("lockfiles")
+        self.assertEqual(status, "fail")
+        self.assertIn(f"owner/repo pinned at {NEW_PIN[:12]} but locked at {OLD[:12]}", detail)
+
+    def test_a_pin_missing_from_its_lockfile_fails(self) -> None:
+        self.package(manifest(OLD), "dependencies: []\n")
+        status, detail = self.outcome("lockfiles")
+        self.assertEqual(status, "fail")
+        self.assertIn("owner/repo is pinned but not in the lockfile", detail)
+
+    def test_a_package_with_pins_and_no_lockfile_fails(self) -> None:
+        self.package(manifest(OLD), None)
+        status, detail = self.outcome("lockfiles")
+        self.assertEqual(status, "fail")
+        self.assertIn("no apm.lock.yaml", detail)
+
+    def test_a_pin_that_is_not_a_commit_sha_fails_before_the_lockfile_is_read(self) -> None:
+        self.package(manifest("main"), lock_of(OLD))
+        status, detail = self.outcome("lockfiles")
+        self.assertEqual(status, "fail")
+        self.assertIn("must be 40-hex commit SHAs, not main", detail)
