@@ -21,6 +21,7 @@ import typer
 from ruamel.yaml import YAML
 
 from . import proc
+from .errors import LlmctlError
 
 __all__ = [
     "CATALOGUE",
@@ -63,7 +64,7 @@ __all__ = [
 Log = Callable[[str], None]
 
 
-class WorkspaceError(Exception):
+class WorkspaceError(LlmctlError):
     """Anything a caller should report and exit on, rather than trace back."""
 
 

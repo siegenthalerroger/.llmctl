@@ -22,7 +22,7 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
-from .harness_layout import CODEX_NAMESPACE
+from .harness_layout import CODEX_NAMESPACE, LayoutError
 
 __all__ = [
     "ALWAYS_ON_TAG",
@@ -104,7 +104,7 @@ def write_codex_roles(
         for role in roles:
             stem = role.stem
             if stem in owners:
-                raise ValueError(
+                raise LayoutError(
                     f"Codex role {stem!r} is in both {owners[stem]} and {name}; "
                     f"{CODEX_ROLES_DIR.as_posix()}/ holds one file per role"
                 )

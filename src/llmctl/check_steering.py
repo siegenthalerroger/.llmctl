@@ -23,7 +23,8 @@ from typing import NamedTuple
 import typer
 
 from . import workspace
-from .workspace import WorkspaceError, git
+from .errors import LlmctlError
+from .workspace import git
 
 # What governs what. The guidance is one skill per column of the repository's
 # own type table: `meta-steering` owns what the model reads, `meta-harness`
@@ -232,7 +233,7 @@ def main(
     """Show which steering files predate the guidance that governs them."""
     try:
         rows = review(repo.resolve(), include, exclude)
-    except WorkspaceError as exc:
+    except LlmctlError as exc:
         raise workspace.die(exc) from None
 
     if json_out:

@@ -34,6 +34,7 @@ from . import (
 )
 from . import commits as commitlib
 from . import gates as gatelib
+from .errors import LlmctlError
 from .gates import Context, Gate, Need, Outcome, fail, ok, skip
 
 
@@ -264,7 +265,7 @@ def gate_pack(ctx: Context) -> Outcome:
                 releases=changelog.history(ctx.repo, packages),
                 log=lambda *_: None,
             )
-        except pack_run.PackError as exc:
+        except LlmctlError as exc:
             return fail(str(exc).strip().split("\n")[0][:300], error=str(exc))
 
         payload = pack_run.pack_json(["--dry-run", "--offline", "--check-versions"], marketplace)

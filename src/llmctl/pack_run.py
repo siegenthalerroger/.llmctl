@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from . import proc
+from .errors import LlmctlError
 
 __all__ = [
     "PackError",
@@ -14,7 +15,7 @@ __all__ = [
 ]
 
 
-class PackError(Exception):
+class PackError(LlmctlError):
     """A pack that cannot go on, or a marketplace it must not write."""
 
 

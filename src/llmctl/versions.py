@@ -28,6 +28,7 @@ import typer
 from . import commits as commitlib
 from . import harness_layout, workspace
 from .bundle_inputs import McpServers, agent_copies_depend_on_servers, mcp_servers_at
+from .errors import LlmctlError
 from .workspace import Log, Package, WorkspaceError, git
 
 CALVER_RE = re.compile(r"^(?P<y>\d{4})\.(?P<m>\d{1,2})\.(?P<n>\d+)$")
@@ -450,7 +451,7 @@ def main(
             version=version or None,
             fetch=not no_fetch,
         )
-    except WorkspaceError as exc:
+    except LlmctlError as exc:
         raise workspace.die(exc) from None
     if json_out:
         json.dump(as_json(plans, skips), sys.stdout, indent=2)

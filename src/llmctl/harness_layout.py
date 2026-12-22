@@ -37,6 +37,7 @@ from typing import Any
 from ruamel.yaml import YAML
 
 from . import agent_render, agent_source, agent_vocabulary, markdown_links, workspace
+from .errors import LlmctlError
 from .workspace import Log
 
 __all__ = [
@@ -141,7 +142,7 @@ IDENTITY_KEYS = (
 )
 
 
-class LayoutError(Exception):
+class LayoutError(LlmctlError):
     """A bundle or marketplace that cannot be laid out for some harness."""
 
 

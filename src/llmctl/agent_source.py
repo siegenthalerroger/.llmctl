@@ -27,6 +27,7 @@ from .agent_vocabulary import (
     MODEL_ID,
     Harness,
 )
+from .errors import LlmctlError
 
 __all__ = [
     "Agent",
@@ -48,7 +49,7 @@ __all__ = [
 ]
 
 
-class RenderError(Exception):
+class RenderError(LlmctlError):
     """A source agent that cannot be rendered faithfully for some harness."""
 
 

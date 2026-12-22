@@ -70,6 +70,7 @@ from .bundle_plan import (
     swap_bundle,
     will_pack,
 )
+from .errors import LlmctlError
 from .marketplace_tree import (
     README_SOURCE,
     catalogue_entries,
@@ -82,7 +83,7 @@ from .marketplace_tree import (
 from .pack_export import export_package, pack_root
 from .pack_install import audit_export, install_reproducibly
 from .pack_run import PackError, run
-from .workspace import Catalogue, Log, WorkspaceError
+from .workspace import Catalogue, Log
 
 
 class PackReport(NamedTuple):
@@ -164,17 +165,14 @@ class Packer:
             bundle_dep_licenses(bundle_dir, self.dep_map),
         )
         self.log("       licences: {}".format(", ".join(carried)))
-        try:
-            harness_layout.write_harness_components(
-                bundle_dir,
-                category=category,
-                license_expression=" AND ".join(carried),
-                owners=self.owners,
-                mcp_sources=(package.manifest.get("dependencies") or {}).get("mcp") or [],
-                log=self.log,
-            )
-        except harness_layout.LayoutError as error:
-            raise PackError(str(error)) from error
+        harness_layout.write_harness_components(
+            bundle_dir,
+            category=category,
+            license_expression=" AND ".join(carried),
+            owners=self.owners,
+            mcp_sources=(package.manifest.get("dependencies") or {}).get("mcp") or [],
+            log=self.log,
+        )
         return bundle_dir
 
 
@@ -192,11 +190,8 @@ def read_pack_inputs(root: Path) -> PackInputs:
     """The packages, catalogue, marketplace name and MCP server owners under `root`."""
     packages = workspace.packages(root)
     catalogue = read_catalogue(root)
-    try:
-        name = workspace.marketplace_name(catalogue)
-        owners = harness_layout.McpServerOwners.from_packages(packages, name)
-    except (harness_layout.LayoutError, WorkspaceError) as error:
-        raise PackError(str(error)) from error
+    name = workspace.marketplace_name(catalogue)
+    owners = harness_layout.McpServerOwners.from_packages(packages, name)
     return PackInputs(packages=packages, catalogue=catalogue, marketplace_name=name, owners=owners)
 
 
@@ -273,20 +268,14 @@ def pack_all(
     write_always_on_instructions(marketplace, bundles)
     changelog.write(marketplace, releases)
     changelog.write_pi(marketplace, pi_sections)
-    try:
-        install_markers.write_codex_roles(marketplace, bundles, inputs.marketplace_name)
-    except ValueError as error:
-        raise PackError(str(error)) from error
-    try:
-        pi_package.write_pi_agents(marketplace, bundles, log=log)
-        extensions = pi_package.write_pi_extensions(
-            marketplace,
-            bundles,
-            instructions={b: always_on_text(marketplace / "plugins" / b) for b in bundles},
-            log=log,
-        )
-    except harness_layout.LayoutError as error:
-        raise PackError(str(error)) from error
+    install_markers.write_codex_roles(marketplace, bundles, inputs.marketplace_name)
+    pi_package.write_pi_agents(marketplace, bundles, log=log)
+    extensions = pi_package.write_pi_extensions(
+        marketplace,
+        bundles,
+        instructions={b: always_on_text(marketplace / "plugins" / b) for b in bundles},
+        log=log,
+    )
     pi_package.write_pi_package(
         marketplace,
         inputs.catalogue,
@@ -423,7 +412,7 @@ def main(
                 releases=releases,
                 pi_sections=pi_sections,
             )
-    except (PackError, WorkspaceError) as exc:
+    except LlmctlError as exc:
         raise workspace.die(exc) from None
 
 

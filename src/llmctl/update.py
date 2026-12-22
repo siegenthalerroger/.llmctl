@@ -26,6 +26,7 @@ from ruamel.yaml import YAML
 
 from . import gen_notices, proc, workspace
 from . import github as githublib
+from .errors import LlmctlError
 from .workspace import Log, Package, WorkspaceError, label
 
 
@@ -429,7 +430,7 @@ def main(
                 clean_install_output(entry.worktree_path)
             moved.extend(found)
             print(f"       {len(found)} pin(s) moved")
-    except WorkspaceError as exc:
+    except LlmctlError as exc:
         raise workspace.die(exc) from None
 
     token = githublib.token(github_token)
