@@ -540,3 +540,28 @@ class UnfinishedTest(unittest.TestCase):
         self.commit(self.market)
         self.assertEqual(release.committed_version("a", self.market), "")
         self.assertEqual(release.unfinished(self.ws, self.market, [self.package]), ["a@2026.1.1"])
+
+
+class NoPushPagesTest(ReleaseCase):
+    def test_no_push_publishes_no_release_page(self) -> None:
+        client = FakeGitHub()
+        self.release(client=client, no_push=True)
+        self.assertEqual(client.created, [])
+        self.assertEqual(len(Fleet.tags(self.ws)), 2)
+
+    def test_no_push_over_a_stranded_release_publishes_no_release_page(self) -> None:
+        refuse_pushes(self.fleet.market_origin)
+        with self.assertRaises(WorkspaceError):
+            self.release()
+        allow_pushes(self.fleet.market_origin)
+
+        client = FakeGitHub()
+        self.release(client=client, no_push=True)
+        self.assertEqual(client.created, [])
+
+    def test_no_push_over_nothing_to_release_publishes_no_release_page(self) -> None:
+        self.release()
+        client = FakeGitHub()
+        printed = self.release(client=client, no_push=True)
+        self.assertIn("nothing to release", printed)
+        self.assertEqual(client.created, [])

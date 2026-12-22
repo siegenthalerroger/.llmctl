@@ -253,3 +253,69 @@ class VerifyTest(unittest.TestCase):
         self.assertEqual(
             gen_notices.verify(licences, LicenceClient({"o/same": "MIT"}), lambda _line: None), 0
         )
+
+
+class LicenceRuleTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def reference(self, body: str, **kwargs: str) -> check_licenses.Report:
+        write(self.root, f"{SKILLS}/references/r.md", frontmatter(body, **kwargs))
+        return check_licenses.check(self.root)
+
+    def test_an_upstream_with_no_grant_of_rights_cannot_be_borrowed_at_partial_fidelity(
+        self,
+    ) -> None:
+        (error,) = self.reference(entry("adaptedFrom", "NONE", "partly-derived")).errors
+        self.assertIn("no grant of rights", error[1])
+
+    def test_an_unknown_fidelity_is_an_error_and_names_the_value(self) -> None:
+        (error,) = self.reference(entry("adaptedFrom", "MIT", "copied")).errors
+        self.assertIn("unknown fidelity `copied`", error[1])
+
+    def test_an_unrecognised_licence_on_an_unobligated_borrowing_is_only_a_warning(self) -> None:
+        report = self.reference(entry("adaptedFrom", "Nope", "inspiration-only"))
+        self.assertEqual(report.errors, [])
+        (warning,) = report.warnings
+        self.assertIn("unrecognised licence `Nope`", warning[1])
+
+    def test_a_file_declaring_an_unknown_licence_is_an_error(self) -> None:
+        body = entry("adaptedFrom", "MIT", "inspiration-only")
+        (error,) = self.reference(body, license_="Nope").errors
+        self.assertIn("declares unknown licence `Nope`", error[1])
+
+
+class BundleLicenceKeysTest(unittest.TestCase):
+    def test_a_github_url_collapses_to_its_owner_and_repository(self) -> None:
+        self.assertEqual(
+            bundle_licenses.slug("https://github.com/owner/repo.git"), "github.com/owner/repo"
+        )
+
+    def test_a_bare_owner_and_repository_is_a_github_key(self) -> None:
+        self.assertEqual(bundle_licenses.slug("owner/repo"), "github.com/owner/repo")
+
+    def test_a_documentation_site_keeps_its_host_and_no_path(self) -> None:
+        self.assertEqual(bundle_licenses.slug("https://helm.sh/docs/topics/charts/"), "helm.sh")
+
+    def test_an_identifier_resolver_keys_each_work_by_its_identifier(self) -> None:
+        first = bundle_licenses.slug("https://openlibrary.org/works/OL1W")
+        second = bundle_licenses.slug("https://openlibrary.org/works/OL2W")
+        self.assertEqual(first, "openlibrary.org/works/OL1W")
+        self.assertNotEqual(first, second)
+
+    def test_a_key_already_in_the_map_is_returned_as_it_is(self) -> None:
+        licenses = {"github.com/Owner/Repo": "MIT"}
+        self.assertEqual(
+            bundle_licenses.canonical("github.com/Owner/Repo", licenses), "github.com/Owner/Repo"
+        )
+
+    def test_case_is_folded_to_the_map_key_spelling(self) -> None:
+        licenses = {"github.com/Owner/Repo": "MIT"}
+        self.assertEqual(
+            bundle_licenses.canonical("github.com/owner/repo", licenses), "github.com/Owner/Repo"
+        )
+
+    def test_a_key_the_map_does_not_hold_is_returned_unchanged(self) -> None:
+        self.assertEqual(
+            bundle_licenses.canonical("github.com/Other/Repo", {}), "github.com/Other/Repo"
+        )
