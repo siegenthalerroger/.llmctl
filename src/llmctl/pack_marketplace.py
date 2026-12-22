@@ -63,6 +63,7 @@ from .bundle.plan import (
 from .core import cli_options, workspace
 from .core.cli_options import Log
 from .core.errors import LlmctlError, PackError
+from .core.markdown_frontmatter import fence_whitespace_warnings
 from .core.workspace import Catalogue
 from .harness import layout as harness_layout
 from .harness import mcp as harness_mcp
@@ -287,6 +288,8 @@ def pack_all(
     _write_pi_package(marketplace, inputs, bundles, versions, log)
     run(["apm", "pack"], marketplace)
     catalog.write(marketplace, bundles, packed_delivery(marketplace, bundles))
+    for warning in fence_whitespace_warnings(packer.plugins_dir):
+        log(f"[warning] {warning}")
     gen_notices.write(root, marketplace)
     log(
         f"[done] {len(built.packed)} bundle(s) packed, {len(built.kept)} kept, both "

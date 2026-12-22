@@ -23,7 +23,7 @@ from typing import Any
 
 from llmctl.bundle.manifest import CLAUDE_MANIFEST, bundle_dir
 from llmctl.core import yaml_io
-from llmctl.core.markdown_frontmatter import keys_of_file
+from llmctl.core.markdown_frontmatter import keys_of_packed_file
 from llmctl.harness.names import CODEX_NAMESPACE, COPILOT_NAMESPACE
 
 __all__ = [
@@ -104,7 +104,7 @@ def _json(path: Path) -> dict[str, Any]:
 
 
 def read_frontmatter(path: Path) -> dict[str, Any]:
-    return keys_of_file(path)
+    return keys_of_packed_file(path)
 
 
 def summary_of(description: object) -> str:

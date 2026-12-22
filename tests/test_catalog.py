@@ -9,6 +9,7 @@ from pathlib import Path
 
 from llmctl import pack_marketplace
 from llmctl.core.errors import LayoutError
+from llmctl.core.markdown_frontmatter import fence_whitespace_warnings
 from llmctl.pack import catalog
 
 from .support import write
@@ -90,9 +91,18 @@ class CatalogTest(unittest.TestCase):
         )
         self.assertEqual(self.by_name["s"].summary, "Does s.")
 
-    def test_a_fence_the_rule_refuses_stops_the_catalogue_naming_the_file(self) -> None:
-        write(self.root, "plugins/p/skills/s/SKILL.md", "---\ndescription: Does s.\n--- \n")
-        with self.assertRaisesRegex(LayoutError, "skills/s/SKILL.md: .*whitespace follows"):
+    def test_whitespace_after_a_packed_fence_is_read_past_and_warned_about(self) -> None:
+        write(self.root, "plugins/p/skills/s/SKILL.md", "---\ndescription: Other s.\n--- \n")
+        (plugin,) = catalog.read_marketplace(self.root, ["p"])
+        self.assertEqual({c.name: c for c in plugin.components}["s"].summary, "Other s.")
+        self.assertEqual(
+            fence_whitespace_warnings(self.root / "plugins"),
+            ["p/skills/s/SKILL.md: whitespace follows a frontmatter fence; read without it"],
+        )
+
+    def test_any_other_fence_the_rule_refuses_stops_the_catalogue_naming_the_file(self) -> None:
+        write(self.root, "plugins/p/skills/s/SKILL.md", "---\ndescription: Does s.\n")
+        with self.assertRaisesRegex(LayoutError, "skills/s/SKILL.md: .*no closing"):
             catalog.read_marketplace(self.root, ["p"])
 
     def test_a_skill_reaches_every_harness_whose_manifest_reads_its_directory(self) -> None:
