@@ -97,6 +97,12 @@ def environ_without_harnesses() -> dict[str, str]:
     return {**kept, "PATH": os.pathsep.join(without_clis)}
 
 
+def setUpModule() -> None:
+    isolation = mock.patch.dict(os.environ, environ_without_harnesses(), clear=True)
+    isolation.start()
+    unittest.addModuleCleanup(isolation.stop)
+
+
 class MarkerAgreementTest(unittest.TestCase):
     def test_hashes_agree_with_the_packer(self) -> None:
         for text in ("a\r\nb  \n\n", "\n\nx", ""):
@@ -126,7 +132,6 @@ class _Home(unittest.TestCase):
 
     def setUp(self) -> None:
         tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(mock.patch.dict(os.environ, environ_without_harnesses(), clear=True))
         self.home, self.cwd = tmp / "home", tmp / "repo"
         self.cwd.mkdir()
         self.source = published(tmp / "market", baseline="2026.12.3", style="Be briefer.")

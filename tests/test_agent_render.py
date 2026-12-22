@@ -739,3 +739,10 @@ class LintTest(unittest.TestCase):
             agent_with(models=["gpt-6.2-sol"], reasoningEffort="low")
         ).warnings
         self.assertEqual(sorted(w.split("`")[1] for w in warnings), ["models", "reasoningEffort"])
+
+    def test_a_level_every_harness_has_is_accepted(self) -> None:
+        self.assertEqual(agent_lint.lint(agent_with(**{"reasoning-effort": "xhigh"})).errors, ())
+
+    def test_a_mixed_allowlist_warns_that_codex_keeps_built_in_tools(self) -> None:
+        warnings = agent_lint.lint(agent_with(tools=["Read", "mcp__github__get_issue"])).warnings
+        self.assertTrue(any("Codex cannot limit built-in tools" in w for w in warnings), warnings)

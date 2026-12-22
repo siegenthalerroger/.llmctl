@@ -32,8 +32,9 @@ class AgentRulesTest(unittest.TestCase):
         errors, warnings = check("model: sonnet\neffort: high\nreasoning-effort: high\n")
         self.assertEqual((errors, warnings), ([], []))
 
-    def test_what_the_lint_refuses_is_a_gate_error(self) -> None:
-        self.assertTrue(any("`model`" in e for e in errors_for("model: gpt-6.2-sol\n")))
+    def test_every_error_the_lint_finds_is_a_gate_error(self) -> None:
+        # Pi and Codex each lack the level, so the lint reports two errors.
+        self.assertEqual(len(errors_for("reasoning-effort: none\n")), 2)
 
     def test_what_the_lint_warns_about_is_a_gate_warning(self) -> None:
         errors, warnings = check("disallowedTools: Bash\n")
