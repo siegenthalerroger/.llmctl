@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from llmctl.core.errors import LayoutError
-from llmctl.core.markdown_frontmatter import Frontmatter, field, frontmatter_block
+from llmctl.core.markdown_frontmatter import field, readable_frontmatter
 
 from .manifest import bundle_dir, read_claude_manifest
 
@@ -38,22 +38,10 @@ HASH_CHARS = 12
 
 def always_on_body(text: str) -> str | None:
     """The body of an instruction without `applyTo`, the ones every session loads."""
-    frontmatter = _well_fenced(text)
+    frontmatter = readable_frontmatter(text)
     if _is_path_scoped(frontmatter.block):
         return None
     return frontmatter.body.strip() or None
-
-
-def _well_fenced(text: str) -> Frontmatter:
-    """The frontmatter of `text`, refusing a block the fence rule cannot read.
-
-    A block that is not read has no `applyTo`, so its file would be packed whole,
-    YAML included, as an instruction for every session.
-    """
-    frontmatter = frontmatter_block(text)
-    if frontmatter.problems:
-        raise LayoutError("frontmatter cannot be read: " + "; ".join(frontmatter.problems))
-    return frontmatter
 
 
 def _instruction_texts(bundle_dir: Path) -> list[str]:
@@ -61,7 +49,7 @@ def _instruction_texts(bundle_dir: Path) -> list[str]:
     for file in sorted((bundle_dir / "instructions").glob("*.instructions.md")):
         text = file.read_text(encoding="utf-8")
         try:
-            _well_fenced(text)
+            readable_frontmatter(text)
         except LayoutError as err:
             raise LayoutError(f"{bundle_dir.name}/instructions/{file.name}: {err}") from err
         texts.append(text)
@@ -74,7 +62,7 @@ def _is_path_scoped(block: str | None) -> bool:
 
 def path_scoped_index_line(text: str) -> str | None:
     """The `- <description>` line the SessionStart hook adds for a path-scoped instruction."""
-    block = _well_fenced(text).block
+    block = readable_frontmatter(text).block
     if block is None or not _is_path_scoped(block):
         return None
     description = field(block, "description")

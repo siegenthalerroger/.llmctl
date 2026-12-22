@@ -6,7 +6,7 @@ publish. So the packer writes them into the marketplace too, rebuilt on every
 pack from the release tags rather than appended to, because the marketplace
 holds nothing that is not regenerated.
 
-Each release's notes are what its tag annotation records (`versions.notes_of`).
+Each release's notes are what its tag annotation records (`release_plan.notes_of`).
 A tag cut before annotations carried notes gets them rebuilt from its commits,
 the same text `release_notes.build` writes without a GitHub token. The release
 being made has no tag yet, so its caller passes it in as `pending`.
@@ -27,7 +27,7 @@ from llmctl.harness.pi import PI_CHANGELOG
 from llmctl.pack.catalog import CHANGELOG
 
 from . import notes as release_notes
-from . import plan as versionlib
+from . import plan as release_plan
 
 __all__ = [
     "MAX_NOTE_LINES",
@@ -65,7 +65,7 @@ def _tag_date(repo: Path, tag: str) -> str:
 
 
 def _notes_for(repo: Path, package: Package, tag: str) -> str:
-    recorded = versionlib.notes_of(repo, tag)
+    recorded = release_plan.notes_of(repo, tag)
     if recorded:
         return recorded
     try:
@@ -95,7 +95,7 @@ def history(
         for tag in tags:
             if len(own) >= limit:
                 break
-            version = versionlib.version_of(tag)
+            version = release_plan.version_of(tag)
             if any(entry.version == version for entry in own):
                 continue
             own.append(
@@ -209,7 +209,7 @@ def _timeline(
     pending_releases = [_Release(_PENDING_AT, entry, None) for entry in pending.values()]
     releases = [*_tagged_releases(repo, packages), *pending_releases]
     highest_first = sorted(
-        releases, key=lambda r: versionlib.version_key(r.entry.version), reverse=True
+        releases, key=lambda r: release_plan.version_key(r.entry.version), reverse=True
     )
     return sorted(highest_first, key=lambda r: r.at)
 
@@ -224,7 +224,7 @@ def _sections(timeline: Sequence[_Release]) -> list[list[_Release]]:
     spans: list[list[_Release]] = []
     highest: tuple[int, ...] = ()
     for release in timeline:
-        key = versionlib.version_key(release.entry.version)
+        key = release_plan.version_key(release.entry.version)
         if key > highest:
             highest = key
             spans.append([])
@@ -235,7 +235,7 @@ def _sections(timeline: Sequence[_Release]) -> list[list[_Release]]:
 def _newest_first(span: Sequence[_Release]) -> list[_Release]:
     """A span's releases newest first, the run's highest version leading its moment."""
     highest_first = sorted(
-        span, key=lambda r: versionlib.version_key(r.entry.version), reverse=True
+        span, key=lambda r: release_plan.version_key(r.entry.version), reverse=True
     )
     return sorted(highest_first, key=lambda r: r.at, reverse=True)
 

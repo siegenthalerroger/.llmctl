@@ -35,7 +35,7 @@ from .pack import export as pack_export
 from .pack import run as pack_run
 from .releases import changelog
 from .releases import notes as release_notes
-from .releases import plan as versionlib
+from .releases import plan as release_plan
 
 
 def refuse_dirty(marketplace: Path, allowed: bool, show: int = 12) -> None:
@@ -67,7 +67,7 @@ def refuse_dirty(marketplace: Path, allowed: bool, show: int = 12) -> None:
     )
 
 
-def refuse_taken_tags(ws: Path, plans: Sequence[versionlib.Plan]) -> None:
+def refuse_taken_tags(ws: Path, plans: Sequence[release_plan.Plan]) -> None:
     """A tag that exists is a release that happened; re-cutting it would publish
     different bundles under a version somebody already has."""
     taken = []
@@ -99,11 +99,11 @@ def unfinished(ws: Path, marketplace: Path, packages: Sequence[Package]) -> list
     published = {line.rpartition("refs/tags/")[2] for line in listing.splitlines()}
     found = []
     for package in packages:
-        tag = versionlib.last_tag(ws, package.name)
+        tag = release_plan.last_tag(ws, package.name)
         if not tag or tag in published:
             continue
         tagged = bool(git.git(["tag", "--list", tag], marketplace))
-        if tagged or committed_version(package.name, marketplace) != versionlib.version_of(tag):
+        if tagged or committed_version(package.name, marketplace) != release_plan.version_of(tag):
             found.append(tag)
     return found
 
@@ -163,13 +163,13 @@ def ensure_releases(
     pulls: dict = {}
     failures, refused = [], []
     for package in packages:
-        tag = versionlib.last_tag(ws, package.name)
+        tag = release_plan.last_tag(ws, package.name)
         if not tag:
             continue
         try:
             if client.release_for_tag(owner, repo, tag):
                 continue
-            version = versionlib.version_of(tag)
+            version = release_plan.version_of(tag)
             body = prepared.get(tag)
             if body is None:
                 body = release_notes.build(
@@ -248,7 +248,7 @@ def main(
 
 
 def pack(
-    ws: Path, marketplace: Path, plans: Sequence[versionlib.Plan], notes: dict[str, str]
+    ws: Path, marketplace: Path, plans: Sequence[release_plan.Plan], notes: dict[str, str]
 ) -> None:
     """Pack HEAD into `marketplace` at the planned versions, the changelog included."""
     scratch = ws / "build"
@@ -284,8 +284,8 @@ def release(
 ) -> None:
     # The same code `apm run versions` prints from, so a preview cannot disagree
     # with what gets published.
-    plans, skips = versionlib.plan(ws, ref="HEAD", only=only, force=force, version=version)
-    versionlib.report(plans, skips)
+    plans, skips = release_plan.plan(ws, ref="HEAD", only=only, force=force, version=version)
+    release_plan.report(plans, skips)
     client = _github_client(token)
     if not plans:
         _release_nothing(
@@ -330,7 +330,7 @@ def _github_client(token: str) -> githublib.GitHub | None:
 
 
 def _release_notes(
-    ws: Path, plans: Sequence[versionlib.Plan], client: githublib.GitHub | None
+    ws: Path, plans: Sequence[release_plan.Plan], client: githublib.GitHub | None
 ) -> dict[str, str]:
     owner, repo_name = git.remote_slug(ws) if client else ("", "")
     pulls: dict = {}
@@ -375,7 +375,7 @@ def _finish_stranded(
 
 
 def _preview_release(
-    plans: Sequence[versionlib.Plan], notes: dict[str, str], stranded: Sequence[str]
+    plans: Sequence[release_plan.Plan], notes: dict[str, str], stranded: Sequence[str]
 ) -> None:
     for plan in plans:
         print(f"\n--- {plan.name}@{plan.next}\n{notes[plan.name]}")
@@ -387,7 +387,7 @@ def _preview_release(
 def _publish_release(
     ws: Path,
     marketplace: Path,
-    plans: Sequence[versionlib.Plan],
+    plans: Sequence[release_plan.Plan],
     notes: dict[str, str],
     stranded: Sequence[str],
     *,
@@ -395,7 +395,7 @@ def _publish_release(
 ) -> bool:
     summary = ", ".join(f"{p.name} {p.next}" for p in plans)
     fresh = {
-        f"{p.name}@{p.next}": versionlib.tag_message(p.name, p.next, notes[p.name]) for p in plans
+        f"{p.name}@{p.next}": release_plan.tag_message(p.name, p.next, notes[p.name]) for p in plans
     }
     return publish(ws, marketplace, fresh, stranded, f"chore(release): {summary}", no_push=no_push)
 
@@ -405,7 +405,7 @@ def _publish_release_pages(
     every: Sequence[Package],
     released: set[str],
     stranded: Sequence[str],
-    plans: Sequence[versionlib.Plan],
+    plans: Sequence[release_plan.Plan],
     notes: dict[str, str],
     client: githublib.GitHub,
 ) -> None:
@@ -450,7 +450,7 @@ def publish(
         if git.git(["tag", "--list", tag], marketplace):
             continue
         name, _, number = tag.partition("@")
-        message = versionlib.tag_message(name, number, versionlib.notes_of(ws, tag))
+        message = release_plan.tag_message(name, number, release_plan.notes_of(ws, tag))
         git.tag(marketplace, tag, message)
         print(f"[tag ] {tag} -> the marketplace")
 

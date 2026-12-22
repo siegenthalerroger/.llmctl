@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 
 from llmctl.core.errors import LayoutError
-from llmctl.core.markdown_frontmatter import frontmatter_block, mapping_of
+from llmctl.core.markdown_frontmatter import frontmatter_block, keys_or_empty
 
 
 class BodyTest(unittest.TestCase):
@@ -41,14 +41,14 @@ class MappingTest(unittest.TestCase):
     def test_the_keys_are_read_whatever_the_line_endings(self) -> None:
         for text in ("---\nname: a\n---\nBody\n", "---\r\nname: a\r\n---\r\nBody\r\n"):
             with self.subTest(text=text):
-                self.assertEqual(mapping_of(text), {"name": "a"})
+                self.assertEqual(keys_or_empty(text), {"name": "a"})
 
     def test_no_block_or_no_mapping_is_no_keys(self) -> None:
         for text in ("# Title\n", "---\n- a\n---\n", "---\na: [\n---\n"):
             with self.subTest(text=text):
-                self.assertEqual(mapping_of(text), {})
+                self.assertEqual(keys_or_empty(text), {})
 
     def test_a_block_the_fence_rule_refuses_is_an_error_not_no_keys(self) -> None:
         for text in ("---\nname: a\n", "---\nname: a\n--- \n", " ---\nname: a\n---\n"):
             with self.subTest(text=text), self.assertRaises(LayoutError):
-                mapping_of(text)
+                keys_or_empty(text)

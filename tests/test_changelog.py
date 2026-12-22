@@ -14,7 +14,7 @@ from llmctl.core import workspace
 from llmctl.harness import layout as harness_layout
 from llmctl.releases import changelog
 from llmctl.releases import notes as release_notes
-from llmctl.releases import plan as versionlib
+from llmctl.releases import plan as release_plan
 
 from .support import commit_all, write
 
@@ -53,17 +53,17 @@ class ChangelogTest(unittest.TestCase):
             "GIT_COMMITTER_EMAIL": "t@example.com",
         }
         with mock.patch.dict(os.environ, tagger):
-            gitlib.tag(self.root, "a@2026.2.1", versionlib.tag_message("a", "2026.2.1", NOTES))
+            gitlib.tag(self.root, "a@2026.2.1", release_plan.tag_message("a", "2026.2.1", NOTES))
         self.packages = workspace.packages(self.root, ref="HEAD")
 
     def test_notes_recorded_in_the_tag_keep_their_headings(self) -> None:
-        self.assertEqual(versionlib.notes_of(self.root, "a@2026.2.1"), NOTES)
+        self.assertEqual(release_plan.notes_of(self.root, "a@2026.2.1"), NOTES)
 
     def test_the_layout_trailer_still_reads_after_the_notes(self) -> None:
-        self.assertEqual(versionlib.layout_of(self.root, "a@2026.2.1"), harness_layout.LAYOUT)
+        self.assertEqual(release_plan.layout_of(self.root, "a@2026.2.1"), harness_layout.LAYOUT)
 
     def test_a_tag_without_notes_has_none(self) -> None:
-        self.assertEqual(versionlib.notes_of(self.root, "a@2026.1.1"), "")
+        self.assertEqual(release_plan.notes_of(self.root, "a@2026.1.1"), "")
 
     def test_history_is_newest_first_and_rebuilds_missing_notes(self) -> None:
         entries = changelog.history(self.root, self.packages)
@@ -109,7 +109,7 @@ def tag_on(root: Path, name: str, version: str, notes: str, day: str) -> None:
         "GIT_COMMITTER_EMAIL": "t@example.com",
     }
     with mock.patch.dict(os.environ, dated):
-        gitlib.tag(root, f"{name}@{version}", versionlib.tag_message(name, version, notes))
+        gitlib.tag(root, f"{name}@{version}", release_plan.tag_message(name, version, notes))
 
 
 class PiChangelogTest(unittest.TestCase):
@@ -169,7 +169,7 @@ class PiChangelogTest(unittest.TestCase):
     def test_the_newest_section_is_the_version_the_package_would_carry(self) -> None:
         pending = {"a": changelog.Entry("a", "2026.3.1", "2026-03-01", "A 2026.3.1")}
         latest = {"a": "2026.3.1", "b": "2026.1.2"}
-        newest = max(latest.values(), key=versionlib.version_key)
+        newest = max(latest.values(), key=release_plan.version_key)
         self.assertEqual(self.sections(pending=pending)[0].version, newest)
 
     def test_the_limit_keeps_the_newest_sections(self) -> None:
@@ -207,14 +207,14 @@ class LayoutMigrationNotesTest(unittest.TestCase):
         write(self.root, "packages/a/apm.yml", "name: a\nversion: 0.0.0\n")
         write(self.root, "apm.marketplace.yml", "name: stable\nmarketplace: {}\n")
         commit_all(self.root, "2026-01-01T00:00:00Z")
-        message = versionlib.tag_message("a", "2026.1.1").replace(
-            f"{versionlib.LAYOUT_TRAILER}: {harness_layout.LAYOUT}",
-            f"{versionlib.LAYOUT_TRAILER}: {harness_layout.LAYOUT - 1}",
+        message = release_plan.tag_message("a", "2026.1.1").replace(
+            f"{release_plan.LAYOUT_TRAILER}: {harness_layout.LAYOUT}",
+            f"{release_plan.LAYOUT_TRAILER}: {harness_layout.LAYOUT - 1}",
         )
         git(self.root, "tag", "-a", "a@2026.1.1", "-m", message)
 
     def release_entries(self) -> list[changelog.Entry]:
-        (plan,) = versionlib.plan(self.root, ref="HEAD", fetch=False)[0]
+        (plan,) = release_plan.plan(self.root, ref="HEAD", fetch=False)[0]
         notes = release_notes.build(plan)
         return [changelog.Entry("a", plan.next, "2026-12-20", notes)]
 
@@ -256,6 +256,6 @@ class LayoutMigrationNotesTest(unittest.TestCase):
             "-a",
             "a@2026.1.1",
             "-m",
-            versionlib.tag_message("a", "2026.1.1"),
+            release_plan.tag_message("a", "2026.1.1"),
         )
-        self.assertEqual(versionlib.plan(self.root, ref="HEAD", fetch=False)[0], [])
+        self.assertEqual(release_plan.plan(self.root, ref="HEAD", fetch=False)[0], [])
