@@ -60,7 +60,7 @@ ROLE_RE = re.compile(
 
 
 def content_hash(text: str) -> str:
-    """Must agree with llmctl.install_markers.content_hash (a test holds them together)."""
+    """Must agree with llmctl.bundle.always_on.content_hash (a test holds them together)."""
     lines = [line.rstrip() for line in text.replace("\r\n", "\n").split("\n")]
     normalised = "\n".join(lines).strip("\n")
     return "sha256:" + hashlib.sha256(normalised.encode("utf-8")).hexdigest()[:HASH_CHARS]
