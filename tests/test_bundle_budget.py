@@ -11,6 +11,7 @@ from yaml import YAMLError
 
 from llmctl.bundle import budget as bundle_budget
 from llmctl.bundle.budget import Size
+from llmctl.core.errors import LayoutError
 
 from .support import write
 
@@ -107,6 +108,19 @@ class ListingEntryTest(unittest.TestCase):
         path = self.entry("description: Show me the docs", "x: [")
         with self.assertRaises(YAMLError):
             bundle_budget.listing_entry(path, name="demo")
+
+    def test_a_fence_the_rule_refuses_stops_the_measurement_too(self) -> None:
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        path = directory / "SKILL.md"
+        path.write_text("---\ndescription: Show me the docs\n--- \nBody\n", encoding="utf-8")
+        with self.assertRaisesRegex(LayoutError, "whitespace follows the closing"):
+            bundle_budget.listing_entry(path, name="demo")
+
+    def test_a_file_without_a_block_is_listed_by_its_name_alone(self) -> None:
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        path = directory / "SKILL.md"
+        path.write_text("Body\n", encoding="utf-8")
+        self.assertEqual(bundle_budget.listing_entry(path, name="demo"), 4)
 
 
 class Report(unittest.TestCase):
