@@ -124,8 +124,13 @@ class Package:
 
     @property
     def mcp_sources(self) -> list[Mapping[str, Any]]:
-        """The MCP servers this package declares under `dependencies.mcp`, as written."""
-        return (self.manifest.get("dependencies") or {}).get("mcp") or []
+        """The MCP servers this package declares under `dependencies.mcp`, one mapping each.
+
+        A server may be declared by name alone, as a bare string; that is the same
+        as a mapping with only a `name`, so every reader sees one shape.
+        """
+        declared = (self.manifest.get("dependencies") or {}).get("mcp") or []
+        return [{"name": server} if isinstance(server, str) else server for server in declared]
 
 
 def packages(ws: Path | str, *, ref: str | None = None) -> list[Package]:
@@ -210,8 +215,5 @@ def select(ws: Path | str, wanted: list[str], *, ref: str | None = None) -> list
 
 def mcp_server_names(package: Package) -> list[str]:
     """The MCP servers a package declares under `dependencies.mcp`, by name."""
-    names = (
-        server.get("name") if isinstance(server, Mapping) else server
-        for server in package.mcp_sources
-    )
+    names = (server.get("name") for server in package.mcp_sources)
     return [str(name) for name in names if name]
