@@ -14,6 +14,8 @@ from frontmatter.default_handlers import YAMLHandler
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
+from .errors import LayoutError
+
 __all__ = [
     "FENCE",
     "Frontmatter",
@@ -105,9 +107,13 @@ def metadata_of(text: str) -> dict[str, object]:
 
     Its YAML 1.1 scalars are the ones the discovery budget was measured with (`yes`
     is true), and a malformed block raises its YAML error rather than returning
-    nothing, so a broken file stops the measurement instead of skewing it.
+    nothing, so a broken file stops the measurement instead of skewing it. A block
+    the fence rule refuses stops it the same way: only a file with no block has no keys.
     """
-    block = frontmatter_block(text).block
+    found = frontmatter_block(text)
+    if found.problems:
+        raise LayoutError("frontmatter cannot be read: " + "; ".join(found.problems))
+    block = found.block
     if block is None:
         return {}
     data = YAMLHandler().load(block)

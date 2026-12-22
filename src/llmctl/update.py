@@ -19,7 +19,7 @@ import re
 import shutil
 from collections.abc import Sequence
 from pathlib import Path
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
 import typer
 from ruamel.yaml import YAML
@@ -45,6 +45,10 @@ class Moved(NamedTuple):
     after: str
     via: str
 
+
+VIA_APM: Final = "apm update"
+VIA_HEAD: Final = "HEAD, untagged upstream"
+VIA_UNKNOWN: Final = "source unknown, tag listing failed"
 
 SEMVER_TAG_RE = re.compile(r"^refs/tags/v?\d+\.\d+\.\d+\^\{\}$")
 
@@ -217,10 +221,10 @@ def update_package(
         if key in before and before[key].lower() != sha.lower():
             try:
                 untagged = key in bumped or (review_only and not has_annotated_semver_tag(key))
+                via = VIA_HEAD if untagged else VIA_APM
             except WorkspaceError as err:
                 problems.append(str(err))
-                untagged = False
-            via = "HEAD, untagged upstream" if untagged else "apm update"
+                via = VIA_UNKNOWN
             moved.append(Moved(package.directory, key, before[key], sha, via))
     return moved, not review_only, "; ".join(problems)
 

@@ -120,6 +120,16 @@ class UpdatePackageTest(unittest.TestCase):
         self.assertEqual([m.via for m in moved], ["HEAD, untagged upstream"])
         self.assertEqual(problem, "")
 
+    def test_a_pin_moved_by_hand_is_credited_to_nobody_when_the_tags_cannot_be_listed(self) -> None:
+        write(self.package.worktree_path, "apm.yml", MANIFEST.replace(OLD, NEW))
+        write(self.package.worktree_path, "apm.lock.yaml", lock_of(NEW))
+        offline = mock.patch.object(update.proc, "run_text", return_value=done(returncode=128))
+        with offline:
+            moved, _, problem = update.update_package(self.ws, self.package, True, quiet)
+
+        self.assertEqual([m.via for m in moved], ["source unknown, tag listing failed"])
+        self.assertIn("git ls-remote --tags failed", problem)
+
     def test_an_apm_update_failure_is_reported_as_a_problem_not_raised(self) -> None:
         failed = done(returncode=1, stderr="Expected exactly one apm.yml entry\n")
         apm = mock.patch.object(update.proc, "apm", side_effect=fake_apm(update=failed))
