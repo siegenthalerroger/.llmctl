@@ -17,6 +17,7 @@ from pathlib import Path
 from unittest import mock
 
 from llmctl import bundle_plan, marketplace_tree, pack_install, pack_run
+from llmctl.bundle import packed_version
 
 from .support import write
 
@@ -118,7 +119,7 @@ class BundleCurrencyTest(unittest.TestCase):
 
     def test_a_bundle_without_a_manifest_is_packed(self) -> None:
         write(self.plugins, "llmctl-demo/skills/s/SKILL.md", "x")
-        self.assertIsNone(bundle_plan.packed_version(self.plugins / "llmctl-demo"))
+        self.assertIsNone(packed_version(self.plugins / "llmctl-demo"))
         self.assertFalse(bundle_plan.bundle_is_current(self.plugins, "llmctl-demo", "2026.12.1"))
 
 

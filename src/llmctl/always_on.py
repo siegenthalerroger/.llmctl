@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from . import install_markers
+from .bundle import bundle_dir, read_claude_manifest
 from .markdown_frontmatter import frontmatter_block, mapping_of
 
 __all__ = [
@@ -80,11 +81,11 @@ def write_always_on_instructions(marketplace: Path, bundles: Sequence[str]) -> N
     """
     sections = []
     for bundle in bundles:
-        bundle_dir = marketplace / "plugins" / bundle
-        text = always_on_text(bundle_dir)
+        folder = bundle_dir(marketplace, bundle)
+        text = always_on_text(folder)
         if not text:
             continue
-        manifest = json.loads((bundle_dir / ".claude-plugin" / "plugin.json").read_text("utf-8"))
+        manifest = read_claude_manifest(folder)
         block = install_markers.always_on_block(manifest["name"], manifest["version"], text)
         sections.append(f"## {manifest['name']}\n\n" + fenced(block))
     header = (

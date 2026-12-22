@@ -17,9 +17,12 @@ from .yaml_io import read_yaml, yaml_rt
 
 __all__ = [
     "CATALOGUE",
+    "CROSS_MARKETPLACE",
+    "DEPENDENCIES_KEY",
     "INSTALL_OUTPUT",
     "Catalogue",
     "Package",
+    "declared_dependencies",
     "included",
     "marketplace_name",
     "matches",
@@ -69,6 +72,27 @@ def marketplace_name(catalogue: object) -> str:
     return name
 
 
+# The apm.yml key naming the sibling plugins a package depends on. APM ignores
+# it (and warns, as for `displayName`); the packer copies it into the Claude
+# manifest's `dependencies`.
+DEPENDENCIES_KEY = "pluginDependencies"
+# Why a `name@marketplace` entry is refused, in the gate and the packer alike.
+CROSS_MARKETPLACE = (
+    "names a plugin in another marketplace, which is not supported: Claude Code "
+    "needs `allowCrossMarketplaceDependenciesOn` in this marketplace's "
+    "marketplace.json for it, APM refuses that key, and without it the plugin "
+    "installs but fails to load (siegenthalerroger/.llmctl#102)"
+)
+
+
+def declared_dependencies(manifest: Mapping) -> list[str]:
+    """The plugin names a package manifest lists under `pluginDependencies`."""
+    value = manifest.get(DEPENDENCIES_KEY) or []
+    if isinstance(value, str):
+        value = [value]
+    return [str(name) for name in value]
+
+
 # What `apm install` writes into a package beside the lockfile. Git-ignored,
 # never exported, never committed -- one list, so the .gitignore, the worktree
 # export and the update command cannot disagree about what is install output.
@@ -92,6 +116,16 @@ class Package:
     name: str  # apm.yml `name:`
     manifest: dict  # the parsed apm.yml (round-trip map)
     ref: str | None = None  # the git commit the package was read at; None: the worktree
+
+    @property
+    def plugin_dependencies(self) -> list[str]:
+        """The sibling plugins this package lists under `pluginDependencies`."""
+        return declared_dependencies(self.manifest)
+
+    @property
+    def mcp_sources(self) -> list[Mapping[str, Any]]:
+        """The MCP servers this package declares under `dependencies.mcp`, as written."""
+        return (self.manifest.get("dependencies") or {}).get("mcp") or []
 
 
 def packages(ws: Path | str, *, ref: str | None = None) -> list[Package]:
@@ -174,8 +208,10 @@ def select(ws: Path | str, wanted: list[str], *, ref: str | None = None) -> list
     return chosen
 
 
-def mcp_server_names(manifest: Mapping[str, Any]) -> list[str]:
-    """The MCP servers a package manifest declares under `dependencies.mcp`, by name."""
-    servers = (manifest.get("dependencies") or {}).get("mcp") or []
-    names = (server.get("name") if isinstance(server, Mapping) else server for server in servers)
+def mcp_server_names(package: Package) -> list[str]:
+    """The MCP servers a package declares under `dependencies.mcp`, by name."""
+    names = (
+        server.get("name") if isinstance(server, Mapping) else server
+        for server in package.mcp_sources
+    )
     return [str(name) for name in names if name]

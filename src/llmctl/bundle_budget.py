@@ -17,12 +17,12 @@ waits for the real numbers.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from . import always_on
+from .bundle import CLAUDE_MANIFEST, read_claude_manifest
 from .markdown_frontmatter import mapping_of
 
 __all__ = ["COMMON", "TARGET", "Size", "combinations", "measure", "report", "table", "warnings"]
@@ -65,9 +65,7 @@ def listing_entries(bundle_dir: Path) -> list[int]:
 
 def measure(bundle_dir: Path) -> Size:
     """One packed bundle's sizes, named by its plugin.json `name`."""
-    name = json.loads((bundle_dir / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))[
-        "name"
-    ]
+    name = read_claude_manifest(bundle_dir)["name"]
     listed = listing_entries(bundle_dir)
     return Size(
         name=name,
@@ -124,10 +122,6 @@ def warnings(rows: Sequence[Size], target: int = TARGET) -> list[str]:
 
 def report(plugins: Path) -> tuple[str, list[str]]:
     """The table and the over-target warnings for every bundle under `plugins`."""
-    sizes = [
-        measure(b)
-        for b in sorted(plugins.iterdir())
-        if (b / ".claude-plugin" / "plugin.json").is_file()
-    ]
+    sizes = [measure(b) for b in sorted(plugins.iterdir()) if (b / CLAUDE_MANIFEST).is_file()]
     rows = [*sizes, *combinations(sizes)]
     return table(rows), warnings(rows)

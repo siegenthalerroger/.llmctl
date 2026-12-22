@@ -36,6 +36,7 @@ from . import (
 )
 from . import github as githublib
 from . import versions as versionlib
+from .bundle import CLAUDE_MANIFEST, PLUGINS_DIR
 from .cli_options import Log
 from .errors import LlmctlError, WorkspaceError
 from .workspace import Package
@@ -115,7 +116,9 @@ def committed_version(name: str, marketplace: Path) -> str:
     """The version HEAD's bundle of `name` declares; "" when HEAD holds no bundle for it."""
     bundle = bundle_plan.bundle_dir_name(name)
     manifest = git.git(
-        ["show", f"HEAD:plugins/{bundle}/.claude-plugin/plugin.json"], marketplace, check=False
+        ["show", f"HEAD:{PLUGINS_DIR}/{bundle}/{CLAUDE_MANIFEST.as_posix()}"],
+        marketplace,
+        check=False,
     )
     if not manifest:
         return ""

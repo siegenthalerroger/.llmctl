@@ -23,9 +23,10 @@ from typing import NamedTuple
 import typer
 from ruamel.yaml import YAML
 
-from . import cli_options, install_markers, pins
+from . import cli_options, pins
 from . import github as githublib
 from . import provenance as prov
+from .bundle import PLUGINS_DIR, bundle_identity
 from .cli_options import Log
 
 UNRECORDED = "UNRECORDED"
@@ -154,14 +155,14 @@ def bundle_provenance(bundle_dir: str) -> list[BundleFile]:
 
 
 def collect(marketplace: str | Path) -> list[dict]:
-    plugins = Path(marketplace) / "plugins"
+    plugins = Path(marketplace) / PLUGINS_DIR
     if not plugins.is_dir():
         return []
     bundles = []
     for child in sorted(plugins.iterdir()):
         path = str(child)
         if child.is_dir():
-            name, version = install_markers.bundle_identity(child)
+            name, version = bundle_identity(child)
             # The notices keep the `name-version` heading they have always had, so the
             # file reads the same from one release to the next.
             bundles.append(

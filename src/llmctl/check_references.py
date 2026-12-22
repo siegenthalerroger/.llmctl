@@ -28,30 +28,17 @@ from typing import NamedTuple
 
 from . import pins, workspace
 from .markdown_frontmatter import mapping_of
+from .workspace import CROSS_MARKETPLACE, DEPENDENCIES_KEY, declared_dependencies
 
 __all__ = [
-    "CROSS_MARKETPLACE",
-    "DEPENDENCIES_KEY",
     "SOFT_KEY",
     "Owned",
     "Report",
     "check",
-    "declared_dependencies",
     "owned_by",
     "references_in",
 ]
 
-# The apm.yml key naming the sibling plugins a package depends on. APM ignores
-# it (and warns, as for `displayName`); the packer copies it into the Claude
-# manifest's `dependencies`.
-DEPENDENCIES_KEY = "pluginDependencies"
-# Why a `name@marketplace` entry is refused, in the gate and the packer alike.
-CROSS_MARKETPLACE = (
-    "names a plugin in another marketplace, which is not supported: Claude Code "
-    "needs `allowCrossMarketplaceDependenciesOn` in this marketplace's "
-    "marketplace.json for it, APM refuses that key, and without it the plugin "
-    "installs but fails to load (siegenthalerroger/.llmctl#102)"
-)
 # The frontmatter key, under `metadata`, naming references that may be missing.
 SOFT_KEY = "softReferences"
 
@@ -95,14 +82,6 @@ def owned_by(package_dir: Path, lock: Mapping | None) -> Owned:
             if match := _DEPLOYED.match(str(deployed)):
                 (skills if match.group(1) == "skills" else agents).add(match.group(2))
     return Owned(frozenset(skills), frozenset(agents), titles)
-
-
-def declared_dependencies(manifest: Mapping) -> list[str]:
-    """The plugin names a package manifest lists under `pluginDependencies`."""
-    value = manifest.get(DEPENDENCIES_KEY) or []
-    if isinstance(value, str):
-        value = [value]
-    return [str(name) for name in value]
 
 
 def soft_references(meta: Mapping) -> set[str]:

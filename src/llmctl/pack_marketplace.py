@@ -43,7 +43,6 @@ from . import (
     apm_pack_shape,
     catalog,
     changelog,
-    check_references,
     cli_options,
     gen_notices,
     harness_layout,
@@ -54,6 +53,7 @@ from . import (
 )
 from . import versions as versionlib
 from .always_on import always_on_text, write_always_on_instructions
+from .bundle import PLUGINS_DIR, bundle_dir
 from .bundle_fixups import (
     apply_display_name,
     apply_plugin_dependencies,
@@ -156,9 +156,7 @@ class Packer:
         if not relocate_manifest(bundle_dir):
             raise PackError(f"{package.name}: packed bundle has no plugin.json")
         apply_display_name(bundle_dir, display_name)
-        apply_plugin_dependencies(
-            bundle_dir, check_references.declared_dependencies(package.manifest)
-        )
+        apply_plugin_dependencies(bundle_dir, package.plugin_dependencies)
         carried = add_licenses(
             self.root,
             bundle_dir,
@@ -172,7 +170,7 @@ class Packer:
             category=category,
             license_expression=" AND ".join(carried),
             owners=self.owners,
-            mcp_sources=(package.manifest.get("dependencies") or {}).get("mcp") or [],
+            mcp_sources=package.mcp_sources,
             log=self.log,
         )
         return bundle_dir
@@ -239,7 +237,7 @@ def pack_all(
     # upstreams, and holds none of this code. Absent means none.
     packer = Packer(
         root=root,
-        plugins_dir=marketplace / "plugins",
+        plugins_dir=marketplace / PLUGINS_DIR,
         dep_map=gen_notices.read_license_map(root / "dependency-licenses.yml"),
         scratch=scratch,
         owners=inputs.owners,
@@ -275,7 +273,7 @@ def pack_all(
     extensions = pi_package.write_pi_extensions(
         marketplace,
         bundles,
-        instructions={b: always_on_text(marketplace / "plugins" / b) for b in bundles},
+        instructions={b: always_on_text(bundle_dir(marketplace, b)) for b in bundles},
         log=log,
     )
     pi_package.write_pi_package(
@@ -317,11 +315,11 @@ def packed_delivery(marketplace: Path, bundles: Sequence[str]) -> dict[str, cata
     """
     delivery = {}
     for bundle in bundles:
-        bundle_dir = marketplace / "plugins" / bundle
+        folder = bundle_dir(marketplace, bundle)
         delivery[bundle] = catalog.PackedDelivery(
-            prompt_skills=prompt_skills(bundle_dir),
+            prompt_skills=prompt_skills(folder),
             pi_extension=pi_package.extension_data(
-                bundle_dir, instructions=always_on_text(bundle_dir), log=lambda *_: None
+                folder, instructions=always_on_text(folder), log=lambda *_: None
             ),
         )
     return delivery
@@ -400,7 +398,7 @@ def main(
             if package:
                 repack = {p.name for p in workspace.select(ws, package)}
             if dry_run:
-                for state, name, version in pack_plan(marketplace / "plugins", versions, repack):
+                for state, name, version in pack_plan(marketplace / PLUGINS_DIR, versions, repack):
                     print(f"[{state}] {name} {version}")
                 print("\n[dry-run] no files written")
                 return
