@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from llmctl import bundle_plan, marketplace_tree, pack_install, pack_run
+from llmctl import bundle_plan, marketplace_tree, pack_install, pack_run, workspace
 from llmctl.bundle import packed_version
 
 from .support import write
@@ -190,3 +190,62 @@ class ReadmePluginTableTest(unittest.TestCase):
 
     def test_a_readme_without_the_section_is_not_checked(self) -> None:
         marketplace_tree.check_readme_plugin_table("# Marketplace\n", ["llmctl-a"])
+
+
+def package(manifest: dict[str, str]) -> workspace.Package:
+    return workspace.Package("p", Path("/nowhere/p"), "p", manifest)
+
+
+class CatalogueEntriesTest(unittest.TestCase):
+    def test_each_entry_is_the_name_description_and_category_of_its_manifest(self) -> None:
+        entries = marketplace_tree.catalogue_entries(
+            [
+                package(
+                    {
+                        "name": "p",
+                        "description": "Does p.",
+                        "category": "productivity",
+                        "version": "0.0.0",
+                    }
+                )
+            ]
+        )
+        self.assertEqual(
+            entries, [{"name": "p", "description": "Does p.", "category": "productivity"}]
+        )
+
+    def test_a_manifest_missing_entry_keys_names_every_one_of_them(self) -> None:
+        with self.assertRaises(pack_run.PackError) as raised:
+            marketplace_tree.catalogue_entries([package({"name": "p"})])
+        self.assertIn("packages/p/apm.yml is missing", str(raised.exception))
+        self.assertIn("`description`", str(raised.exception))
+        self.assertIn("`category`", str(raised.exception))
+
+
+class CopyMarketplaceFilesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.ws = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        write(self.ws, "README.marketplace.md", "readme")
+        write(self.ws, "LICENSE.marketplace", "license")
+        write(self.ws, ".gitignore.marketplace", "ignore")
+        write(self.ws, "LICENSES/MIT.txt", "mit")
+        self.marketplace = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        write(self.marketplace, "README.md", "old")
+        write(self.marketplace, "LICENSES/STALE.txt", "stale")
+
+    def test_each_marketplace_file_lands_under_its_published_name(self) -> None:
+        marketplace_tree.copy_marketplace_files(self.ws, self.marketplace)
+        self.assertEqual((self.marketplace / "README.md").read_text(encoding="utf-8"), "readme")
+        self.assertEqual((self.marketplace / "LICENSE").read_text(encoding="utf-8"), "license")
+        self.assertEqual((self.marketplace / ".gitignore").read_text(encoding="utf-8"), "ignore")
+
+    def test_the_licences_directory_is_replaced_not_merged(self) -> None:
+        marketplace_tree.copy_marketplace_files(self.ws, self.marketplace)
+        self.assertEqual(
+            sorted(p.name for p in (self.marketplace / "LICENSES").iterdir()), ["MIT.txt"]
+        )
+
+    def test_a_missing_marketplace_source_is_refused(self) -> None:
+        (self.ws / "LICENSE.marketplace").unlink()
+        with self.assertRaisesRegex(pack_run.PackError, "no LICENSE.marketplace in"):
+            marketplace_tree.copy_marketplace_files(self.ws, self.marketplace)

@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 from llmctl import bundle_licenses, check_licenses, gen_notices
+from llmctl import github as githublib
 from llmctl import provenance as prov
 
 from .support import SKILLS, block, frontmatter, write
@@ -175,3 +176,79 @@ class BundleTest(unittest.TestCase):
     def test_each_files_own_licence_decides_which_texts_the_bundle_ships(self) -> None:
         needed = bundle_licenses.licenses_needed(self.bundle, set())
         self.assertEqual({"Apache-2.0", "MPL-2.0", "GPL-3.0"} - set(needed), set())
+
+
+class LicenceClient:
+    """Answers `repo_license` from a fixed map, and records each repository it was asked about."""
+
+    def __init__(self, reported: dict[str, str], failing: frozenset[str] = frozenset()) -> None:
+        self.reported = reported
+        self.failing = failing
+        self.asked: list[str] = []
+
+    def repo_license(self, owner: str, repo: str) -> str:
+        key = f"{owner}/{repo}"
+        self.asked.append(key)
+        if key in self.failing:
+            raise githublib.ApiError("rate limited", 403)
+        return self.reported[key]
+
+
+UPSTREAM_LICENCES = {
+    "github.com/o/same": {"spdx": "MIT"},
+    "github.com/o/unclassified": {"spdx": "MIT"},
+    "github.com/o/moved": {"spdx": "MIT"},
+    "github.com/o/unreachable": {"spdx": "MIT"},
+    "docs.example.org/terms": {"spdx": "CC-BY-4.0", "note": "terms on the site"},
+}
+UPSTREAM_REPORTED = {
+    "o/same": "MIT",
+    "o/unclassified": "NOASSERTION",
+    "o/moved": "Apache-2.0",
+}
+
+
+class RelicensingTest(unittest.TestCase):
+    def checked(self) -> tuple[dict[str, gen_notices.Checked], LicenceClient]:
+        client = LicenceClient(UPSTREAM_REPORTED, failing=frozenset({"o/unreachable"}))
+        rows = gen_notices.relicensing(UPSTREAM_LICENCES, client)
+        return {row.key: row for row in rows}, client
+
+    def test_each_upstream_is_judged_against_what_its_host_reports(self) -> None:
+        rows, _ = self.checked()
+        self.assertEqual(rows["github.com/o/same"].status, "ok")
+        self.assertEqual(
+            rows["github.com/o/unclassified"].status,
+            "ok (API cannot classify it; see note)",
+        )
+
+    def test_a_different_reported_licence_is_drift_and_keeps_what_was_reported(self) -> None:
+        rows, _ = self.checked()
+        self.assertEqual(
+            (rows["github.com/o/moved"].status, rows["github.com/o/moved"].reported),
+            ("drift", "Apache-2.0"),
+        )
+
+    def test_an_upstream_that_cannot_be_queried_says_why(self) -> None:
+        rows, _ = self.checked()
+        self.assertTrue(rows["github.com/o/unreachable"].status.startswith("could not query"))
+
+    def test_a_documentation_host_is_not_queried_at_all(self) -> None:
+        rows, client = self.checked()
+        self.assertEqual(rows["docs.example.org/terms"].status, "not a repository")
+        self.assertNotIn("example.org/terms", client.asked)
+
+
+class VerifyTest(unittest.TestCase):
+    def test_drift_is_printed_and_counted_as_the_exit_code(self) -> None:
+        lines: list[str] = []
+        licences = {"github.com/o/moved": {"spdx": "MIT"}}
+        code = gen_notices.verify(licences, LicenceClient({"o/moved": "Apache-2.0"}), lines.append)
+        self.assertEqual(code, 1)
+        self.assertIn("1 upstream(s) may have relicensed", "\n".join(lines))
+
+    def test_no_drift_is_exit_zero(self) -> None:
+        licences = {"github.com/o/same": {"spdx": "MIT"}}
+        self.assertEqual(
+            gen_notices.verify(licences, LicenceClient({"o/same": "MIT"}), lambda _line: None), 0
+        )

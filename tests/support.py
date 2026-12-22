@@ -61,9 +61,8 @@ def frontmatter(
     return "\n".join(lines)
 
 
-def commit_all(root: Path, when: str) -> None:
-    """Make `root` a git repository with one commit dated `when` (ISO 8601)."""
-    env = {
+def _dated_env(when: str) -> dict[str, str]:
+    return {
         **os.environ,
         "GIT_AUTHOR_DATE": when,
         "GIT_COMMITTER_DATE": when,
@@ -72,6 +71,11 @@ def commit_all(root: Path, when: str) -> None:
         "GIT_COMMITTER_NAME": "t",
         "GIT_COMMITTER_EMAIL": "t@example.com",
     }
+
+
+def commit_all(root: Path, when: str) -> None:
+    """Make `root` a git repository with one commit dated `when` (ISO 8601)."""
+    env = _dated_env(when)
     # gpgsign off: a developer's global config must not decide whether a fixture commits.
     steps = (
         ["init", "-q"],
@@ -80,6 +84,28 @@ def commit_all(root: Path, when: str) -> None:
     )
     for args in steps:
         subprocess.run(["git", *args], cwd=root, env=env, check=True, capture_output=True)
+
+
+def commit(root: Path, subject: str, *, when: str) -> str:
+    """Stage everything under `root`, commit it as `subject` dated `when`, and return the sha."""
+    env = _dated_env(when)
+    subprocess.run(["git", "add", "-A"], cwd=root, env=env, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-c", "commit.gpgsign=false", "commit", "-q", "-m", subject],
+        cwd=root,
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+    return head(root)
+
+
+def head(root: Path) -> str:
+    """The sha `HEAD` names in `root`."""
+    result = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True
+    )
+    return result.stdout.strip()
 
 
 class FakeGitHub:
