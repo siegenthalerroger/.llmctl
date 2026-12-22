@@ -4,13 +4,25 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 import typer
 
 from .core import cli_options
 from .core.errors import LlmctlError
-from .releases.plan import as_json, plan, report
+from .releases.plan import Plan, Skip, as_json, plan, report
+
+
+def print_plan(plans: Sequence[Plan], skips: Sequence[Skip], json_out: bool) -> None:
+    """The plan as JSON, or as the report with a closing line when nothing is planned."""
+    if json_out:
+        json.dump(as_json(plans, skips), sys.stdout, indent=2)
+        print()
+        return
+    report(plans, skips)
+    if not plans:
+        print("\nnothing to release")
 
 
 def main(
@@ -43,13 +55,7 @@ def main(
         )
     except LlmctlError as exc:
         raise cli_options.die(exc) from None
-    if json_out:
-        json.dump(as_json(plans, skips), sys.stdout, indent=2)
-        print()
-        return
-    report(plans, skips)
-    if not plans:
-        print("\nnothing to release")
+    print_plan(plans, skips, json_out)
 
 
 def cli() -> None:

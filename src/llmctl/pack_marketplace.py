@@ -473,6 +473,60 @@ def preview_changelogs(
     )
 
 
+def ensure_checkout(marketplace: Path) -> None:
+    """Refuse a marketplace path that is not a git clone: the pack commits into it."""
+    if not (marketplace / ".git").exists():
+        sys.stderr.write(f"{marketplace} is not a git checkout -- pass the marketplace clone\n")
+        raise typer.Exit(1)
+
+
+def named_packages(ws: Path, package: list[str]) -> set[str] | None:
+    """The packages `--package` names, or None when it names none."""
+    return {p.name for p in workspace.select(ws, package)} if package else None
+
+
+def repack_set(
+    versions: dict[str, str],
+    plans: Sequence[versionlib.Plan],
+    *,
+    everything: bool,
+    named: set[str] | None,
+) -> set[str]:
+    """Which bundles to pack afresh: the named ones, else every package or only the planned ones."""
+    if named is not None:
+        return named
+    return set(versions) if everything else {p.name for p in plans}
+
+
+def preview_pack(marketplace: Path, versions: dict[str, str], repack: set[str]) -> None:
+    """Print what a pack would do to each bundle, without writing anything."""
+    for state, name, version in pack_plan(marketplace / PLUGINS_DIR, versions, repack):
+        print(f"[{state}] {name} {version}")
+    print("\n[dry-run] no files written")
+
+
+def pack_worktree(
+    ws: Path,
+    root: Path,
+    marketplace: Path,
+    plans: Sequence[versionlib.Plan],
+    versions: dict[str, str],
+    repack: set[str],
+    scratch: Path,
+) -> None:
+    """Pack the worktree's packages into `marketplace`, with the changelogs previewed from it."""
+    releases, pi_sections = preview_changelogs(ws, root, plans)
+    pack_all(
+        root,
+        marketplace,
+        versions,
+        repack,
+        scratch=scratch,
+        releases=releases,
+        pi_sections=pi_sections,
+    )
+
+
 def main(
     repo: Path = cli_options.REPO_OPTION,
     marketplace: Path = cli_options.MARKETPLACE_OPTION,
@@ -490,33 +544,18 @@ def main(
 ) -> None:
     """Regenerate a marketplace tree from this workspace, in place."""
     ws, marketplace = repo.resolve(), marketplace.resolve()
-    if not (marketplace / ".git").exists():
-        sys.stderr.write(f"{marketplace} is not a git checkout -- pass the marketplace clone\n")
-        raise typer.Exit(1)
+    ensure_checkout(marketplace)
+    scratch = ws / "build"
     try:
         # A local pack reads the worktree throughout: the plan, the versions and the content.
         plans, _ = versionlib.plan(ws, ref=None, fetch=True)
-        scratch = ws / "build"
         with pack_root(ws, "worktree", scratch) as root:
             versions = version_map(ws, root, plans)
-            repack = set(versions) if all_ else {p.name for p in plans}
-            if package:
-                repack = {p.name for p in workspace.select(ws, package)}
+            repack = repack_set(versions, plans, everything=all_, named=named_packages(ws, package))
             if dry_run:
-                for state, name, version in pack_plan(marketplace / PLUGINS_DIR, versions, repack):
-                    print(f"[{state}] {name} {version}")
-                print("\n[dry-run] no files written")
+                preview_pack(marketplace, versions, repack)
                 return
-            releases, pi_sections = preview_changelogs(ws, root, plans)
-            pack_all(
-                root,
-                marketplace,
-                versions,
-                repack,
-                scratch=scratch,
-                releases=releases,
-                pi_sections=pi_sections,
-            )
+            pack_worktree(ws, root, marketplace, plans, versions, repack, scratch)
     except LlmctlError as exc:
         raise cli_options.die(exc) from None
 

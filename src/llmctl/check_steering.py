@@ -224,6 +224,25 @@ def report(rows: Sequence[Row], out=sys.stdout) -> None:
         )
 
 
+def steering_payload(rows: Sequence[Row]) -> dict[str, list[dict[str, object]]]:
+    """The `--json` document: each governed file, with the guidance commits it has not seen."""
+    return {
+        "files": [
+            {
+                "path": r.path,
+                "kind": r.kind,
+                "status": r.status,
+                "last_commit": r.stamp.sha[:7],
+                "last_date": r.stamp.date,
+                "guidance_commit": r.guidance.sha[:7],
+                "guidance_date": r.guidance.date,
+                "gap": list(r.gap),
+            }
+            for r in rows
+        ]
+    }
+
+
 def main(
     repo: Path = cli_options.REPO_OPTION,
     include: str = cli_options.INCLUDE_OPTION,
@@ -237,25 +256,7 @@ def main(
         raise cli_options.die(exc) from None
 
     if json_out:
-        json.dump(
-            {
-                "files": [
-                    {
-                        "path": r.path,
-                        "kind": r.kind,
-                        "status": r.status,
-                        "last_commit": r.stamp.sha[:7],
-                        "last_date": r.stamp.date,
-                        "guidance_commit": r.guidance.sha[:7],
-                        "guidance_date": r.guidance.date,
-                        "gap": list(r.gap),
-                    }
-                    for r in rows
-                ]
-            },
-            sys.stdout,
-            indent=2,
-        )
+        json.dump(steering_payload(rows), sys.stdout, indent=2)
         print()
         return
     report(rows)
