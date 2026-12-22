@@ -13,5 +13,5 @@ Before editing a Go file, read [Go Standards and Patterns](../skills/go-standard
 
 Load other skills only when the task needs them:
 
-- [Go Script Standards](../skills/go-scripts/SKILL.md): a standalone program run directly, outside a module or under `//go:build ignore`.
+- [Go Script Standards](../skills/go-scripts/SKILL.md): a single-file program run with `go run`, outside a module or as a `//go:build helper` file inside one.
 - [Go Tooling](../skills/go-tooling/SKILL.md): changes to `go.mod`, `go.work`, golangci-lint, CI, release or the toolchain.

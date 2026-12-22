@@ -1,18 +1,18 @@
 ---
 name: "go-scripts"
-description: "Single-file Go programs run with go run or the sh polyglot line: stdlib-only imports, a run/main split for exit codes, flag and signal handling, dry-run gating, and the move into a module. Use when writing or editing a standalone .go file that is run rather than imported, such as automation, a one-off tool, a helper or a CI step. Not for packages a module builds or imports — use go-tooling for modules and CI, go-standards for source style."
+description: "Single-file Go programs run with go run or the sh polyglot line: stdlib-only imports, invocation, the go run exit-code collapse, //go:build helper files inside a module, and the move into a module. Use when writing or editing a standalone .go file that is run rather than imported, such as automation, a one-off tool, a helper or a CI step. Not for main, flags, signals or exit codes — use go-standards; not for modules or CI — use go-tooling."
 metadata:
   provenance:
     authoritativeSpec:
       - "https://go.dev/ref/mod"
       - "https://go.dev/cmd/go"
-      - "https://pkg.go.dev/flag"
-      - "https://pkg.go.dev/os/signal"
 ---
 
 # Go Scripts
 
 A single-file Go program is a self-contained artifact: someone copies the file, runs it, and it works, with no setup step. Everything below serves that property. Verified on Go 1.27.5 unless marked otherwise.
+
+**The command lifecycle is in go-standards [commands.md](../go-standards/references/commands.md)** and applies to a script unchanged: the `main`/`run` split, flags, streams, signals, exit codes, child processes and dry-run gating. This skill covers only what is specific to one file.
 
 ## 1. Dependencies: stdlib only
 
@@ -29,26 +29,12 @@ A single-file Go program is a self-contained artifact: someone copies the file, 
 - **Check a standalone file by name:** `go vet file.go`, then `go run file.go`. A file outside a module has no `./...` to test.
 - Third-party shebang runners (gos, gorun, scriptisto, yaegi) were not run; gos needs a `#!` line that Go itself rejects, and yaegi does not support modules.
 
-## 3. Exit codes
+## 3. Exit codes under `go run`
 
-- **`go run` exits 1 whenever the program exits non-zero** (verified: a program exiting 7 makes `go run` exit 1). A caller that branches on the code needs a built binary: `go build -o bin/name script.go && bin/name`.
-- **`log.Fatal` and `os.Exit` skip deferred calls.** Put the work in `run(args, stdout, stderr) int` with its defers, and have `main` only call `os.Exit(run(...))`.
-- **Use 0 for success, 1 for runtime failure, 2 for a usage error** from `flag` parsing. Use `flag.ErrHelp` to exit 0 on `-h`.
+- **`go run` and the polyglot line exit 1 whenever the program exits non-zero** (verified: a program exiting 7 makes `go run` exit 1). A caller that branches on the code needs a built binary: `go build -o bin/name script.go && bin/name`.
+- Which codes to return is in [commands.md](../go-standards/references/commands.md#exit-codes).
 
-## 4. Arguments, signals and streams
-
-- **Parse with `flag.NewFlagSet(name, flag.ContinueOnError)`** and set its output to stderr. `ContinueOnError` lets `run` decide the exit code instead of `flag` calling `os.Exit`.
-- **Cancel on `SIGINT` and `SIGTERM`** with `signal.NotifyContext`, `defer stop()`, and pass the context to everything that blocks.
-- **Results go to stdout; diagnostics go to stderr.** A piped script must not interleave logs into its output.
-- **Read secrets from the environment**, never from a flag: flags appear in the process list and in shell history.
-
-## 5. Destructive scripts
-
-- **Default to a dry run** when the script deletes, overwrites, moves or publishes. Require an explicit `-apply` (or `-yes`) to act.
-- **Validate every argument before the first side effect.**
-- **Report each item**, and stop on the first failure unless the operator asked for continue-on-error. A half-finished run must show where it stopped.
-
-## 6. Graduate into a module
+## 4. Graduate into a module
 
 Move the file into a module (`go mod init`, `cmd/<name>/main.go`, logic into `internal/`) when any of these holds:
 
@@ -59,21 +45,20 @@ Move the file into a module (`go mod init`, `cmd/<name>/main.go`, logic into `in
 - A second repository or person depends on it.
 - CI runs it, or it needs a pinned toolchain (`go` and `toolchain` lines live only in `go.mod`).
 
-Then apply [go-tooling](../go-tooling/SKILL.md): lint, `go vet`, `go build -trimpath`.
+`run` moves into `cmd/<name>/main.go` unchanged. Then apply [go-tooling](../go-tooling/SKILL.md): lint, `go vet`, `go build -trimpath`.
 
-## 7. Checklist
+## 5. Checklist
 
 - [ ] Imports are stdlib only; no `go get` instructions
 - [ ] No `#!` line and no executable bit; invoked as `go run` or `sh` with the polyglot line
 - [ ] A helper that imports a module uses `//go:build helper`, not `ignore`, and `go mod tidy -diff` passes
 - [ ] Blank line between the polyglot line and `package`
-- [ ] `main` calls `os.Exit(run(...))`; defers live in `run`
-- [ ] `flag.ContinueOnError`; usage errors exit 2
-- [ ] Results on stdout, diagnostics on stderr
-- [ ] Destructive actions gated behind a dry run
-- [ ] Still one file and under the graduation criteria in section 6
+- [ ] Lifecycle per [commands.md](../go-standards/references/commands.md): `main` only calls `os.Exit(run(...))`, `flag.ContinueOnError`, results on stdout, destructive actions behind a dry run
+- [ ] A caller that branches on the exit code runs a built binary, not `go run`
+- [ ] Still one file and under the graduation criteria in section 4
 
 ## References
 
 - [script-template.md](./references/script-template.md): the compile-checked template and the `//go:build helper` module helper pattern
+- [commands.md](../go-standards/references/commands.md): `main` and `run`, flags, streams, signals, exit codes, child processes, dry runs
 - [go-tooling](../go-tooling/SKILL.md): modules, lint, CI and release once a script graduates
