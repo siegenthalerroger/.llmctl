@@ -110,6 +110,16 @@ class UpdatePackageTest(unittest.TestCase):
         self.assertFalse(installed)
         self.assertEqual([(m.before, m.after, m.via) for m in moved], [(OLD, NEW, "apm update")])
 
+    def test_a_pin_moved_by_hand_on_an_untagged_upstream_is_credited_to_head(self) -> None:
+        write(self.package.worktree_path, "apm.yml", MANIFEST.replace(OLD, NEW))
+        write(self.package.worktree_path, "apm.lock.yaml", lock_of(NEW))
+        untagged = mock.patch.object(update, "has_annotated_semver_tag", return_value=False)
+        with untagged:
+            moved, _, problem = update.update_package(self.ws, self.package, True, quiet)
+
+        self.assertEqual([m.via for m in moved], ["HEAD, untagged upstream"])
+        self.assertEqual(problem, "")
+
     def test_an_apm_update_failure_is_reported_as_a_problem_not_raised(self) -> None:
         failed = done(returncode=1, stderr="Expected exactly one apm.yml entry\n")
         apm = mock.patch.object(update.proc, "apm", side_effect=fake_apm(update=failed))
