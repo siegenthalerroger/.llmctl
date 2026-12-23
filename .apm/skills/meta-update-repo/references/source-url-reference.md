@@ -59,6 +59,7 @@ Parser facts:
 | A key set more than once in the frontmatter, such as a second `metadata:` or `provenance:` | the parser keeps the last value, so the earlier one is ignored |
 | A `url` that is not one absolute `http(s)` URL: a relative path, another scheme, no host, or two URLs in one string. The message names the entry | this entry is not tracked |
 | One URL under both `adaptedFrom` and `authoritativeSpec` in one file | it is judged under both keys, so one entry is redundant |
+| A YAML node that an entry shares through an anchor and alias, merge keys included: with another place in the frontmatter, another entry or itself. The entry is still read; the message names the anchor, and `llmctl-accept-source` refuses the file | a revision recorded there would change both |
 
 The drift audit and the notices never read these messages: whatever is not tracked is absent from both, **without a row**. Run `uv run llmctl-check --repo . --only licences` after editing a provenance block. It is the only place these show.
 

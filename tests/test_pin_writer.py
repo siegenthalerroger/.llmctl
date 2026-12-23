@@ -446,15 +446,16 @@ class RefusalTest(unittest.TestCase):
             f"---\nbase: &base\n  url: {GUIDE}\nmetadata:\n  provenance:\n"
             "    adaptedFrom:\n      - <<: *base\n---\n"
         )
-        with self.assertRaisesRegex(PinError, "no place"):
+        with self.assertRaisesRegex(PinError, "shares the YAML node `&base`"):
             with_pin(text, kind=core_provenance.ADAPTED, url=GUIDE, pin=PIN)
+        self.assert_refused(f"    adaptedFrom:\n      - <<: {{url: {GUIDE}}}\n", "no place")
 
     def test_tracking_aliased_from_outside_the_entry(self) -> None:
         text = (
             "---\nshared: &t\n  type: git\nmetadata:\n  provenance:\n"
             f"    adaptedFrom:\n      - url: {GUIDE}\n        tracking: *t\n---\n"
         )
-        with self.assertRaisesRegex(PinError, "alias"):
+        with self.assertRaisesRegex(PinError, "shares the YAML node"):
             with_pin(text, kind=core_provenance.ADAPTED, url=GUIDE, pin=PIN)
 
     def test_entry_or_list_aliased_from_elsewhere(self) -> None:
@@ -467,7 +468,7 @@ class RefusalTest(unittest.TestCase):
         ):
             with self.subTest(declared=declared, shared=shared):
                 text = f"---\n{shared}metadata:\n  provenance:\n{declared}---\n"
-                with self.assertRaisesRegex(PinError, "alias"):
+                with self.assertRaisesRegex(PinError, "shares the YAML node"):
                     with_pin(text, kind=core_provenance.ADAPTED, url=GUIDE, pin=PIN)
 
     def test_pin_without_a_revision(self) -> None:

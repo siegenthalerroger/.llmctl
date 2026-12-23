@@ -25,6 +25,7 @@ from ruamel.yaml.constructor import SafeConstructor
 
 from .markdown_frontmatter import frontmatter_block
 from .shape_messages import allowed_names, did_you_mean, kind_of
+from .shared_yaml_nodes import shared_node_problems
 from .tracking import (
     ATTRIBUTION_FIELDS,
     TRACKING_FIELDS,
@@ -467,6 +468,7 @@ def parse_text(text: str, path: str | Path) -> Record:
         if isinstance(provenance, dict) and provenance:
             entries, problems = _declared(provenance)
             malformed += problems
+            malformed += shared_node_problems(fence.block, PROVENANCE_KEYS)
         else:
             what = "empty" if provenance in (None, {}, [], "") else kind_of(provenance)
             malformed.append(
