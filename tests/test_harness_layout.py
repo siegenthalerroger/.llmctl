@@ -7,6 +7,7 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from ruamel.yaml import YAML
 
@@ -124,8 +125,20 @@ class BundleTest(unittest.TestCase):
         self.lay_out(out)
         return out
 
-    def test_root_manifest_is_a_closed_agent_plugins_1_0_manifest(self) -> None:
+    def pack_with_root_manifest(self) -> Path:
+        """A bundle laid out as it will be once ROOT_AGENT_PLUGIN_MANIFEST is turned on again."""
+        with mock.patch.object(harness_layout, "ROOT_AGENT_PLUGIN_MANIFEST", True):
+            return self.pack()
+
+    def test_no_root_manifest_while_apm_refuses_a_bundle_that_has_one(self) -> None:
         out = self.pack()
+        self.assertFalse((out / "plugin.json").exists())
+        for kept in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "mcp.json"):
+            with self.subTest(kept=kept):
+                self.assertTrue((out / kept).is_file())
+
+    def test_root_manifest_is_a_closed_agent_plugins_1_0_manifest(self) -> None:
+        out = self.pack_with_root_manifest()
         manifest = load(out / "plugin.json")
         self.assertLessEqual(set(manifest), AGENT_PLUGIN_KEYS)
         self.assertEqual(manifest["$schema"], AGENT_PLUGINS_SCHEMA)
@@ -139,7 +152,7 @@ class BundleTest(unittest.TestCase):
         self.assertEqual(interface["capabilities"], ["Skills", "MCP"])
 
     def test_every_manifest_carries_the_bundles_licence_expression(self) -> None:
-        out = self.pack()
+        out = self.pack_with_root_manifest()
         for manifest in ("plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
             with self.subTest(manifest=manifest):
                 self.assertEqual(load(out / manifest)["license"], "Apache-2.0 AND MIT")
@@ -485,9 +498,7 @@ class ClaudeMcpSecretsTest(unittest.TestCase):
         for other in (".mcp.json", "mcp.json"):
             with self.subTest(other):
                 self.assertNotIn("headers", load(out / other)["mcpServers"]["context7"])
-        for other in ("plugin.json", ".codex-plugin/plugin.json"):
-            with self.subTest(other):
-                self.assertNotIn("userConfig", load(out / other))
+        self.assertNotIn("userConfig", load(out / ".codex-plugin" / "plugin.json"))
 
 
 class McpServerOwnersTest(unittest.TestCase):

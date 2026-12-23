@@ -200,7 +200,7 @@ class PiChangelogTest(unittest.TestCase):
 
 
 class LayoutMigrationNotesTest(unittest.TestCase):
-    """Package `a` was last tagged at layout 3; its release now moves it to layout 4."""
+    """Package `a` was last tagged at layout 3; its release moves it through 4 and on."""
 
     def setUp(self) -> None:
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -209,7 +209,7 @@ class LayoutMigrationNotesTest(unittest.TestCase):
         commit_all(self.root, "2026-01-01T00:00:00Z")
         message = release_plan.tag_message("a", "2026.1.1").replace(
             f"{release_plan.LAYOUT_TRAILER}: {harness_layout.LAYOUT}",
-            f"{release_plan.LAYOUT_TRAILER}: {harness_layout.LAYOUT - 1}",
+            f"{release_plan.LAYOUT_TRAILER}: 3",
         )
         git(self.root, "tag", "-a", "a@2026.1.1", "-m", message)
 
@@ -247,6 +247,17 @@ class LayoutMigrationNotesTest(unittest.TestCase):
         text = changelog.render(self.release_entries())
         self.assertIn("**Migration.**", text)
         self.assertIn("- feat(a): add x", text)
+
+    def test_a_release_after_layout_4_says_the_root_manifest_is_gone(self) -> None:
+        git(self.root, "tag", "-d", "a@2026.1.1")
+        message = release_plan.tag_message("a", "2026.1.1").replace(
+            f"{release_plan.LAYOUT_TRAILER}: {harness_layout.LAYOUT}",
+            f"{release_plan.LAYOUT_TRAILER}: 4",
+        )
+        git(self.root, "tag", "-a", "a@2026.1.1", "-m", message)
+        text = changelog.render(self.release_entries())
+        self.assertIn("no longer carry the root Agent Plugins `plugin.json`", text)
+        self.assertNotIn("`plugins/<name>-*/**` pattern", text)
 
     def test_a_layout_already_current_adds_no_migration(self) -> None:
         git(self.root, "tag", "-d", "a@2026.1.1")
