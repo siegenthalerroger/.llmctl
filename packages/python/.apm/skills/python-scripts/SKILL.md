@@ -4,9 +4,15 @@ description: "Single-file Python scripts: PEP 723 inline metadata as the only wa
 metadata:
   provenance:
     authoritativeSpec:
-      - "https://packaging.python.org/en/latest/specifications/inline-script-metadata/"
-      - "https://github.com/astral-sh/uv/blob/main/docs/guides/scripts.md"
-      - "https://github.com/python/cpython/blob/3.15/Doc/library/argparse.rst"
+      - url: "https://packaging.python.org/en/latest/specifications/inline-script-metadata/"
+        tracking:
+          revision: "2026-11-29T12:15:45Z"
+      - url: "https://github.com/astral-sh/uv/blob/main/docs/guides/scripts.md"
+        tracking:
+          revision: "9cb8001d817c5f2116f656739774cac1b0eb715f"
+      - url: "https://github.com/python/cpython/blob/3.15/Doc/library/argparse.rst"
+        tracking:
+          revision: "61b9e318b2f6c3b271dd72e2b49f99535c16376e"
 ---
 
 # Python Scripts

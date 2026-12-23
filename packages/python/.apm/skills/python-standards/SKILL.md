@@ -4,9 +4,15 @@ description: "Python source-text conventions: language level from requires-pytho
 metadata:
   provenance:
     authoritativeSpec:
-      - "https://typing.python.org/en/latest/spec/"
-      - "https://github.com/python/peps/blob/main/peps/pep-0008.rst"
-      - "https://github.com/python/peps/blob/main/peps/pep-0257.rst"
+      - url: "https://typing.python.org/en/latest/spec/"
+        tracking:
+          revision: "2026-12-07T17:33:32Z"
+      - url: "https://github.com/python/peps/blob/main/peps/pep-0008.rst"
+        tracking:
+          revision: "5514795ade79a5bf6f3c08c562b02689d0a9feb2"
+      - url: "https://github.com/python/peps/blob/main/peps/pep-0257.rst"
+        tracking:
+          revision: "f22614f903cd50d19e5463913fde6d4a17109de0"
     adaptedFrom:
       - url: "https://arxiv.org/abs/2612.02421"
         license: NOASSERTION

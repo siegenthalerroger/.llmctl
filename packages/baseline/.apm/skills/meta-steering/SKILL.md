@@ -14,7 +14,9 @@ metadata:
       - "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills"
       - "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference"
       - "https://learn.chatgpt.com/docs/build-skills"
-      - "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md"
+      - url: "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md"
+        tracking:
+          revision: "30cbe55a2c94dbfbb6ba388a2e6f2a7c7bc7f634"
       - "https://microsoft.github.io/apm/producer/write-primitives/"
       # Agents — *.agent.md
       - "https://code.claude.com/docs/en/sub-agents"
@@ -26,8 +28,12 @@ metadata:
       - "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/create-custom-agents-for-cli"
       - "https://learn.chatgpt.com/docs/agent-configuration/subagents"
       - "https://developers.openai.com/api/docs/guides/agents/orchestration"
-      - "https://github.com/github/copilot-cli/blob/main/changelog.md"
-      - "https://github.com/nicobailon/pi-subagents/blob/main/docs/agents.md"
+      - url: "https://github.com/github/copilot-cli/blob/main/changelog.md"
+        tracking:
+          revision: "49a60cb4d6059c23a7b1d78e3a436dda4abc21b3"
+      - url: "https://github.com/nicobailon/pi-subagents/blob/main/docs/agents.md"
+        tracking:
+          revision: "f657ef7c167ddbe1d7e36ad7df68af33427bd869"
       # Instructions — *.instructions.md, AGENTS.md, CLAUDE.md
       - "https://agents.md/"
       - "https://code.claude.com/docs/en/memory"
@@ -41,7 +47,9 @@ metadata:
       - "https://code.visualstudio.com/docs/agent-customization/migrate-customizations"
       - "https://docs.github.com/en/copilot/reference/customization-cheat-sheet"
       - "https://learn.chatgpt.com/docs/custom-prompts"
-      - "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/prompt-templates.md"
+      - url: "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/prompt-templates.md"
+        tracking:
+          revision: "96667f342a8da98ec7969caee7f920ace104436f"
       # Deploy translation — what APM keeps, drops or reshapes per target
       - "https://microsoft.github.io/apm/reference/targets-matrix/"
       - "https://microsoft.github.io/apm/concepts/how-apm-works/"

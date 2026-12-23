@@ -4,8 +4,12 @@ description: "Authors values.yaml in Helm charts with the helm-docs comment and 
 metadata:
   provenance:
     authoritativeSpec:
-      - https://github.com/norwoodj/helm-docs
-      - https://github.com/dadav/helm-schema
+      - url: "https://github.com/norwoodj/helm-docs"
+        tracking:
+          revision: "6639630507d2b8acae8baba5c394c6bef6937989"
+      - url: "https://github.com/dadav/helm-schema"
+        tracking:
+          revision: "e271998f48bcd9e8585e6403b88384e0ef7a8cf6"
 ---
 
 # Helm Values Authoring

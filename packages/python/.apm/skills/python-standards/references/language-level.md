@@ -2,11 +2,21 @@
 metadata:
   provenance:
     authoritativeSpec:
-      - "https://github.com/python/cpython/blob/3.15/Doc/whatsnew/3.12.rst"
-      - "https://github.com/python/cpython/blob/3.15/Doc/whatsnew/3.13.rst"
-      - "https://github.com/python/cpython/blob/3.15/Doc/whatsnew/3.14.rst"
-      - "https://github.com/python/cpython/blob/3.15/Doc/whatsnew/3.15.rst"
-      - "https://github.com/python/cpython/blob/3.15/Doc/deprecations/pending-removal-in-3.16.rst"
+      - url: "https://github.com/python/cpython/blob/3.15/Doc/whatsnew/3.12.rst"
+        tracking:
+          revision: "33f8ba42da4d5baf99513984a4e96d19eeac0cb5"
+      - url: "https://github.com/python/cpython/blob/3.15/Doc/whatsnew/3.13.rst"
+        tracking:
+          revision: "8fe7cfad87b37fdbdf553b49d8eb5de6fb213110"
+      - url: "https://github.com/python/cpython/blob/3.15/Doc/whatsnew/3.14.rst"
+        tracking:
+          revision: "a5ba97d9cebdf8bdfbc389c632c418a1cb4fe9bd"
+      - url: "https://github.com/python/cpython/blob/3.15/Doc/whatsnew/3.15.rst"
+        tracking:
+          revision: "44a82722a50b52bba52e5b98ac819b5258ab387c"
+      - url: "https://github.com/python/cpython/blob/3.15/Doc/deprecations/pending-removal-in-3.16.rst"
+        tracking:
+          revision: "d590685297165d16df41003c3566b75a0a4ced61"
 ---
 
 # Python by Release

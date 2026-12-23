@@ -8,11 +8,15 @@ metadata:
         license: CC-BY-4.0
         fidelity: largely-derived
         took: "The hue-first-harmony debunk and the character-first finding that chroma and lightness predict emotional response better than hue; the chroma/saturation/lightness/brightness distinctions; the space-per-task selection table; HSL's three non-perceptual axes with the yellow-versus-blue lightness example; gamut clipping resolved by reducing chroma rather than clamping channels, and that CSS gamut-maps automatically where code does not; the WCAG and APCA pass-rate figures over all sRGB pairs; the 60-30-10 dominance shorthand; reference-to-semantic-to-component token layering with the encode-the-decision vocabulary and token graph; the CSS Color 4/5 feature set; and Ström's border trick for chart fills."
+        tracking:
+          revision: "020d99d8097c133cd0a275907676b27483d05d74"
     authoritativeSpec:
       - url: "https://github.com/Myndex/apca-w3"
         license: W3C-20150513
         fidelity: inspiration-only
         took: "The published APCA-W3 0.1.9 G-4g constants (transfer exponent, luminance coefficients, both polarity exponent pairs, the black soft-clamp, scale, offset and clip thresholds) and the guidance-level bands, reimplemented in scripts/check-contrast.py. The comparison target is the constants in `SA98G`, not the file."
+        tracking:
+          revision: "6c5c066cf0c853507930a4239b129283b8e05353"
 ---
 
 # Colour

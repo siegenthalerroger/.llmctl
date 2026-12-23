@@ -21,6 +21,8 @@ metadata:
         license: MIT
         fidelity: largely-derived
         took: "The description, invocation settings and the system prompt's search strategy, speed principles and output sections."
+        tracking:
+          revision: "5a36a9c68ce6300f94225aff5f8db533671af98b"
   modelProfile:
     specialisation: LONG-CONTEXT
     cost: LOW

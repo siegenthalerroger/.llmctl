@@ -7,6 +7,8 @@ metadata:
       - url: "https://github.com/github/awesome-copilot/blob/main/skills/breakdown-feature-prd/SKILL.md"
         license: MIT
         fidelity: largely-derived
+        tracking:
+          revision: "caab1f623bb68a330f294a11279597d7ae7be737"
 ---
 
 # Feature PRD Prompt

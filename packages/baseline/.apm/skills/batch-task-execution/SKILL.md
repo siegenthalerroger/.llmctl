@@ -10,6 +10,8 @@ metadata:
         license: MIT
         fidelity: partly-derived
         took: "The dispatch-brief contract, the DONE/DONE_WITH_CONCERNS/NEEDS_CONTEXT/BLOCKED outcome protocol, the spec-compliance-before-quality review order, the fix-round cap with explicit adjudication, and the ledger-survives-compaction rule."
+        tracking:
+          revision: "522986dabe61efd8bee711a6ffe30df679cf6195"
 ---
 
 # Batch Task Execution

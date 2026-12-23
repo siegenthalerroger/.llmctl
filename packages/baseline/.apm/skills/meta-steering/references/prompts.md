@@ -6,6 +6,8 @@ metadata:
         license: MIT
         fidelity: partly-derived
         took: "The opening sentence, the Scope and Principles audience and goals, the model and argument-hint field descriptions, the quoting and metadata-preservation guidelines, the action-named filename rule, the missing-context handling bullets and the Instruction Tone and Style rules, under the upstream section headings."
+        tracking:
+          revision: "1568e54765791f1e5ed90f5947e7d7d80e95b878"
 ---
 
 # Prompt Files Guidelines

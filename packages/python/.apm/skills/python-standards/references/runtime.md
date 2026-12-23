@@ -2,10 +2,18 @@
 metadata:
   provenance:
     authoritativeSpec:
-      - "https://github.com/python/cpython/blob/3.15/Doc/library/asyncio-task.rst"
-      - "https://github.com/python/cpython/blob/3.15/Doc/library/concurrent.futures.rst"
-      - "https://github.com/python/cpython/blob/3.15/Doc/library/subprocess.rst"
-      - "https://github.com/python/cpython/blob/3.15/Doc/library/logging.rst"
+      - url: "https://github.com/python/cpython/blob/3.15/Doc/library/asyncio-task.rst"
+        tracking:
+          revision: "55e6b9f565a130cbf9820e0e12eff1890e1719c1"
+      - url: "https://github.com/python/cpython/blob/3.15/Doc/library/concurrent.futures.rst"
+        tracking:
+          revision: "ddb1a8e0ac71944abc3b313496ee34339c3ce5ec"
+      - url: "https://github.com/python/cpython/blob/3.15/Doc/library/subprocess.rst"
+        tracking:
+          revision: "b88ecf4e542e15c16f5d754b9aeab9d96beefee0"
+      - url: "https://github.com/python/cpython/blob/3.15/Doc/library/logging.rst"
+        tracking:
+          revision: "f7614cc898e14dfc619c4433b222e8249384b0e5"
 ---
 
 # Runtime

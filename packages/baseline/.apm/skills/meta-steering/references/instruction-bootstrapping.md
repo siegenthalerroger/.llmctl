@@ -6,6 +6,8 @@ metadata:
         license: CC-BY-SA-4.0
         fidelity: partly-derived
         took: "The Detect/Extract/Generate/Verify workflow (Draft here), the root-as-thin-index plus scoped-children model with explicit precedence, the root-file section table, the generate-vs-curate split with GENERATED markers, the run-every-command, exact-path and never-trust-existing-content verification rules, and the anti-bloat table with the senior-engineer litmus test."
+        tracking:
+          revision: "eec1d32a7b6dcc6ee132177deabc0a9cf5927f0d"
 ---
 
 # Bootstrapping Instructions for a Repository That Has None

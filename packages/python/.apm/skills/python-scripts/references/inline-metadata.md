@@ -2,8 +2,12 @@
 metadata:
   provenance:
     authoritativeSpec:
-      - "https://github.com/astral-sh/uv/blob/main/docs/concepts/indexes.md"
-      - "https://github.com/astral-sh/ty/blob/main/docs/scripts.md"
+      - url: "https://github.com/astral-sh/uv/blob/main/docs/concepts/indexes.md"
+        tracking:
+          revision: "9de221e15f794d549ce79906db2246b43759a6fb"
+      - url: "https://github.com/astral-sh/ty/blob/main/docs/scripts.md"
+        tracking:
+          revision: "0378ec0d57df63b3a1f2fa207b9b604d4168c9f8"
 ---
 
 # Inline Script Metadata

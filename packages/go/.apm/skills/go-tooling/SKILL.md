@@ -9,8 +9,12 @@ metadata:
       - "https://go.dev/doc/modules/layout"
       - "https://go.dev/doc/devel/release"
       - "https://go.dev/doc/security/vuln/"
-      - "https://golangci-lint.run/docs/product/migration-guide/"
-      - "https://golangci-lint.run/jsonschema/golangci.jsonschema.json"
+      - url: "https://golangci-lint.run/docs/product/migration-guide/"
+        tracking:
+          revision: "2026-12-22T22:11:43Z"
+      - url: "https://golangci-lint.run/jsonschema/golangci.jsonschema.json"
+        tracking:
+          revision: "2026-12-22T22:11:45Z"
       - "https://goreleaser.com/customization/builds/go/"
       - "https://goreleaser.com/customization/builds/hooks/"
       - "https://goreleaser.com/deprecations/"
@@ -20,6 +24,8 @@ metadata:
         license: CC-BY-SA-4.0
         fidelity: structural-echo
         took: "The section order of the router (tooling overview, bootstrap, config, testing) and the references split by concern."
+        tracking:
+          revision: "123037ec8aed26f0d86327cc39137ee5043e5deb"
       - url: "https://github.com/samber/cc-skills-golang/blob/545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf/skills/golang-lint/SKILL.md#L91-L94"
         license: MIT
         fidelity: inspiration-only
@@ -28,6 +34,8 @@ metadata:
         license: MIT
         fidelity: inspiration-only
         took: "The reproducible-build rule of references/build-and-release.md: stamp the commit date, not the build date, into artifacts."
+        tracking:
+          revision: "050ab39662451d0bba93f9ee01cee163b610e45d"
 ---
 
 # Go Tooling

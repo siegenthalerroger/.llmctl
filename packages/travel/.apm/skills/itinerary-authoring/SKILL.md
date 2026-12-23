@@ -8,6 +8,8 @@ metadata:
         license: CC-BY-NC-4.0
         fidelity: structural-echo
         took: "The anchor-plus-backup day entry and the reservation-tracker section skeleton."
+        tracking:
+          revision: "6ac21feb3f39bac3a1cf15d31cf5d53b665aa6f8"
 ---
 
 # Itinerary Authoring

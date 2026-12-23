@@ -18,6 +18,8 @@ metadata:
         license: MIT
         fidelity: inspiration-only
         took: "The reproducible-build rule in this file: stamp the commit date, not the build date, into artifacts; and the -trimpath and CGO_ENABLED=0 release flags."
+        tracking:
+          revision: "050ab39662451d0bba93f9ee01cee163b610e45d"
       - url: "https://github.com/samber/cc-skills-golang/blob/545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf/skills/golang-performance/references/runtime.md#L36-L48"
         license: MIT
         fidelity: inspiration-only

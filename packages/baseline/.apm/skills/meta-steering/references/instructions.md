@@ -6,6 +6,8 @@ metadata:
         license: CC-BY-SA-4.0
         fidelity: partly-derived
         took: "The Detect/Extract/Generate/Verify workflow (Draft here), the run-every-command and exact-path verification rules, and the root-as-index scoping with explicit precedence, condensed into the bootstrapping and Scoping by Directory sections."
+        tracking:
+          revision: "eec1d32a7b6dcc6ee132177deabc0a9cf5927f0d"
 ---
 
 # Instruction Files Guidelines

@@ -21,6 +21,8 @@ metadata:
         license: MIT
         fidelity: partly-derived
         took: "The senior-reviewer persona, the Critical must-fix and Important should-fix severity tiers, labelling plan deviations as justified improvements or problematic departures, recommending a plan update when the plan is flawed, asking the coding agent to confirm a deviation, and the location / why-it-matters / how-to-fix evidence standard. Taken from agents/code-reviewer.md, which upstream merged into this template, so the URL is not a line-for-line base."
+        tracking:
+          revision: "5bf4e78011075bcfc0dc295f0724994cd123ee71"
   modelProfile:
     specialisation: CODE
     cost: HIGH

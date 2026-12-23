@@ -8,6 +8,8 @@ metadata:
         license: CC-BY-NC-4.0
         fidelity: structural-echo
         took: "The phase sequence from discovery through positioned options to a tracked deliverable."
+        tracking:
+          revision: "6ac21feb3f39bac3a1cf15d31cf5d53b665aa6f8"
 ---
 
 # Trip Planning
