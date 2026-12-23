@@ -102,10 +102,30 @@ class ObserveTest(unittest.TestCase):
         seen = provider(unreachable).observe(source(REVISION), details=False)
         self.assertEqual(seen.status, Status.FETCH_FAILED)
 
+    def test_an_unreadable_url_is_a_failed_fetch(self) -> None:
+        for url in ("https://example.com:abc/x", "https://xn--/", "https:///x"):
+            with self.subTest(url=url):
+                handler, _ = page()
+                declared = Source(url=url, type="web")
+                seen = provider(handler).observe(declared, details=False)
+                self.assertEqual(seen.status, Status.FETCH_FAILED)
+
+    def test_a_time_that_cannot_be_moved_to_utc_is_not_trackable(self) -> None:
+        seen = self.observe(modified="Fri, 31 Dec 9999 23:59:59 -0100")
+        self.assertEqual(seen.status, Status.NOT_TRACKABLE)
+
 
 class ProblemsTest(unittest.TestCase):
     def test_the_canonical_time_is_accepted(self) -> None:
         self.assertEqual(provider(page()[0]).problems(source(REVISION)), [])
+
+    def test_an_unreadable_url_is_reported_without_a_request(self) -> None:
+        handler, methods = page()
+        for url in ("https://example.com:abc/x", "https://xn--/", "https:///x"):
+            with self.subTest(url=url):
+                (found,) = provider(handler).problems(Source(url=url, type="web"))
+                self.assertIn("not a URL", found)
+        self.assertEqual(methods, [])
 
     def test_each_rule_is_reported_without_a_request(self) -> None:
         handler, methods = page()

@@ -43,9 +43,12 @@ def is_github(url: str) -> bool:
 
 
 def github_query(url: str) -> Query:
-    """A repository, tree, or blob URL taken apart."""
-    parts = urllib.parse.urlparse(url)
-    segments = [s for s in parts.path.strip("/").split("/") if s]
+    """A repository, tree, or blob URL taken apart, percent-decoded."""
+    if not is_github(url):
+        raise ApiError(f"The git provider reads github.com URLs only, not '{url}'")
+    path = urllib.parse.urlparse(url).path
+    # Split before decoding, so an encoded slash stays inside its segment (a ref).
+    segments = [urllib.parse.unquote(s) for s in path.strip("/").split("/") if s]
     if len(segments) < OWNER_REPO:
         raise ApiError(f"Invalid GitHub URL path: '{url}'")
     owner, repo = segments[0], segments[1]
@@ -73,10 +76,13 @@ class GitProvider:
     def problems(self, source: Source) -> list[str]:
         """What is wrong with the declaration, found without any request."""
         found = []
+        named = None
         try:
-            github_query(source.url)
+            named = _named_commit(github_query(source.url))
         except ApiError as exc:
             found.append(str(exc))
+        if named:
+            found += _named_commit_problems(source, named)
         if source.track not in (None, TRACK_RELEASES):
             found.append(f"`track` is `{source.track}`; the only value is `{TRACK_RELEASES}`")
         revision = source.accepted.revision
@@ -95,17 +101,17 @@ class GitProvider:
 
     def _observe(self, source: Source, *, details: bool) -> Observation:
         query = github_query(source.url)
-        if source.track == TRACK_RELEASES:
-            release = self.client.latest_release(query.owner, query.repo)
-            if release is None:
-                return Observation(status=Status.FETCH_FAILED, reason="no_published_release")
-            query = query._replace(ref=str(release["tag_name"]))
-        elif _COMMIT_SHA.fullmatch(query.ref.lower()):
+        if named := _named_commit(query):
             return Observation(
                 status=Status.UP_TO_DATE,
                 reason="url_names_a_commit",
-                current=Pin(revision=query.ref.lower()),
+                current=Pin(revision=named),
             )
+        if source.track == TRACK_RELEASES:
+            tag = (self.client.latest_release(query.owner, query.repo) or {}).get("tag_name")
+            if not tag:
+                return Observation(status=Status.FETCH_FAILED, reason="no_published_release")
+            query = query._replace(ref=str(tag))
         # Before reading history: a path that no longer exists still has a newest
         # commit -- the one that removed it -- and would report healthy.
         if not self.client.path_exists(query.owner, query.repo, query.path, query.ref):
@@ -157,6 +163,22 @@ class GitProvider:
                 )
             )
         return tuple(newer)
+
+
+def _named_commit(query: Query) -> str | None:
+    """The full commit SHA the URL fixes the source at, if it names one."""
+    ref = query.ref.lower()
+    return ref if _COMMIT_SHA.fullmatch(ref) else None
+
+
+def _named_commit_problems(source: Source, named: str) -> list[str]:
+    found = []
+    if source.track == TRACK_RELEASES:
+        found.append("the URL names a commit, so there is no release to follow")
+    revision = source.accepted.revision
+    if revision is not None and revision != named:
+        found.append(f"`revision` is `{revision}`, but the URL names the commit `{named}`")
+    return found
 
 
 def _compare_url(query: Query, accepted: Pin, current: Pin) -> str:

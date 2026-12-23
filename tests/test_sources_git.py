@@ -188,6 +188,60 @@ class ObserveTest(unittest.TestCase):
         )
         self.assertEqual(seen.status, Status.FETCH_FAILED)
 
+    def test_a_url_on_another_host_is_not_asked_of_github(self) -> None:
+        upstream = Upstream()
+        seen = provider(upstream).observe(source(url="https://gitlab.com/acme/tool"), details=False)
+        self.assertEqual(seen.status, Status.FETCH_FAILED)
+        self.assertIn("github.com URLs only", seen.reason)
+        self.assertEqual(upstream.requests, [])
+
+    def test_a_reply_that_is_not_json_is_a_failed_fetch(self) -> None:
+        seen = provider(lambda _request: httpx.Response(200, text="<html>")).observe(
+            source(OLD), details=True
+        )
+        self.assertEqual(seen.status, Status.FETCH_FAILED)
+
+    def test_a_commit_without_a_committer_still_names_the_revision(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            if "/contents/" in request.url.path:
+                return httpx.Response(200, json={"type": "file"})
+            row = commit(NEW)
+            row["commit"]["committer"] = None
+            row["commit"]["author"] = None
+            return httpx.Response(200, json=[row])
+
+        seen = provider(handler).observe(source(OLD), details=True)
+        self.assertEqual(seen.status, Status.UPDATE_AVAILABLE)
+        self.assertEqual(seen.current, Pin(revision=NEW))
+        self.assertEqual([(c.date, c.author) for c in seen.changes], [("", "")])
+
+    def test_a_release_without_a_tag_is_a_failed_fetch(self) -> None:
+        seen = provider(lambda _request: httpx.Response(200, json={})).observe(
+            source(OLD, track="releases"), details=False
+        )
+        self.assertEqual((seen.status, seen.reason), (Status.FETCH_FAILED, "no_published_release"))
+
+    def test_an_encoded_path_is_asked_for_encoded_once(self) -> None:
+        upstream = Upstream()
+        url = "https://github.com/o/r/blob/main/docs/a%20b%23c.md"
+        provider(upstream).observe(source(NEW, url=url), details=False)
+        contents, history = upstream.requests
+        self.assertEqual(contents.url.raw_path, b"/repos/o/r/contents/docs/a%20b%23c.md?ref=main")
+        self.assertEqual(history.url.params["path"], "docs/a b#c.md")
+
+    def test_an_encoded_ref_is_decoded(self) -> None:
+        upstream = Upstream({"feature/x": [NEW]})
+        url = "https://github.com/o/r/blob/feature%2Fx/docs/guide.md"
+        seen = provider(upstream).observe(source(NEW, url=url), details=False)
+        self.assertEqual(seen.status, Status.UP_TO_DATE)
+
+    def test_a_url_naming_a_commit_ignores_track_without_a_request(self) -> None:
+        upstream = Upstream(release="v1")
+        url = f"https://github.com/o/r/blob/{OLD}/docs/guide.md"
+        seen = provider(upstream).observe(source(url=url, track="releases"), details=True)
+        self.assertEqual(seen.reason, "url_names_a_commit")
+        self.assertEqual(upstream.requests, [])
+
 
 class ProblemsTest(unittest.TestCase):
     def problems(self, declared: Source) -> list[str]:
@@ -198,6 +252,24 @@ class ProblemsTest(unittest.TestCase):
 
     def test_a_full_lowercase_sha_and_tracking_releases_are_accepted(self) -> None:
         self.assertEqual(self.problems(source(OLD, track="releases")), [])
+
+    def test_a_url_naming_a_commit_may_be_pinned_to_that_commit_only(self) -> None:
+        url = f"https://github.com/o/r/blob/{OLD}/docs/guide.md"
+        self.assertEqual(self.problems(source(url=url)), [])
+        self.assertEqual(self.problems(source(OLD, url=url)), [])
+        (found,) = self.problems(source(NEW, url=url))
+        self.assertIn("the URL names", found)
+
+    def test_a_url_naming_a_commit_has_no_release_to_track(self) -> None:
+        url = f"https://github.com/o/r/blob/{OLD}/docs/guide.md"
+        (found,) = self.problems(source(url=url, track="releases"))
+        self.assertIn("no release to follow", found)
+
+    def test_a_url_on_another_host_is_a_problem(self) -> None:
+        for url in ("https://gitlab.com/acme/tool", "https://[::1/o/r"):
+            with self.subTest(url=url):
+                (found,) = self.problems(source(url=url))
+                self.assertIn("github.com URLs only", found)
 
     def test_each_rule_is_reported(self) -> None:
         cases = {

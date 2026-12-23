@@ -34,6 +34,30 @@ def client(handler: Handler, auth: str = "") -> core_github.GitHub:
     return core_github.GitHub(auth, BASE, transport=httpx.MockTransport(handler))
 
 
+class MalformedReplyTest(unittest.TestCase):
+    def test_a_reply_that_is_not_json_raises_the_api_error(self) -> None:
+        with self.assertRaises(core_github.ApiError) as raised:
+            client(answering(200, text="<html>")).get("/x")
+        self.assertEqual(raised.exception.status, 200)
+
+    def test_a_commit_without_a_date_still_has_its_revision(self) -> None:
+        for committer in (None, {}, {"date": "soon"}):
+            with self.subTest(committer=committer):
+                body = [{"sha": "a" * 40, "commit": {"committer": committer}}]
+                head = client(answering(200, json_body=body)).latest_commit("o", "r")
+                self.assertEqual(head, {"commitSha": "a" * 40, "commitDate": ""})
+
+    def test_the_contents_path_is_percent_encoded(self) -> None:
+        seen: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request)
+            return httpx.Response(200, json={})
+
+        client(handler).path_exists("o", "r", "a b/c?d%20.md")
+        self.assertEqual(seen[0].url.raw_path, b"/repos/o/r/contents/a%20b/c%3Fd%2520.md")
+
+
 class GetTest(unittest.TestCase):
     def test_a_successful_get_returns_the_json_payload(self) -> None:
         self.assertEqual(client(answering(200, json_body={"a": 1})).get("/x"), {"a": 1})

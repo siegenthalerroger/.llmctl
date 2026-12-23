@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import difflib
 import os
+import re
 import tempfile
 import unittest
 from dataclasses import replace
@@ -39,6 +40,56 @@ def changed_lines(before: str, after: str) -> list[tuple[int, int]]:
         None, before.splitlines(keepends=True), after.splitlines(keepends=True), autojunk=False
     )
     return [(i1, i2) for tag, i1, i2, _, _ in matcher.get_opcodes() if tag != "equal"]
+
+
+def entry_extent(text: str, kind: str, url: str) -> tuple[int, int]:
+    """The offsets of the lines that declare `url` under `kind`: its own line and every
+    deeper-indented one, without trailing blank or comment lines."""
+    lines = text.splitlines(keepends=True)
+    key = next(i for i, line in enumerate(lines) if line.strip().startswith(f"{kind}:"))
+    declares = re.compile(rf"""(-|url:|{kind}:)\s+["']?{re.escape(url)}["']?\s*(#.*)?$""")
+    first = next(i for i in range(key, len(lines)) if declares.search(lines[i].rstrip()))
+    while lines[first].lstrip().startswith("url:"):
+        first -= 1
+    indent = len(lines[first]) - len(lines[first].lstrip())
+    stop = first + 1
+    for i in range(first + 1, len(lines)):
+        content = lines[i].strip()
+        if not content or content.startswith("#"):
+            continue
+        if len(lines[i]) - len(lines[i].lstrip()) <= indent:
+            break
+        stop = i + 1
+    return len("".join(lines[:first])), len("".join(lines[:stop]))
+
+
+def assert_only_the_entry_changed(
+    case: unittest.TestCase, before: str, after: str, kind: str, url: str
+) -> None:
+    """`after` is `before` with one stretch inside the entry replaced, and within it only
+    the line naming the URL and the pin fields are rewritten."""
+    start, end = entry_extent(before, kind, url)
+    head, tail = before[:start], before[end:]
+    case.assertTrue(after.startswith(head), "changed a byte above the entry")
+    case.assertTrue(after.endswith(tail), "changed a byte below the entry")
+    case.assertGreaterEqual(len(after), len(head) + len(tail))
+    old = before[start:end].splitlines(keepends=True)
+    new = after[start : len(after) - len(tail)].splitlines(keepends=True)
+    matcher = difflib.SequenceMatcher(None, old, new, autojunk=False)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            continue
+        for line in old[i1:i2]:
+            case.assertTrue(
+                url in line or line.strip().startswith(("revision:", "attachmentVersions:")),
+                f"rewrote or dropped a line of the entry: {line!r}",
+            )
+        for line in new[j1:j2]:
+            case.assertTrue(
+                url in line
+                or line.strip().startswith(("tracking:", "revision:", "attachmentVersions:")),
+                f"added an unexpected line: {line!r}",
+            )
 
 
 class WritingCase(unittest.TestCase):
@@ -184,6 +235,7 @@ class WriterTest(WritingCase):
         before = document(entry.format(""))
         after = with_pin(before, kind=core_provenance.ADAPTED, url=GUIDE, pin=PIN)
         self.assertEqual(document(entry.format("") + f'          revision: "{REVISION}"\n'), after)
+        assert_only_the_entry_changed(self, before, after, core_provenance.ADAPTED, GUIDE)
 
     def test_revision_is_added_above_existing_attachment_versions(self) -> None:
         head = f"    adaptedFrom:\n      - url: {PAGE}\n        tracking:\n"
@@ -264,6 +316,67 @@ class WriterTest(WritingCase):
                     first=GUIDE,
                 )
 
+    def test_mixed_line_endings_follow_the_edited_line(self) -> None:
+        before = document(f"    adaptedFrom:\n      - {GUIDE}\n").replace(
+            "# Sample\n", "# Sample\r\n"
+        )
+        expected = golden("pin-a.md").replace("# Sample\n", "# Sample\r\n")
+        self.assert_written(before, expected, first=GUIDE)
+
+    def test_inserted_lines_take_the_ending_of_the_line_they_follow(self) -> None:
+        before = document(f"    adaptedFrom:\n      - url: {PAGE}\n        license: MIT\n")
+        before = before.replace("license: MIT\n", "license: MIT\r\n")
+        self.assert_written(
+            before,
+            before.replace("MIT\r\n", 'MIT\r\n        tracking:\r\n          revision: "95"\r\n'),
+            first="license",
+            url=PAGE,
+            pin=core_provenance.Pin(revision="95"),
+        )
+
+    def test_a_current_pin_is_still_put_in_the_canonical_layout(self) -> None:
+        head = f"    adaptedFrom:\n      - url: {PAGE}\n        tracking:\n"
+        canonical = (
+            '          revision: "95"\n'
+            '          attachmentVersions: {"64749645": 3, "64913464": 2}\n'
+        )
+        for name, authored, first, last in (
+            ("unquoted", canonical.replace('"95"', "a95"), "revision", None),
+            ("single-quoted", canonical.replace('"95"', "'95'"), "revision", None),
+            (
+                "block",
+                '          revision: "95"\n          attachmentVersions:\n'
+                '            "64749645": 3\n            "64913464": 2\n',
+                "attachmentVersions",
+                '"64913464": 2',
+            ),
+        ):
+            with self.subTest(name):
+                revision = "a95" if name == "unquoted" else "95"
+                pin = core_provenance.Pin(
+                    revision=revision, attachment_versions=PAGE_PIN.attachment_versions
+                )
+                self.assert_pins(
+                    head + authored,
+                    head + canonical.replace('"95"', f'"{revision}"'),
+                    first=first,
+                    last=last,
+                    url=PAGE,
+                    pin=pin,
+                )
+
+    def test_a_current_pin_that_cannot_be_rewritten_is_left_alone(self) -> None:
+        for authored in (
+            f'    adaptedFrom:\n      - {{url: "{GUIDE}", tracking: {{revision: a1}}}}\n',
+            f"    adaptedFrom:\n      - url: {GUIDE}\n        tracking: {{revision: a1}}\n",
+        ):
+            with self.subTest(authored=authored):
+                before = document(authored)
+                pin = core_provenance.Pin(revision="a1")
+                self.assertEqual(
+                    before, with_pin(before, kind=core_provenance.ADAPTED, url=GUIDE, pin=pin)
+                )
+
     def test_non_ascii_text_and_no_final_newline(self) -> None:
         before = document(
             f'    adaptedFrom:\n      - url: {GUIDE}\n        took: "Überblick — 😀"\n'
@@ -324,6 +437,39 @@ class RefusalTest(unittest.TestCase):
         with self.assertRaisesRegex(PinError, "`provenance` is in flow style"):
             with_pin(text, kind=core_provenance.ADAPTED, url=GUIDE, pin=PIN)
 
+    def test_url_from_a_merge_key(self) -> None:
+        self.assert_refused(
+            f"    adaptedFrom:\n      - <<: *base\n  base: &base\n    url: {GUIDE}\n",
+            "malformed|no place",
+        )
+        text = (
+            f"---\nbase: &base\n  url: {GUIDE}\nmetadata:\n  provenance:\n"
+            "    adaptedFrom:\n      - <<: *base\n---\n"
+        )
+        with self.assertRaisesRegex(PinError, "no place"):
+            with_pin(text, kind=core_provenance.ADAPTED, url=GUIDE, pin=PIN)
+
+    def test_tracking_aliased_from_outside_the_entry(self) -> None:
+        text = (
+            "---\nshared: &t\n  type: git\nmetadata:\n  provenance:\n"
+            f"    adaptedFrom:\n      - url: {GUIDE}\n        tracking: *t\n---\n"
+        )
+        with self.assertRaisesRegex(PinError, "alias"):
+            with_pin(text, kind=core_provenance.ADAPTED, url=GUIDE, pin=PIN)
+
+    def test_entry_or_list_aliased_from_elsewhere(self) -> None:
+        for shared, declared in (
+            (f"u: &a {GUIDE}\n", "    adaptedFrom:\n      - *a\n"),
+            (f"u: &a\n  url: {GUIDE}\n", "    adaptedFrom:\n      - *a\n"),
+            (f"u: &a\n  - {GUIDE}\n", "    adaptedFrom: *a\n"),
+            (f"u: &a {GUIDE}\n", "    adaptedFrom: *a\n"),
+            (f"u: &a {GUIDE}\n", "    adaptedFrom:\n      - url: *a\n"),
+        ):
+            with self.subTest(declared=declared, shared=shared):
+                text = f"---\n{shared}metadata:\n  provenance:\n{declared}---\n"
+                with self.assertRaisesRegex(PinError, "alias"):
+                    with_pin(text, kind=core_provenance.ADAPTED, url=GUIDE, pin=PIN)
+
     def test_pin_without_a_revision(self) -> None:
         self.assert_refused(
             f"    adaptedFrom:\n      - {GUIDE}\n", "no revision", pin=core_provenance.Pin()
@@ -372,7 +518,7 @@ class RepositoryTest(unittest.TestCase):
                 except PinError as err:
                     refused[f"{path}: {url}"] = str(err)
                     continue
-                self.assert_only_the_entry_changed(text, after, url)
+                assert_only_the_entry_changed(self, text, after, entry.kind, url)
                 text = after
                 pinned += 1
             expected = tuple(
@@ -386,15 +532,6 @@ class RepositoryTest(unittest.TestCase):
             self.assertEqual(expected, core_provenance.parse_text(text, path).entries, path)
         self.assertEqual({}, refused)
         self.assertGreater(pinned, 0)
-
-    def assert_only_the_entry_changed(self, before: str, after: str, url: str) -> None:
-        lines = before.splitlines(keepends=True)
-        for i1, i2 in changed_lines(before, after):
-            for line in lines[i1:i2]:
-                self.assertTrue(
-                    url in line or line.strip().startswith(("revision:", "attachmentVersions:")),
-                    f"changed an unrelated line: {line!r}",
-                )
 
 
 if __name__ == "__main__":

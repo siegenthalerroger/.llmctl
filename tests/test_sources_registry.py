@@ -88,6 +88,13 @@ class ProblemsTest(unittest.TestCase):
         (found,) = registry.entry_problems(declared, providers())
         self.assertIn("`track`", found)
 
+    def test_git_declared_for_another_host_is_refused(self) -> None:
+        declared = entry("https://gitlab.com/acme/tool", Tracking(type="git"))
+        (found,) = registry.entry_problems(declared, providers())
+        self.assertIn("github.com URLs only", found)
+        seen = registry.observe(registry.source_for(declared), providers(), details=True)
+        self.assertEqual(seen.status, Status.FETCH_FAILED)
+
     def test_an_untracked_entry_has_no_problem(self) -> None:
         for url in (GITHUB, PAGE):
             self.assertEqual(registry.entry_problems(entry(url), providers()), [])
