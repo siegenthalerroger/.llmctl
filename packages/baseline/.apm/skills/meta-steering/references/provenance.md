@@ -107,6 +107,7 @@ Deciding that a change needs no integration is still a review of it, so its revi
 
 - `tracking` is a non-empty mapping on an object entry. Without it, or without a `revision` in it, the source has not been checked.
 - Tracking fields go inside `tracking` and attribution fields beside `url`. A field in the wrong one, or an unknown field, is an error.
+- No part of an entry is shared through a YAML anchor and alias, merge keys included: recording a revision would change both places.
 - **One declaration per URL in a file.** A pin needs one entry to land on; merge duplicates and keep every `took`.
 - Write it as above: a block mapping, `revision` in double quotes, `attachmentVersions` as JSON on one line. Line-based readers may depend on that layout.
 - **`type: unknown`** is for a source nothing can read, such as a book record. It stays listed and takes no pin:
