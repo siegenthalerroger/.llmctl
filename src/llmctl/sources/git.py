@@ -125,7 +125,10 @@ class GitProvider:
         changes_error = ""
         if details and status != Status.UP_TO_DATE:
             try:
-                changes = self._changes_since(query, source.accepted.revision)
+                # At the commit just read: the ref may have moved since, and the row
+                # must list what its `current` revision holds.
+                at_current = query._replace(ref=head["commitSha"])
+                changes = self._changes_since(at_current, source.accepted.revision)
             except ApiError as exc:
                 changes_error = str(exc)
         return Observation(
