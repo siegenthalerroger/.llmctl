@@ -1,6 +1,6 @@
 """The one GitHub API client the commands share.
 
-Three callers with different needs -- the drift audit reads commit dates, the
+Three callers with different needs -- the drift audit reads commit history, the
 notices verifier reads licences, the release writes releases -- and one token
 rule, one error type, and one place a rate-limit 403 is explained.
 Authentication: an explicit token, then GITHUB_TOKEN, GH_TOKEN, `gh auth token`.
@@ -9,6 +9,7 @@ Authentication: an explicit token, then GITHUB_TOKEN, GH_TOKEN, `gh auth token`.
 from __future__ import annotations
 
 import os
+import urllib.parse
 from datetime import UTC, datetime
 from typing import Any
 
@@ -68,6 +69,16 @@ def parse_date(value: str) -> datetime:
 
 def iso(value: str) -> str:
     return parse_date(value).isoformat()
+
+
+def _commit_date(commit: dict) -> str:
+    """The committer date, or "" when the reply has none: the SHA identifies the
+    commit without it."""
+    committer = (commit.get("commit") or {}).get("committer") or {}
+    try:
+        return iso(str(committer.get("date") or ""))
+    except ValueError:
+        return ""
 
 
 class GitHub:
@@ -161,13 +172,19 @@ class GitHub:
             response = self.client.get(
                 endpoint, params={k: v for k, v in params.items() if v not in (None, "")}
             )
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             raise ApiError(f"GitHub API request failed: {exc}") from exc
         if ok_404 and response.status_code in missing:
             return None
         if response.status_code >= httpx.codes.BAD_REQUEST:
             self._raise(response)
-        return response.json()
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise ApiError(
+                f"GitHub API reply for {response.request.url} is not JSON: {exc}",
+                response.status_code,
+            ) from exc
 
     def post(self, endpoint: str, payload: dict) -> Any:
         try:
@@ -188,7 +205,6 @@ class GitHub:
         path: str = "",
         ref: str = "",
         per_page: int = 1,
-        since: datetime | None = None,
     ) -> list[dict]:
         """`/commits` with the valueless parameters omitted: sending `sha=`
         empty is not the same as omitting it -- omitting it is what makes the
@@ -198,7 +214,6 @@ class GitHub:
             path=path,
             sha=ref,
             per_page=per_page,
-            since=since.astimezone(UTC).isoformat() if since else None,
         )
         return payload if isinstance(payload, list) else ([payload] if payload else [])
 
@@ -211,7 +226,7 @@ class GitHub:
         head = commits[0]
         return {
             "commitSha": str(head["sha"]),
-            "commitDate": iso(head["commit"]["committer"]["date"]),
+            "commitDate": _commit_date(head),
         }
 
     def commit_rows(
@@ -222,22 +237,20 @@ class GitHub:
         path: str,
         ref: str,
         max_commits: int,
-        since: datetime | None = None,
     ) -> list[dict]:
         rows = []
-        for commit in self.commits(
-            owner, repo, path=path, ref=ref, per_page=max_commits, since=since
-        ):
+        for commit in self.commits(owner, repo, path=path, ref=ref, per_page=max_commits):
             sha = str(commit.get("sha") or "")
             if not sha:
                 continue
+            details = commit.get("commit") or {}
             rows.append(
                 {
                     "sha": sha,
                     "shortSha": sha[:10],
-                    "date": iso(commit["commit"]["committer"]["date"]),
-                    "author": str(commit["commit"]["author"]["name"]),
-                    "message": str(commit["commit"]["message"]).split("\n", 1)[0].rstrip("\r"),
+                    "date": _commit_date(commit),
+                    "author": str((details.get("author") or {}).get("name") or ""),
+                    "message": str(details.get("message") or "").split("\n", 1)[0].rstrip("\r"),
                     "url": str(commit.get("html_url") or ""),
                 }
             )
@@ -246,12 +259,13 @@ class GitHub:
     def path_exists(self, owner: str, repo: str, path: str, ref: str = "") -> bool:
         """Does `path` still exist at `ref` (default branch when empty)?
 
-        `/commits?path=` happily returns the commit that *deleted* a path, so a
-        date comparison alone reports a dead upstream as healthy forever.
+        `/commits?path=` happily returns the commit that *deleted* a path, so its
+        history alone reports a dead upstream as merely changed.
         """
         if not path:
             return True
-        return self.get(f"/repos/{owner}/{repo}/contents/{path}", ok_404=True, ref=ref) is not None
+        endpoint = f"/repos/{owner}/{repo}/contents/{urllib.parse.quote(path)}"
+        return self.get(endpoint, ok_404=True, ref=ref) is not None
 
     def compare(self, owner: str, repo: str, base: str, head: str) -> dict:
         return self.get(f"/repos/{owner}/{repo}/compare/{base}...{head}")

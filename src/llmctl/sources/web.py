@@ -26,18 +26,17 @@ _REFUSALS = frozenset(
 )
 
 
-def probe(url: str, client: httpx.Client | None = None) -> httpx.Response:
+def probe(url: str, client: httpx.Client) -> httpx.Response:
     """HEAD (falling back to GET) an arbitrary URL."""
-    if client is None:
-        with httpx.Client() as own:
-            return probe(url, own)
     headers = {"User-Agent": core_github.USER_AGENT}
     try:
         response = client.head(url, follow_redirects=True, timeout=30.0, headers=headers)
         if response.status_code in (405, 501):
             response = client.get(url, follow_redirects=True, timeout=30.0, headers=headers)
         return response
-    except httpx.HTTPError as exc:
+    # httpx lets URL errors out as its own non-HTTPError, or as whatever the
+    # standard library and `idna` raise.
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError, OverflowError) as exc:
         raise ApiError(f"request failed: {exc}") from exc
 
 
@@ -50,6 +49,8 @@ class WebProvider:
     def problems(self, source: Source) -> list[str]:
         """What is wrong with the declaration, found without any request."""
         found = []
+        if not _has_readable_host(source.url):
+            found.append(f"`{source.url}` is not a URL a page can be read from")
         if source.track is not None:
             found.append("`track` applies only to GitHub sources")
         revision = source.accepted.revision
@@ -75,10 +76,17 @@ class WebProvider:
             return Observation(status=Status.NOT_TRACKABLE, reason="no_last_modified_header")
         try:
             current = Pin(revision=_revision(modified))
-        except ValueError:
+        except (ValueError, OverflowError):
             return Observation(status=Status.NOT_TRACKABLE, reason="unparsable_last_modified")
         status, reason = compare_pins(source.accepted, current)
         return Observation(status=status, reason=reason, current=current, change_url=source.url)
+
+
+def _has_readable_host(url: str) -> bool:
+    try:
+        return bool(httpx.URL(url).host)
+    except (httpx.InvalidURL, ValueError):
+        return False
 
 
 def _revision(last_modified: str) -> str:
