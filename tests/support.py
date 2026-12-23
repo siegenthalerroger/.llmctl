@@ -1,4 +1,4 @@
-"""Fixtures shared by the tests: a throwaway workspace tree and a stand-in GitHub client."""
+"""Fixtures shared by the tests: a throwaway workspace tree and a stand-in upstream."""
 
 from __future__ import annotations
 
@@ -6,6 +6,12 @@ import os
 import subprocess
 import textwrap
 from pathlib import Path
+
+import httpx
+
+from llmctl.core import github as core_github
+from llmctl.sources.base import Provider
+from llmctl.sources.registry import create_providers
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -108,18 +114,54 @@ def head(root: Path) -> str:
     return result.stdout.strip()
 
 
-class FakeGitHub:
-    """Answers the three questions `audit_adapted` asks, from a fixed upstream head."""
+OLD_SHA, NEW_SHA = "1" * 40, "2" * 40
+# The `Last-Modified` header the fake pages send, and the revision it reads as.
+MODIFIED = "Mon, 01 Jun 2026 00:00:00 GMT"
+MODIFIED_REVISION = "2026-06-01T00:00:00Z"
 
-    def __init__(self, head_date: str, *, exists: bool = True) -> None:
-        self.head_date = head_date
-        self.exists = exists
+_GITHUB_API = "api.github.test"
 
-    def path_exists(self, *_args: object, **_kwargs: object) -> bool:
-        return self.exists
 
-    def latest_commit(self, *_args: object, **_kwargs: object) -> dict:
-        return {"commitSha": "f" * 40, "commitDate": self.head_date}
+class FakeUpstream:
+    """GitHub and the web behind one transport, recording every request.
 
-    def commit_rows(self, *_args: object, **_kwargs: object) -> list[dict]:
-        return []
+    Every repository path's newest commit is `NEW_SHA`. A web page answers by its last path
+    segment: `gone` is 404, `busy` is 429, `undated` sends no `Last-Modified`, and any
+    other sends `MODIFIED`.
+    """
+
+    def __init__(self) -> None:
+        self.requests: list[httpx.Request] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        if request.url.host == _GITHUB_API:
+            return self._api(request)
+        statuses = {"gone": 404, "busy": 429}
+        leaf = request.url.path.rstrip("/").rsplit("/", 1)[-1]
+        headers = {} if leaf == "undated" else {"Last-Modified": MODIFIED}
+        return httpx.Response(statuses.get(leaf, 200), headers=headers)
+
+    def _api(self, request: httpx.Request) -> httpx.Response:
+        if "/contents/" in request.url.path:
+            return httpx.Response(200, json={"type": "file"})
+        shas = [NEW_SHA, OLD_SHA][: int(request.url.params["per_page"])]
+        return httpx.Response(200, json=[_api_commit(sha) for sha in shas])
+
+    def providers(self, *, max_changes: int = 5) -> dict[str, Provider]:
+        """The registered providers, all reading from this upstream."""
+        transport = httpx.MockTransport(self)
+        github = core_github.GitHub("", f"https://{_GITHUB_API}", transport=transport)
+        return create_providers(github, httpx.Client(transport=transport), max_changes=max_changes)
+
+
+def _api_commit(sha: str) -> dict:
+    return {
+        "sha": sha,
+        "html_url": f"https://github.com/o/r/commit/{sha}",
+        "commit": {
+            "message": f"change {sha[0]}",
+            "author": {"name": "A"},
+            "committer": {"date": "2026-06-01T00:00:00Z"},
+        },
+    }

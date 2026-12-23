@@ -5,18 +5,15 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
-from unittest import mock
 
 from llmctl import check_updates
 from llmctl.core import provenance as core_provenance
+from llmctl.core.tracking import Pin, Tracking
 
-from .support import ROOT, SKILLS, FakeGitHub, block, commit_all, frontmatter, write
+from .support import ROOT, SKILLS, FakeUpstream, block, frontmatter, write
 
 GH = "https://github.com/example/up/blob/main/a.md"
-OPTIONS = check_updates.Options(
-    change_details=False, max_change_commits=5, allow_no_local_commit=False
-)
+OLD = "1" * 40
 
 
 class DiscoveryTest(unittest.TestCase):
@@ -34,7 +31,7 @@ class DiscoveryTest(unittest.TestCase):
         write(root, "README.md", frontmatter(block("adaptedFrom", f"{GH}6")))
 
         found = {
-            kind: {(r["file"], r["source"]): r for r in check_updates.tracked_entries(root, kind)}
+            kind: {(d.file, d.entry.url): d for d in check_updates.tracked_entries(root, kind)}
             for kind in core_provenance.PROVENANCE_KEYS
         }
         self.assertEqual(
@@ -45,8 +42,8 @@ class DiscoveryTest(unittest.TestCase):
             set(found["adaptedFrom"]),
             {(f"{SKILLS}/SKILL.md", f"{GH}2"), (f"{SKILLS}/references/borrowed.md", f"{GH}4")},
         )
-        row = found["authoritativeSpec"][(f"{SKILLS}/references/spec.md", f"{GH}3")]
-        self.assertEqual(row["kind"], "authoritativeSpec")
+        declaration = found["authoritativeSpec"][(f"{SKILLS}/references/spec.md", f"{GH}3")]
+        self.assertEqual(declaration.entry.kind, "authoritativeSpec")
 
     def test_every_provenance_bearing_file_in_this_repository_is_audited(self) -> None:
         # The audit once skipped everything that was not a primitive, which hid a
@@ -57,70 +54,58 @@ class DiscoveryTest(unittest.TestCase):
             if core_provenance.parse(p).entries
         }
         audited = {
-            r["file"]
+            d.file
             for kind in core_provenance.PROVENANCE_KEYS
-            for r in check_updates.tracked_entries(ROOT, kind)
+            for d in check_updates.tracked_entries(ROOT, kind)
         }
         self.assertEqual(declared - audited, set())
 
 
-def item(kind: str, took: str = "") -> check_updates.Item:
-    return {
-        "file": f"{SKILLS}/references/r.md",
-        "kind": kind,
-        "source": GH,
-        "took": took,
-        "license": "",
-        "fidelity": "",
-    }
+def declaration(
+    kind: str, took: str = "", *, url: str = GH, revision: str | None = OLD
+) -> check_updates.Declaration:
+    tracking = Tracking(pin=Pin(revision=revision)) if revision else None
+    entry = core_provenance.Entry(url, "object", kind, took=took or None, tracking=tracking)
+    return check_updates.Declaration(f"{SKILLS}/references/r.md", entry)
+
+
+def audit(declared: check_updates.Declaration) -> check_updates.Row:
+    (row,) = check_updates.audit_all([declared], FakeUpstream().providers(), details=False)
+    return row
 
 
 class RecommendationTest(unittest.TestCase):
     """A binding source is assessed in full; `took` is not consulted for either key."""
 
-    def setUp(self) -> None:
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        write(self.root, f"{SKILLS}/references/r.md", "# local\n")
-        commit_all(self.root, "2026-01-01T00:00:00+00:00")
-        self.client = FakeGitHub("2026-06-01T00:00:00+00:00")
-
     def test_binding_source_is_assessed_in_full_whatever_took_says(self) -> None:
         for took in ("", "The limits table.", "The general approach."):
-            row = check_updates.audit_spec(
-                item("authoritativeSpec", took), self.root, self.client, OPTIONS
-            )
+            row = audit(declaration("authoritativeSpec", took))
             self.assertEqual(row["status"], "update_available")
             self.assertEqual(row["recommendation"], "assess_all_normative_content", took)
 
     def test_binding_source_on_a_plain_web_page_gets_the_same_recommendation(self) -> None:
-        # Not a GitHub URL: dated by Last-Modified instead, through a separate branch.
-        page = SimpleNamespace(
-            status_code=200, headers={"Last-Modified": "Mon, 01 Jun 2026 00:00:00 GMT"}
+        row = audit(
+            declaration(
+                "authoritativeSpec",
+                "The limits table.",
+                url="https://example.com/spec",
+                revision="2026-01-01T00:00:00Z",
+            )
         )
-        row = {
-            **item("authoritativeSpec", "The limits table."),
-            "source": "https://example.com/spec",
-        }
-        with mock.patch.object(check_updates, "probe", return_value=page):
-            result = check_updates.audit_spec(row, self.root, self.client, OPTIONS)
-        self.assertEqual(result["status"], "update_available")
-        self.assertEqual(result["recommendation"], "assess_all_normative_content")
+        self.assertEqual(row["status"], "update_available")
+        self.assertEqual(row["recommendation"], "assess_all_normative_content")
 
     def test_adapted_source_is_still_merged_and_took_does_not_change_the_row(self) -> None:
-        plain = check_updates.audit_adapted(item("adaptedFrom"), self.root, self.client, OPTIONS)
-        scoped = check_updates.audit_adapted(
-            item("adaptedFrom", "The tiers."), self.root, self.client, OPTIONS
-        )
+        plain = audit(declaration("adaptedFrom"))
+        scoped = audit(declaration("adaptedFrom", "The tiers."))
         for row in (plain, scoped):
             self.assertEqual(row["recommendation"], "review_and_merge_from_upstream")
         self.assertEqual(plain["status"], scoped["status"])
 
     def test_bootstrap_keeps_the_same_split(self) -> None:
-        never_committed = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        options = check_updates.Options(False, 5, allow_no_local_commit=True)
         for kind, expected in (
             ("authoritativeSpec", "bootstrap_assess_all_normative_content"),
             ("adaptedFrom", "bootstrap_review_and_merge_from_upstream"),
         ):
-            row = check_updates.audit_adapted(item(kind), never_committed, self.client, options)
+            row = audit(declaration(kind, revision=None))
             self.assertEqual(row["recommendation"], expected)
