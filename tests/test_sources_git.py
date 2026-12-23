@@ -103,8 +103,14 @@ class ObserveTest(unittest.TestCase):
         seen = provider(Upstream()).observe(source(OLD), details=False)
         self.assertEqual(seen.status, Status.UPDATE_AVAILABLE)
         self.assertEqual(seen.current, Pin(revision=NEW))
-        self.assertEqual(seen.change_url, f"{COMPARE}/{OLD}...{NEW}")
+        self.assertEqual(seen.change_url, f"{COMPARE}/{OLD}..{NEW}")
         self.assertEqual(seen.changes, ())
+
+    def test_a_rolled_back_release_links_a_comparison_of_the_two_snapshots(self) -> None:
+        upstream = Upstream({"v1": [OLD]}, release="v1")
+        seen = provider(upstream).observe(source(NEW, track="releases"), details=False)
+        self.assertEqual(seen.status, Status.UPDATE_AVAILABLE)
+        self.assertEqual(seen.change_url, f"{COMPARE}/{NEW}..{OLD}")
 
     def test_details_list_only_the_commits_newer_than_the_accepted_one(self) -> None:
         seen = provider(Upstream()).observe(source(OLD), details=True)
