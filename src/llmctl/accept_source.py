@@ -3,7 +3,8 @@
 `llmctl-accept-source --file F --url U --revision R` writes R as the pin of U in each F.
 The revision is always the caller's: looking up the latest one could accept a change
 nobody read. Nothing is requested and nothing is committed. Every file is validated
-before any is written, so a refusal leaves the tree as it was.
+before any is written, and a failed write restores those already written, so a refusal
+leaves the tree as it was unless it names a file it could not restore.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
+from typing import NamedTuple
 
 import typer
 
@@ -39,36 +41,75 @@ def _only_declaration(record: core_provenance.Record, url: str) -> core_provenan
     raise Refusal(f"{url} is {what}{unread}")
 
 
-def _kind_to_pin(
-    path: Path, url: str, pin: core_provenance.Pin, providers: Mapping[str, Provider]
-) -> str:
-    """The provenance key to write the pin under, once nothing stands against writing it."""
+def _inside(repo: Path, file: str) -> Path:
+    path = (repo / file).resolve()
+    if not path.is_relative_to(repo.resolve()):
+        raise Refusal(f"is outside {repo}")
+    return path
+
+
+class Planned(NamedTuple):
+    """One write that nothing stands against."""
+
+    file: str
+    path: Path
+    kind: str
+    pin: core_provenance.Pin
+
+
+def _plan(
+    repo: Path, file: str, url: str, revision: str, providers: Mapping[str, Provider]
+) -> Planned:
+    path = _inside(repo, file)
     entry = _only_declaration(core_provenance.parse(path), url)
-    tracking = replace(entry.tracking or core_provenance.Tracking(), pin=pin)
-    problems = entry_problems(replace(entry, tracking=tracking), providers)
+    tracking = entry.tracking or core_provenance.Tracking()
+    pin = replace(tracking.pin, revision=revision)
+    problems = entry_problems(replace(entry, tracking=replace(tracking, pin=pin)), providers)
     if problems:
         raise Refusal("; ".join(problems))
     with_pin(path.read_bytes().decode("utf-8"), kind=entry.kind, url=url, pin=pin)
-    return entry.kind
+    return Planned(file, path, entry.kind, pin)
 
 
-def accept(
-    repo: Path, files: list[str], url: str, pin: core_provenance.Pin
-) -> list[tuple[str, bool]]:
-    """Each file with whether it changed; `Refusal`, writing nothing, if any file fails."""
+def _restore(originals: Mapping[Path, bytes]) -> list[Path]:
+    """Put back every file that differs from its original; the ones that could not be."""
+    stuck = []
+    for path, original in originals.items():
+        try:
+            if path.read_bytes() != original:
+                path.write_bytes(original)
+        except OSError:
+            stuck.append(path)
+    return stuck
+
+
+def _write_all(planned: list[Planned], url: str) -> list[tuple[str, bool]]:
+    originals: dict[Path, bytes] = {}
+    results = []
+    for write in planned:
+        try:
+            originals.setdefault(write.path, write.path.read_bytes())
+            changed = write_pin(write.path, kind=write.kind, url=url, pin=write.pin)
+        except OSError as exc:
+            stuck = "".join(f"\nnot restored, still changed: {p}" for p in _restore(originals))
+            raise Refusal(f"{write.file}: {exc}{stuck}") from exc
+        results.append((write.file, changed))
+    return results
+
+
+def accept(repo: Path, files: list[str], url: str, revision: str) -> list[tuple[str, bool]]:
+    """Each file with whether it changed; `Refusal` if any file fails validation or writing."""
     providers = offline_providers()
-    kinds: dict[str, str] = {}
+    planned = []
     refusals = []
     for file in files:
         try:
-            kinds[file] = _kind_to_pin(repo / file, url, pin, providers)
+            planned.append(_plan(repo, file, url, revision, providers))
         except (LlmctlError, OSError, UnicodeError) as exc:
             refusals.append(f"{file}: {exc}")
     if refusals:
         raise Refusal("\n".join(refusals))
-    return [
-        (file, write_pin(repo / file, kind=kind, url=url, pin=pin)) for file, kind in kinds.items()
-    ]
+    return _write_all(planned, url)
 
 
 def main(
@@ -77,7 +118,7 @@ def main(
         ...,
         "--file",
         metavar="PATH",
-        help="A file the review covered, relative to --repo. Repeatable.",
+        help="A file the review covered, inside --repo and relative to it. Repeatable.",
     ),
     url: str = typer.Option(..., "--url", help="The source as the files declare it."),
     revision: str = typer.Option(
@@ -86,7 +127,7 @@ def main(
 ) -> None:
     """Record the reviewed revision of one source on the named files."""
     try:
-        results = accept(repo.resolve(), files, url, core_provenance.Pin(revision=revision))
+        results = accept(repo.resolve(), files, url, revision)
     except LlmctlError as exc:
         raise cli_options.die(exc) from None
     for file, changed in results:

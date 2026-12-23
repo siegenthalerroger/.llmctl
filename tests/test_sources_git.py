@@ -284,3 +284,57 @@ class ProblemsTest(unittest.TestCase):
             with self.subTest(message=message):
                 (found,) = self.problems(declared)
                 self.assertIn(message, found)
+
+
+class MalformedReplyTest(unittest.TestCase):
+    """A reply that is not shaped as the API documents it is a failed fetch, not a crash."""
+
+    def assert_fetch_failed(self, handler: object, **options: object) -> None:
+        seen = provider(handler).observe(source(OLD, **options), details=True)
+        self.assertEqual(seen.status, Status.FETCH_FAILED, seen.reason)
+
+    def answering_commits(self, body: object) -> object:
+        upstream = Upstream()
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path.endswith("/commits"):
+                return httpx.Response(200, json=body)
+            return upstream(request)
+
+        return handler
+
+    def test_commits_that_are_not_objects(self) -> None:
+        nested = {"sha": NEW, "commit": "text"}
+        committer = {"sha": NEW, "commit": {"committer": "text"}}
+        for body in ([None], ["x"], "text", [nested], [committer]):
+            with self.subTest(body=body):
+                self.assert_fetch_failed(self.answering_commits(body))
+
+    def test_a_malformed_commit_in_the_change_list_keeps_the_verdict(self) -> None:
+        upstream = Upstream()
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.params.get("per_page") == "5":
+                return httpx.Response(200, json=[{"sha": NEW, "commit": {"author": "A"}}])
+            return upstream(request)
+
+        seen = provider(handler).observe(source(OLD), details=True)
+        self.assertEqual(seen.status, Status.UPDATE_AVAILABLE)
+        self.assertIn("author", seen.changes_error)
+
+    def test_a_latest_release_that_is_not_an_object(self) -> None:
+        for body in ([], [{"tag_name": "v1"}], "v1"):
+            with self.subTest(body=body):
+                self.assert_fetch_failed(
+                    lambda _request, body=body: httpx.Response(200, json=body), track="releases"
+                )
+
+    def test_an_error_reply_whose_errors_are_not_a_list(self) -> None:
+        body = {"message": "no", "errors": 1}
+        self.assert_fetch_failed(lambda _request: httpx.Response(422, json=body))
+
+    def test_a_redirect_to_a_host_that_cannot_be_encoded(self) -> None:
+        location = "https://xn--/elsewhere"
+        self.assert_fetch_failed(
+            lambda _request: httpx.Response(302, headers={"Location": location})
+        )

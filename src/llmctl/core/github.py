@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import urllib.parse
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, TypeVar
 
 import httpx
 
@@ -71,10 +71,29 @@ def iso(value: str) -> str:
     return parse_date(value).isoformat()
 
 
+Shape = TypeVar("Shape")
+
+
+def _expected(value: object, shape: type[Shape], what: str) -> Shape:
+    """`value`, or an `ApiError` when the reply does not have the shape the API documents."""
+    if not isinstance(value, shape):
+        raise ApiError(
+            f"GitHub API reply is not shaped as expected: {what} is a "
+            f"{type(value).__name__}, not a {shape.__name__}"
+        )
+    return value
+
+
+def _member(mapping: dict, name: str) -> dict:
+    """The object under `name`, empty when the reply omits it or sends null."""
+    value = mapping.get(name)
+    return {} if value is None else _expected(value, dict, f"`{name}`")
+
+
 def _commit_date(commit: dict) -> str:
     """The committer date, or "" when the reply has none: the SHA identifies the
     commit without it."""
-    committer = (commit.get("commit") or {}).get("committer") or {}
+    committer = _member(_member(commit, "commit"), "committer")
     try:
         return iso(str(committer.get("date") or ""))
     except ValueError:
@@ -123,7 +142,8 @@ class GitHub:
         if not isinstance(payload, dict):
             return ""
         parts = [str(payload.get("message") or "").strip()]
-        for item in payload.get("errors") or []:
+        errors = payload.get("errors") or []
+        for item in errors if isinstance(errors, list) else [errors]:
             if isinstance(item, dict):
                 field = item.get("field") or item.get("resource") or ""
                 reason = item.get("message") or item.get("code") or ""
@@ -172,7 +192,8 @@ class GitHub:
             response = self.client.get(
                 endpoint, params={k: v for k, v in params.items() if v not in (None, "")}
             )
-        except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        # A redirect to a host `idna` cannot encode escapes httpx as a ValueError.
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError) as exc:
             raise ApiError(f"GitHub API request failed: {exc}") from exc
         if ok_404 and response.status_code in missing:
             return None
@@ -215,7 +236,8 @@ class GitHub:
             sha=ref,
             per_page=per_page,
         )
-        return payload if isinstance(payload, list) else ([payload] if payload else [])
+        commits = payload if isinstance(payload, list) else ([payload] if payload else [])
+        return [_expected(commit, dict, "a commit") for commit in commits]
 
     def latest_commit(self, owner: str, repo: str, path: str = "", ref: str = "") -> dict:
         commits = self.commits(owner, repo, path=path, ref=ref, per_page=1)
@@ -243,13 +265,13 @@ class GitHub:
             sha = str(commit.get("sha") or "")
             if not sha:
                 continue
-            details = commit.get("commit") or {}
+            details = _member(commit, "commit")
             rows.append(
                 {
                     "sha": sha,
                     "shortSha": sha[:10],
                     "date": _commit_date(commit),
-                    "author": str((details.get("author") or {}).get("name") or ""),
+                    "author": str(_member(details, "author").get("name") or ""),
                     "message": str(details.get("message") or "").split("\n", 1)[0].rstrip("\r"),
                     "url": str(commit.get("html_url") or ""),
                 }
@@ -287,7 +309,8 @@ class GitHub:
 
     def latest_release(self, owner: str, repo: str) -> dict | None:
         """The newest published release that is neither a draft nor a prerelease, or None."""
-        return self.get(f"/repos/{owner}/{repo}/releases/latest", ok_404=True)
+        payload = self.get(f"/repos/{owner}/{repo}/releases/latest", ok_404=True)
+        return None if payload is None else _expected(payload, dict, "the latest release")
 
     def release_for_tag(self, owner: str, repo: str, tag: str) -> dict | None:
         """The release already published for `tag`, or None.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,8 +14,10 @@ from typer.testing import CliRunner, Result
 
 from llmctl import accept_source
 from llmctl.core import provenance as core_provenance
+from llmctl.core.tracking import Pin
 
 from .support import SKILLS, block, frontmatter, write
+from .test_sources_fit import PagedProvider
 
 GUIDE = "https://github.com/OWNER/REPO/blob/main/docs/guide.md"
 PAGE = "https://example.com/docs"
@@ -115,6 +118,93 @@ class AcceptSourceTest(unittest.TestCase):
         self.assertEqual(result.exit_code, 1)
         self.assertIn("takes no pin", result.stderr)
         self.assertEqual(path.read_bytes(), before)
+
+    def test_a_file_only_the_writer_refuses_stops_every_write(self) -> None:
+        refused_by_the_writer = {
+            "unknown field": f'    adaptedFrom:\n      - url: "{GUIDE}"\n        licence: MIT',
+            "flow-style list": f'    adaptedFrom: ["{GUIDE}"]',
+        }
+        for name, body in refused_by_the_writer.items():
+            with self.subTest(name):
+                first = self.declare(FIRST, GUIDE)
+                second = write(self.repo, SECOND, frontmatter(body))
+                before = (first.read_bytes(), second.read_bytes())
+
+                result = self.run_command(FIRST, SECOND)
+
+                self.assertEqual(result.exit_code, 1, result.output)
+                self.assertIn(SECOND, result.stderr)
+                self.assertEqual((first.read_bytes(), second.read_bytes()), before)
+
+    def failing_on_second(self, *, partial: bool) -> mock._patch:
+        real = accept_source.write_pin
+
+        def write_pin(path: Path, **kwargs: object) -> bool:
+            if path.name == "second.md":
+                if partial:
+                    path.write_bytes(b"")
+                raise PermissionError("denied")
+            return real(path, **kwargs)  # type: ignore[arg-type]
+
+        return mock.patch.object(accept_source, "write_pin", write_pin)
+
+    def test_a_failed_write_restores_every_file_and_names_the_failure(self) -> None:
+        for partial in (False, True):
+            with self.subTest(partial=partial):
+                first = self.declare(FIRST, GUIDE)
+                second = self.declare(SECOND, GUIDE)
+                before = (first.read_bytes(), second.read_bytes())
+
+                with self.failing_on_second(partial=partial):
+                    result = self.run_command(FIRST, SECOND)
+
+                self.assertEqual(result.exit_code, 1, result.output)
+                self.assertIsInstance(result.exception, SystemExit)
+                self.assertIn(f"{SECOND}: denied", result.stderr)
+                self.assertEqual((first.read_bytes(), second.read_bytes()), before)
+
+    def test_a_file_that_cannot_be_restored_is_named(self) -> None:
+        first = self.declare(FIRST, GUIDE)
+        self.declare(SECOND, GUIDE)
+
+        with (
+            self.failing_on_second(partial=False),
+            mock.patch.object(Path, "write_bytes", side_effect=PermissionError("locked")),
+        ):
+            result = self.run_command(FIRST, SECOND)
+
+        self.assertEqual(result.exit_code, 1, result.output)
+        self.assertIn(f"not restored, still changed: {first.resolve()}", result.stderr)
+
+    def test_a_file_outside_the_repo_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as elsewhere:
+            outside = write(
+                Path(elsewhere), "out.md", frontmatter(block(core_provenance.ADAPTED, GUIDE))
+            )
+            inside = self.declare(FIRST, GUIDE)
+            relative = os.path.relpath(outside, self.repo)
+            for file in (relative, str(outside)):
+                with self.subTest(file=file):
+                    result = self.run_command(FIRST, file)
+                    self.assert_refused(result, inside, outside, saying=f"{file}: is outside")
+
+    def test_accepting_a_revision_keeps_the_recorded_attachment_versions(self) -> None:
+        body = (
+            f'    adaptedFrom:\n      - url: "{PAGE}"\n        tracking:\n'
+            '          type: paged\n          revision: "95"\n'
+            '          attachmentVersions: {"64749645": 3}'
+        )
+        path = write(self.repo, FIRST, frontmatter(body))
+        paged = {"paged": PagedProvider(Pin())}
+
+        with mock.patch.object(accept_source, "offline_providers", return_value=paged):
+            result = self.run_command(FIRST, url=PAGE, revision="96")
+
+        self.assertEqual(result.exit_code, 0, result.output)
+        (entry,) = core_provenance.parse(path).entries
+        self.assertEqual(
+            entry.tracking.pin, Pin(revision="96", attachment_versions={"64749645": 3})
+        )
 
     def test_a_missing_file_is_a_refusal(self) -> None:
         path = self.declare(FIRST, GUIDE)

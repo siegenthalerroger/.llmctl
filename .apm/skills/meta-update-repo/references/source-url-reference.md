@@ -164,4 +164,4 @@ An unauthenticated run hits GitHub's rate limit quickly, and the result looks li
 
 `llmctl-accept-source --repo . --file <file> [--file <file>] --url <url> --revision <revision>` ([accept_source.py](../../../../src/llmctl/accept_source.py)) writes the pin into the working tree, offline, and commits nothing. A bare URL becomes an object entry.
 
-It refuses, writing none of the files, when any of them does not declare the URL or declares it twice, when the revision breaks the provider's format, when the provenance is malformed, or when the entry cannot be edited in place (flow style, YAML alias or merge key).
+It refuses, writing none of the files, when any of them is outside `--repo`, does not declare the URL or declares it twice, when the revision breaks the provider's format, when the provenance is malformed, or when the entry cannot be edited in place (flow style, YAML alias or merge key). If writing a file fails, the files already written are restored, and any that cannot be is named. Recorded `attachmentVersions` are kept.
