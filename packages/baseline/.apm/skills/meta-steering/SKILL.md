@@ -36,15 +36,12 @@ metadata:
       - "https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions"
       - "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions"
       - "https://learn.chatgpt.com/docs/agent-configuration/agents-md"
-      - "https://microsoft.github.io/apm/producer/write-primitives/"
       # Prompts — *.prompt.md (deployed as slash commands)
-      - "https://code.claude.com/docs/en/skills"
       - "https://code.visualstudio.com/docs/agent-customization/prompt-files"
       - "https://code.visualstudio.com/docs/agent-customization/migrate-customizations"
       - "https://docs.github.com/en/copilot/reference/customization-cheat-sheet"
       - "https://learn.chatgpt.com/docs/custom-prompts"
       - "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/prompt-templates.md"
-      - "https://microsoft.github.io/apm/producer/write-primitives/"
       # Deploy translation — what APM keeps, drops or reshapes per target
       - "https://microsoft.github.io/apm/reference/targets-matrix/"
       - "https://microsoft.github.io/apm/concepts/how-apm-works/"
