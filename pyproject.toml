@@ -49,9 +49,13 @@ exclude-newer = "2026-09-18T00:00:00Z"
 
 # Pinned like the runtime dependencies, and moved by the same procedure. These
 # never reach a workspace that installs from git -- a dependency group is not
-# wheel metadata -- so they hold only this checkout and CI to one linter.
+# wheel metadata -- so they hold only this checkout and CI to one linter, one
+# type checker and one YAML parser for the tests. PyYAML is declared because
+# tests/test_bundle_budget.py imports it directly; at runtime it arrives only
+# through python-frontmatter, so it is not a runtime dependency here.
 [dependency-groups]
 dev = [
+  "pyyaml==6.0.3",
   "ruff==0.16.8",
   "ty==0.0.82",
 ]
