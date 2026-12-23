@@ -126,7 +126,7 @@ uv run llmctl-accept-source --repo . --file <file> --url <url> --revision <curre
 apm run check-provenance   # declarations against their provider's rules, offline
 ```
 
-Both are steps in a procedure rather than the whole of it — the reading of every diff is the point. The [`meta-updater`](.apm/agents/meta-updater.agent.md) agent routes to the procedure that owns the request; for dependencies that is the [`meta-update-repo`](.apm/skills/meta-update-repo/SKILL.md) skill.
+These are steps in a procedure rather than the whole of it — the reading of every diff is the point. The [`meta-updater`](.apm/agents/meta-updater.agent.md) agent routes to the procedure that owns the request; for dependencies that is the [`meta-update-repo`](.apm/skills/meta-update-repo/SKILL.md) skill.
 
 ### Regenerating the marketplace
 
