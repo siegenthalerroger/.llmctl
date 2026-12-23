@@ -184,6 +184,7 @@ uv run llmctl-accept-source --repo . --file <file> --url <url> --revision <curre
 - Take `--revision` from the row that was reviewed, never "latest": upstream may have moved since.
 - One `--file` per subject that was reviewed (repeat the flag). A URL cited by several files is not accepted on those whose subject was not assessed.
 - A change not yet integrated or assessed keeps its old pin.
+- A row with no `current`, which includes every web page, takes none.
 - A pin changes a shipped file, so a pin-only commit releases its package. Batch a package's pins into one commit, with the merge edits where there are any.
 
 When a pin may move is defined in [meta-steering's provenance reference](../../../packages/baseline/.apm/skills/meta-steering/references/provenance.md#when-a-pin-may-move).
@@ -199,7 +200,7 @@ uv run llmctl-check-updates --repo . --specs --json \
 
 The three excluded directories audit their own binding sources, `SKILL.md` and every reference page under each: `meta-refresh-steering` owns the first two (its Phase 1 includes the same two paths) and `meta-update-models` the third. A row under one of them is not this phase's to act on. Whole directories are excluded so that a reference page there is neither missed nor audited twice.
 
-A GitHub source's revision is the newest commit touching the declared path; a web page's is its `Last-Modified`. How each status arises is in [references/source-url-reference.md](references/source-url-reference.md#statuses).
+A GitHub source's revision is the newest commit touching the declared path; no revision of a web page is tracked. How each status arises is in [references/source-url-reference.md](references/source-url-reference.md#statuses).
 
 - `update_available` means the source is no longer at the accepted revision; `unpinned` means none has been accepted yet, so the whole source is assessed. Assess **all** changed or newly introduced normative content relevant to the declared subject: what the declaring file says it governs. For a source declared in `SKILL.md` that is the skill as a whole, references included; for one declared in a reference page it is that page's subject. A requirement, limit, schema, default or deprecation counts whether or not `took` mentions it, and `took` never excludes a new binding requirement. Record, per change, whether the local file already satisfies it, needs an edit, or is unaffected and why.
 - `source_missing` needs a re-point. Open the URL in a browser first, because a site may answer a scripted client with an error of its own.

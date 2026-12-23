@@ -1,10 +1,10 @@
-"""Web pages: the revision is the page's `Last-Modified`, as a UTC timestamp."""
+"""Web pages: probed so a dead one is reported, but no revision of them is tracked.
+
+A page's `Last-Modified` reflects when the site was deployed or cached, not when its
+content changed, so comparing it would report a change within hours of every review.
+"""
 
 from __future__ import annotations
-
-import re
-from datetime import UTC, datetime
-from email.utils import parsedate_to_datetime
 
 import httpx
 
@@ -12,13 +12,9 @@ from llmctl.core import github as core_github
 from llmctl.core.github import ApiError
 from llmctl.core.tracking import Pin
 
-from .base import Observation, Source, Status, compare_pins
+from .base import Observation, Source, Status
 
 __all__ = ["WebProvider", "probe"]
-
-REVISION_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-# `strptime` alone would accept unpadded fields, giving one instant two spellings.
-_REVISION_SHAPE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 
 # Answers about this request rather than about the page. Any 5xx is one too.
 _REFUSALS = frozenset(
@@ -41,7 +37,7 @@ def probe(url: str, client: httpx.Client) -> httpx.Response:
 
 
 class WebProvider:
-    """Reads a web page's modification time."""
+    """Checks that a web page still answers."""
 
     def __init__(self, client: httpx.Client) -> None:
         self.client = client
@@ -53,15 +49,15 @@ class WebProvider:
             found.append(f"`{source.url}` is not a URL a page can be read from")
         if source.track is not None:
             found.append("`track` applies only to GitHub sources")
-        revision = source.accepted.revision
-        if revision is not None and not _is_revision(revision):
-            found.append(f"`revision` is `{revision}`, not a UTC time like `2026-01-02T03:04:05Z`")
-        if source.accepted.attachment_versions:
-            found.append("a web source has no `attachmentVersions`")
+        if source.accepted != Pin():
+            found.append(
+                "a web source takes no pin (`revision`, `attachmentVersions`): "
+                "a page reports no stable revision to compare it with"
+            )
         return found
 
     def observe(self, source: Source, *, details: bool) -> Observation:  # noqa: ARG002
-        """Where the page stands; a page keeps no history, so `details` adds nothing."""
+        """Whether the page answers; with no revision to read, `details` adds nothing."""
         try:
             response = probe(source.url, self.client)
         except ApiError as exc:
@@ -71,15 +67,9 @@ class WebProvider:
             transient = code in _REFUSALS or code >= httpx.codes.INTERNAL_SERVER_ERROR
             status = Status.FETCH_FAILED if transient else Status.SOURCE_MISSING
             return Observation(status=status, reason=f"http_{code}")
-        modified = response.headers.get("Last-Modified")
-        if not modified:
-            return Observation(status=Status.NOT_TRACKABLE, reason="no_last_modified_header")
-        try:
-            current = Pin(revision=_revision(modified))
-        except (ValueError, OverflowError):
-            return Observation(status=Status.NOT_TRACKABLE, reason="unparsable_last_modified")
-        status, reason = compare_pins(source.accepted, current)
-        return Observation(status=status, reason=reason, current=current, change_url=source.url)
+        return Observation(
+            status=Status.NOT_TRACKABLE, reason="web_page_reports_no_stable_revision"
+        )
 
 
 def _has_readable_host(url: str) -> bool:
@@ -87,21 +77,3 @@ def _has_readable_host(url: str) -> bool:
         return bool(httpx.URL(url).host)
     except (httpx.InvalidURL, ValueError):
         return False
-
-
-def _revision(last_modified: str) -> str:
-    moment = parsedate_to_datetime(last_modified)
-    # A date with no usable zone parses as naive; HTTP dates are GMT by definition.
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=UTC)
-    return moment.astimezone(UTC).strftime(REVISION_FORMAT)
-
-
-def _is_revision(text: str) -> bool:
-    if not _REVISION_SHAPE.fullmatch(text):
-        return False
-    try:
-        datetime.strptime(text, REVISION_FORMAT)
-    except ValueError:
-        return False
-    return True

@@ -9,12 +9,8 @@ metadata:
       - "https://go.dev/doc/modules/layout"
       - "https://go.dev/doc/devel/release"
       - "https://go.dev/doc/security/vuln/"
-      - url: "https://golangci-lint.run/docs/product/migration-guide/"
-        tracking:
-          revision: "2026-12-22T22:11:43Z"
-      - url: "https://golangci-lint.run/jsonschema/golangci.jsonschema.json"
-        tracking:
-          revision: "2026-12-22T22:11:45Z"
+      - "https://golangci-lint.run/docs/product/migration-guide/"
+      - "https://golangci-lint.run/jsonschema/golangci.jsonschema.json"
       - "https://goreleaser.com/customization/builds/go/"
       - "https://goreleaser.com/customization/builds/hooks/"
       - "https://goreleaser.com/deprecations/"

@@ -42,7 +42,7 @@ class CheckProvenanceTest(unittest.TestCase):
             (PAGE, {"track": "releases"}, "`track` applies only to GitHub sources"),
             (GITHUB, {"track": "tags"}, "the only value is `releases`"),
             (GITHUB, {"revision": "abc"}, "not 40 lowercase hex digits"),
-            (PAGE, {"revision": "yesterday"}, "not a UTC time"),
+            (PAGE, {"revision": "2026-01-02T03:04:05Z"}, "takes no pin"),
             (PAGE, {"type": "unknown", "revision": "1"}, "takes no pin"),
         )
         for url, tracking, saying in cases:

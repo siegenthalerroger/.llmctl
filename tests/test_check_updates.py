@@ -20,7 +20,6 @@ from llmctl.core.tracking import Pin
 from llmctl.sources.base import Observation, Provider, Source
 
 from .support import (
-    MODIFIED_REVISION,
     NEW_SHA,
     OLD_SHA,
     SKILLS,
@@ -153,7 +152,7 @@ class StatusTest(AuditCase):
         entry(f"{REPO_URL}/new.md"),
         entry(f"{PAGES}/gone"),
         entry(f"{PAGES}/busy"),
-        entry(f"{PAGES}/undated"),
+        entry(f"{PAGES}/page"),
         entry(f"{PAGES}/book", type_="unknown"),
     )
 
@@ -175,7 +174,7 @@ class StatusTest(AuditCase):
                         ("unpinned", f"bootstrap_{assess}"),
                         ("source_missing", "repoint_or_drop_provenance"),
                         ("fetch_failed", "check_source_url"),
-                        ("not_trackable", "none_source_reports_no_date"),
+                        ("not_trackable", "none_source_reports_no_revision"),
                         ("not_trackable", "none_source_has_no_revision_history"),
                     ],
                 )
@@ -231,9 +230,22 @@ class StatusTest(AuditCase):
     def test_an_adapted_web_page_is_probed_like_any_web_source(self) -> None:
         self.declare(DECLARING, entry(f"{PAGES}/page"))
         (row,) = self.audit()
-        self.assertEqual((row["type"], row["status"]), ("web", "unpinned"))
-        self.assertEqual(row["current"], pin(MODIFIED_REVISION))
+        self.assertEqual((row["type"], row["status"]), ("web", "not_trackable"))
+        self.assertEqual(row["reason"], "web_page_reports_no_stable_revision")
+        self.assertIsNone(row["current"])
+        self.assertEqual(row["change_url"], "")
         self.assertEqual(len(self.upstream.requests), 1)
+
+    def test_a_pinned_web_declaration_is_an_invalid_declaration_and_not_requested(self) -> None:
+        self.declare(DECLARING, entry(f"{PAGES}/page", revision="2026-01-02T03:04:05Z"))
+        (row,) = self.audit()
+        self.assertEqual(
+            (row["status"], row["recommendation"]),
+            ("not_trackable", "fix_provenance_declaration"),
+        )
+        self.assertTrue(row["reason"].startswith("invalid_declaration: "), row["reason"])
+        self.assertIn("takes no pin", row["reason"])
+        self.assertEqual(self.upstream.requests, [])
 
     def test_a_source_of_unknown_type_is_not_requested(self) -> None:
         self.declare(DECLARING, entry(f"{PAGES}/book", type_="unknown"))

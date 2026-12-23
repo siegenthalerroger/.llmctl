@@ -7,9 +7,7 @@ metadata:
       - url: "https://github.com/nager/Nager.Date"
         tracking:
           revision: "b8b221c5ae2c0bbd0a249bf90b7bd09aeec6372f"
-      - url: "https://www.openholidaysapi.org/en/"
-        tracking:
-          revision: "2026-03-16T08:46:56Z"
+      - https://www.openholidaysapi.org/en/
 ---
 
 # Destination Calendar

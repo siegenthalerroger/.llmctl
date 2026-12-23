@@ -4,9 +4,7 @@ description: "Python source-text conventions: language level from requires-pytho
 metadata:
   provenance:
     authoritativeSpec:
-      - url: "https://typing.python.org/en/latest/spec/"
-        tracking:
-          revision: "2026-12-07T17:33:32Z"
+      - "https://typing.python.org/en/latest/spec/"
       - url: "https://github.com/python/peps/blob/main/peps/pep-0008.rst"
         tracking:
           revision: "5514795ade79a5bf6f3c08c562b02689d0a9feb2"

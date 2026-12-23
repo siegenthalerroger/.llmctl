@@ -48,7 +48,7 @@ Each include is the whole skill directory, so a reference page that declares its
 
 Each row is one `authoritativeSpec` entry of one file, which is a `SKILL.md` or a reference page. `update_available` means the source is no longer at the revision accepted for that file; `unpinned` means none has been accepted yet (a `bootstrap_*` recommendation), so the page is assessed whole.
 
-**Treat a quiet run as no evidence, not as good news.** A non-GitHub page's revision is its `Last-Modified` header, and most vendor docs sites send no such header — they come back `not_trackable`. Some stamp it at deploy time and flag changes that are not there. A GitHub permalink pinned to a commit SHA (the `microsoft/apm` integrator sources) reports `up_to_date` forever, because an immutable ref never moves; re-pinning those follows an APM CLI bump and is `meta-update-repo`'s phase F. So read the ones that matter whether or not they were flagged, and let the flags decide the order rather than the scope.
+**Treat a quiet run as no evidence, not as good news.** No revision of a non-GitHub page is tracked, so one that answers comes back `not_trackable` whether or not it changed. A GitHub permalink pinned to a commit SHA (the `microsoft/apm` integrator sources) reports `up_to_date` forever, because an immutable ref never moves; re-pinning those follows an APM CLI bump and is `meta-update-repo`'s phase F. So read the ones that matter whether or not they were flagged, and let the flags decide the order rather than the scope.
 
 A `source_missing` or `fetch_failed` row, or a row with a `warning` (a commit permalink that did not answer), is a finding in itself: open the URL in a browser before concluding it moved (some sites refuse scripted clients), then find its replacement under Phase 2.
 
@@ -86,7 +86,7 @@ A vendor's house style is not automatically this repository's convention. Where 
   uv run llmctl-accept-source --repo . --file <file> --url <url> --revision <current.revision from the row>
   ```
 
-  Take `--revision` from the Phase 1 row that was reviewed, never "latest". Repeat `--file` only for files whose own subject was assessed. A page that could not be opened, or a change still undecided, keeps its old pin; a row with no `current` takes none. A pin-only commit releases `baseline`, so batch the pins into the commit that carries the guidance changes. The rule is [when a pin may move](../../../packages/baseline/.apm/skills/meta-steering/references/provenance.md#when-a-pin-may-move).
+  Take `--revision` from the Phase 1 row that was reviewed, never "latest". Repeat `--file` only for files whose own subject was assessed. A page that could not be opened, or a change still undecided, keeps its old pin; a row with no `current`, which includes every web page, takes none. A pin-only commit releases `baseline`, so batch the pins into the commit that carries the guidance changes. The rule is [when a pin may move](../../../packages/baseline/.apm/skills/meta-steering/references/provenance.md#when-a-pin-may-move).
 - After any frontmatter edit: `uv run llmctl-check --repo . --only frontmatter --only licences --only provenance`; before proposing the whole diff, `apm run check`.
 - Editing the guidance is what makes every file it governs due for review. Say so at the end, and hand off to `meta-review-steering`.
 

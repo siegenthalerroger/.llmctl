@@ -102,10 +102,10 @@ Deciding that a change needs no integration is still a review of it, so its revi
 | --- | --- |
 | `type` | How the source is read: `git`, `web` or `unknown`. Omit it where the URL decides: `github.com` is `git`, any other host `web`. A `github.com` URL can be declared `unknown` only when it is not a repository, `tree` or `blob` URL (an issue, release, wiki or discussion page), and nothing else but `git` |
 | `track` | `releases` only, and only for `git`: compare against the latest release instead of the ref in the URL |
-| `revision` | A non-empty string, always quoted. `git`: 40 lowercase hex digits, the newest commit touching the declared path. `web`: the page's `Last-Modified` as UTC, like `"2026-01-02T03:04:05Z"` |
+| `revision` | A non-empty string, always quoted, whose format belongs to the type. `git`: 40 lowercase hex digits, the newest commit touching the declared path. `web`: none |
 | `attachmentVersions` | A mapping of attachment IDs to positive integers, written as JSON on one line, for a source that versions attachments separately. `git` and `web` sources take none |
 
-- `tracking` is a non-empty mapping on an object entry. Without it, or without a `revision` in it, the source has not been checked.
+- `tracking` is a non-empty mapping on an object entry. Without it, or without a `revision` in it, no reviewed revision is recorded.
 - Tracking fields go inside `tracking` and attribution fields beside `url`. A field in the wrong one, or an unknown field, is an error.
 - No part of an entry is shared through a YAML anchor and alias, merge keys included: recording a revision would change both places.
 - **One declaration per URL in a file.** A pin needs one entry to land on; merge duplicates and keep every `took`.
@@ -118,7 +118,8 @@ Deciding that a change needs no integration is still a review of it, so its revi
       type: unknown
   ```
 
-- Some sources need no pin: a GitHub URL that names a full commit SHA already fixes its revision, and a page that sends no `Last-Modified` has none to record.
+- A `web` source takes no pin for now: the modification date a site sends tells when the page was deployed or cached, not when its content changed, so the page would read as changed after every deploy. The drift audit still reports a page that is gone, and a review re-reads the page on its own schedule.
+- A GitHub URL that names a full commit SHA needs no pin: it already fixes its revision.
 
 ### When a pin may move
 
