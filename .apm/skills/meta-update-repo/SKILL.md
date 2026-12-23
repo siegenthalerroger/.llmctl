@@ -1,7 +1,7 @@
 ---
 name: "meta-update-repo"
 description: "Refreshes this repository's upstream inputs — pinned APM dependencies and their lockfiles, a new APM dependency, the APM CLI version the gates run on, the tooling's Python dependencies, files adapted via metadata.provenance.adaptedFrom and binding sources under authoritativeSpec — through the repository's own update and audit commands, with a safety review of every diff before anything is committed. Use when asked to update dependencies, add or bump a pin, sync upstream, refresh a lockfile, move the APM version, raise a Python pin or check adapted files for drift; apm update, uv lock --upgrade and hand-edited SHAs skip that review. Not for model selections — use meta-update-models; not for the authoring guidance — use meta-refresh-steering."
-compatibility: "Repo-local: needs `apm`, `uv`, `git`, `gh` and a GitHub token, and drives this repository's `llmctl-update`, `llmctl-check-updates` and `llmctl-check` commands plus `uv lock`, none of which are bundled with the skill. If they cannot be run, reproduce each step with equivalent repository or MCP tools and report the fallback used."
+compatibility: "Repo-local: needs `apm`, `uv`, `git`, `gh` and a GitHub token, and drives this repository's `llmctl-update`, `llmctl-check-updates`, `llmctl-accept-source` and `llmctl-check` commands plus `uv lock`, none of which are bundled with the skill. If they cannot be run, reproduce each step with equivalent repository or MCP tools and report the fallback used."
 ---
 
 # meta-update-repo
@@ -147,7 +147,7 @@ apm run check-updates                                                          #
 uv run llmctl-check-updates --repo . --include "<pattern>" --change-details --json
 ```
 
-When the target is known, scope directly with `--include` and never run a broad scan first. This applies even when the request is indirect: if a specific file can be identified from context, treat it as an identified target. `kind`, `took`, `license` and `fidelity` appear only in `--json`, so use it whenever a row is going to be reviewed. Reference pages (`references/*.md`) that declare provenance are rows like any other: a reference declares its own upstream, and `SKILL.md` never stands in for it.
+When the target is known, scope directly with `--include` and never run a broad scan first. This applies even when the request is indirect: if a specific file can be identified from context, treat it as an identified target. `kind`, `took`, `license`, `fidelity`, `accepted`, `current` and `change_url` appear only in `--json`, so use it whenever a row is going to be reviewed. Reference pages (`references/*.md`) that declare provenance are rows like any other: a reference declares its own upstream, and `SKILL.md` never stands in for it.
 
 | Case | Status | Action |
 | --- | --- | --- |
@@ -156,10 +156,11 @@ When the target is known, scope directly with `--include` and never run a broad 
 | Multi-source | one or more `update_available` | synthesised merge review across all changed upstreams |
 | Nonbinding, specific `took` | `update_available` | read the whole upstream change, then decide what falls inside the declared borrowing. A change wholly outside it may be closed as needing no integration: say so, and name what you read. `took` informs that call; it does not make it |
 | `took` missing or vague (names no rule, table, section, procedure or concept) | `update_available` | no scoping: review the whole change. Never dismiss a change on the strength of a missing or vague `took`; tighten the `took` in the same edit if the file is selective |
+| No revision accepted yet | `unpinned` | first review: there is no diff, so read the source at `current.revision` against the local file (the `bootstrap_*` recommendation), then [record it](#recording-a-reviewed-revision) |
 | Upstream path gone | `source_missing` | re-point the URL, or drop the provenance entry if nothing of it remains |
-| Request failed | `fetch_failed` | check the token (`Auth:` line) and the URL shape, then re-run that file alone. Report it if it still fails |
-| Local file never committed | `missing_local_commit` | ask whether to commit it first, or re-run with `--allow-no-local-commit` to treat it as a bootstrap |
-| any | `up_to_date`, `not_trackable` | no action |
+| Request failed | `fetch_failed` | check the token (`Auth:` line) and the URL shape (a web page that refuses scripted clients lands here too), then re-run that file alone. Report it if it still fails |
+| Declaration breaks a provider rule | `not_trackable`, `fix_provenance_declaration` | fix what the reason names |
+| any | `up_to_date`, `not_trackable` otherwise | no action |
 
 For a stub or empty local file, fetch the full upstream content: commit summaries alone are not reviewable when there is nothing local to diff against. For GitHub sources, prefer a GitHub API tool or `gh api` over a generic web fetch.
 
@@ -170,6 +171,21 @@ For a stub or empty local file, fetch the full upstream content: commit summarie
 4. Flag any conflict where two upstreams changed the same idea differently.
 
 **After any merge, re-check `fidelity` and `license` in the same edit**, against [meta-steering's provenance rules](../../../packages/baseline/.apm/skills/meta-steering/references/provenance.md). Never leave that to a follow-up.
+
+### Recording a reviewed revision
+
+This applies to phase D too. After reviewing a row, accept the revision that was read, **including when nothing needed changing**, or the same change is flagged again:
+
+```bash
+uv run llmctl-accept-source --repo . --file <file> --url <url> --revision <current.revision from the row>
+```
+
+- Take `--revision` from the row that was reviewed, never "latest": upstream may have moved since.
+- One `--file` per subject that was reviewed (repeat the flag). A URL cited by several files is not accepted on those whose subject was not assessed.
+- A change not yet integrated or assessed keeps its old pin.
+- A pin changes a shipped file, so a pin-only commit releases its package. Batch a package's pins into one commit, with the merge edits where there are any.
+
+When a pin may move is defined in [meta-steering's provenance reference](../../../packages/baseline/.apm/skills/meta-steering/references/provenance.md#when-a-pin-may-move).
 
 ## Phase D — binding sources
 
@@ -182,13 +198,13 @@ uv run llmctl-check-updates --repo . --specs --json \
 
 The three excluded directories audit their own binding sources, `SKILL.md` and every reference page under each: `meta-refresh-steering` owns the first two (its Phase 1 includes the same two paths) and `meta-update-models` the third. A row under one of them is not this phase's to act on. Whole directories are excluded so that a reference page there is neither missed nor audited twice.
 
-A GitHub source is dated from its commits; anything else is probed over HTTP. How each status arises is in [references/source-url-reference.md](references/source-url-reference.md#statuses).
+A GitHub source's revision is the newest commit touching the declared path; a web page's is its `Last-Modified`. How each status arises is in [references/source-url-reference.md](references/source-url-reference.md#statuses).
 
-- `update_available` means the source changed since the local file last did. Assess **all** changed or newly introduced normative content relevant to the declared subject: what the declaring file says it governs. For a source declared in `SKILL.md` that is the skill as a whole, references included; for one declared in a reference page it is that page's subject. A requirement, limit, schema, default or deprecation counts whether or not `took` mentions it, and `took` never excludes a new binding requirement. Record, per change, whether the local file already satisfies it, needs an edit, or is unaffected and why.
-- `source_missing` needs a re-point. Open the URL in a browser first, because a site that refuses scripted clients answers ≥ 400 too.
-- `not_trackable` means no date was available, not that nothing changed. Leave it, unless the request was specifically about that file.
+- `update_available` means the source is no longer at the accepted revision; `unpinned` means none has been accepted yet, so the whole source is assessed. Assess **all** changed or newly introduced normative content relevant to the declared subject: what the declaring file says it governs. For a source declared in `SKILL.md` that is the skill as a whole, references included; for one declared in a reference page it is that page's subject. A requirement, limit, schema, default or deprecation counts whether or not `took` mentions it, and `took` never excludes a new binding requirement. Record, per change, whether the local file already satisfies it, needs an edit, or is unaffected and why.
+- `source_missing` needs a re-point. Open the URL in a browser first, because a site may answer a scripted client with an error of its own.
+- `not_trackable` means no revision could be read, not that nothing changed. Leave it, unless the request was specifically about that file or the reason is `invalid_declaration`.
 
-Record the outcome either way. Edit only when asked.
+Record the outcome either way, and [the reviewed revision](#recording-a-reviewed-revision) on each file assessed. Edit only when asked: a request for a report alone gets the revisions to accept, not the edits.
 
 ## Phase E — a new APM dependency
 
@@ -233,7 +249,8 @@ apm run check
 
 `check` runs every gate except `commits`, which it skips without `--since`. The pack gate installs every package into a scratch export, so it needs `apm` and the network. When a gate fails:
 - **`lockfiles`**: a pin moved without its lockfile, or the reverse. Re-run the phase that moved it; never hand-edit the lockfile.
-- **`licences`**: a provenance block the parser does not read or that sits outside `metadata.provenance`, an unknown key or entry field, an `authoritativeSpec` entry with `took` and no `fidelity`, an unknown `fidelity` or licence, an obligation-bearing entry with no upstream `license`, or a file licence that cannot carry an upstream's terms. Every shape the parser reports is listed in [references/source-url-reference.md](references/source-url-reference.md#accepted-forms). Fix the block for all but the last; for the last, declare a top-level `license:` the upstream permits, lower the borrowing to a fidelity that attaches no terms, or rewrite. See [meta-steering's provenance reference](../../../packages/baseline/.apm/skills/meta-steering/references/provenance.md).
+- **`licences`**: a provenance block the parser does not read or that sits outside `metadata.provenance`, an unknown key or entry field, a malformed `tracking`, an `authoritativeSpec` entry with `took` and no `fidelity`, an unknown `fidelity` or licence, an obligation-bearing entry with no upstream `license`, or a file licence that cannot carry an upstream's terms. Every shape the parser reports is listed in [references/source-url-reference.md](references/source-url-reference.md#accepted-forms). Fix the block for all but the last; for the last, declare a top-level `license:` the upstream permits, lower the borrowing to a fidelity that attaches no terms, or rewrite. See [meta-steering's provenance reference](../../../packages/baseline/.apm/skills/meta-steering/references/provenance.md).
+- **`provenance`**: a declaration breaks its provider's rules (unknown or contradicting type, `track`, revision format) or a file declares one URL twice. See [provider rules](references/source-url-reference.md#types-and-provider-rules).
 - **`pack`**: installing moved a locked commit, or APM refused the package. The first line names it. Read the error, and if it is APM's rather than the package's, record it against [phase F](#phase-f--the-apm-cli-version) rather than working around it.
 
 Then report:
@@ -247,6 +264,7 @@ Then report:
 ## Guidelines
 
 - Propose, do not apply: commit nothing without confirmation.
+- Never record a pin for a source that was not read.
 - One package per commit, with `apm.yml` and `apm.lock.yaml` together. Either without the other fails the `lockfiles` gate.
 - Never hand-edit `apm.lock.yaml`. It is generated.
 - A provenance block or entry the parser cannot read drops out of the audit and the notices silently, with no row ([the full list](references/source-url-reference.md#accepted-forms)). After editing any provenance block, run `uv run llmctl-check --repo . --only licences`, which is the one place that failure shows.

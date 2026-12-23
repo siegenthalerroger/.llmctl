@@ -79,7 +79,7 @@ APM is the primary mechanism for consuming upstream content. Prefer declaring up
 - A source the file must conform to (a format specification, technical contract, operational requirement or organizational standard) is *binding*, and belongs under `authoritativeSpec` even when text was copied from it: copying is recorded by the same object-entry fields, never by a second entry under `adaptedFrom`.
 - A copy is declared by the file that holds it. A `references/*.md` page declares its own upstream, and `SKILL.md` does not stand in for it; a script or asset, which cannot carry frontmatter, is attributed in the owning `SKILL.md` with `took` naming its path.
 - Before adding one, verify the upstream isn't available as an APM package.
-- Run `apm run check` afterwards. Its `licences` gate is the only thing that catches a provenance block that parses to nothing or that sits outside `metadata.provenance` — a file that stops being tracked looks exactly like one with nothing to track.
+- Run `apm run check` afterwards. Its `licences` gate is the only thing that catches a provenance block that parses to nothing or that sits outside `metadata.provenance` — a file that stops being tracked looks exactly like one with nothing to track. Its `provenance` gate checks each source's `tracking` against its provider's rules.
 
 Local-only skills (not available upstream) remain directly in this repository.
 
@@ -104,10 +104,10 @@ Hook authoring, including the `*.hook.json` naming convention, is in [meta-harne
 
 `metadata.provenance.adaptedFrom` and `metadata.provenance.authoritativeSpec` are a convention of this repository, not a universal standard. They are defined once, in two halves:
 
-- **What to write** (where the block lives, which key a source belongs under, the three forms, what `fidelity`, `license` and `took` mean, what `took` may and may not close in a drift review, and where reference pages and companion files declare theirs): [meta-steering's provenance reference](packages/baseline/.apm/skills/meta-steering/references/provenance.md).
-- **How the tooling reads it** (which files are audited, reference pages included; both audit modes and what each recommends; supported URL forms; every status; what the parser reports instead of reading, and how an entry silently drops out of the audit): [source-url-reference.md](.apm/skills/meta-update-repo/references/source-url-reference.md).
+- **What to write** (where the block lives, which key a source belongs under, the three forms, what `fidelity`, `license`, `took` and `tracking` mean, when a pin may move, what `took` may and may not close in a drift review, and where reference pages and companion files declare theirs): [meta-steering's provenance reference](packages/baseline/.apm/skills/meta-steering/references/provenance.md).
+- **How the tooling reads it** (which files are audited, reference pages included; both audit modes and what each recommends; supported URL forms; type inference and provider rules; every status; what the parser reports instead of reading, and how an entry silently drops out of the audit): [source-url-reference.md](.apm/skills/meta-update-repo/references/source-url-reference.md).
 
-[`llmctl-check-licenses`](src/llmctl/check_licenses.py) enforces the licence half; see [Licensing](#licensing).
+[`llmctl-check-licenses`](src/llmctl/check_licenses.py) enforces the licence half; see [Licensing](#licensing). [`llmctl-check-provenance`](src/llmctl/check_provenance.py) enforces the tracking rules, and [`llmctl-accept-source`](src/llmctl/accept_source.py) records a reviewed revision.
 
 ## Model Profile Convention (`metadata.modelProfile`)
 
@@ -265,7 +265,7 @@ GitHub Actions runs the same entry points a contributor runs. The tooling is a l
 | [checks.yml](.github/workflows/checks.yml) | pull request, manual | every gate | `apm run check` |
 | [release.yml](.github/workflows/release.yml) | push to `main`, manual | every gate, then the release | `apm run release` (previews) |
 
-**There is one gate set, and it lives in [check.py](src/llmctl/check.py).** The marketplace-shaped gates pack into a scratch directory and validate that, so one checkout runs everything — the tooling's own lint, frontmatter conventions, cross-package references, the always-on hook's file list, the commit convention, licence obligations, lockfiles against their pins, and a full pack that every bundle must survive.
+**There is one gate set, and it lives in [check.py](src/llmctl/check.py).** The marketplace-shaped gates pack into a scratch directory and validate that, so one checkout runs everything — the tooling's own lint, frontmatter conventions, cross-package references, the always-on hook's file list, the commit convention, licence obligations, provenance declarations against their providers' rules, lockfiles against their pins, and a full pack that every bundle must survive.
 
 The `tooling` gate is `uv lock --check`, `ruff format --check`, `ruff check`, `ty check` and the unit tests under `tests/`, in that order. Ruff covers `src/` and `tests/`; `ty` covers `src/`. Both linters read their configuration out of `pyproject.toml`, and `uv.lock` only exists beside it, so the gate skips with its reason stated in a workspace running the tooling from git — there is nothing there to lint, and linting an installed copy against default rules it was never written for would report noise rather than findings.
 

@@ -1,6 +1,6 @@
 # Provenance Metadata
 
-**Contents:** [Keys](#keys) · [Forms](#forms) · [`fidelity` and `license`](#fidelity-and-license) · [`took`](#took) · [Declaring and reading](#declaring-and-reading) · [Other rules](#other-rules)
+**Contents:** [Keys](#keys) · [Forms](#forms) · [`fidelity` and `license`](#fidelity-and-license) · [`took`](#took) · [`tracking`](#tracking) · [Declaring and reading](#declaring-and-reading) · [Other rules](#other-rules)
 
 One convention for every file type this guide covers: skills, agents, instructions, prompts, and the reference pages a skill ships. Provenance lives under `metadata.provenance` in the file's frontmatter and nowhere else, as a mapping that holds `adaptedFrom`, `authoritativeSpec` or both, and no other key. A block placed or spelt any other way is not read as provenance, and this repository's `licences` gate rejects it. What a skill adds for its bundled files (reference pages, scripts, assets) is in [skill-structure.md](./skill-structure.md#provenance-on-bundled-files).
 
@@ -35,7 +35,7 @@ metadata:
         took: "The column-mapping rules."
 ```
 
-Both keys accept the same three forms, which may be mixed in one array: a URL string, an array of URL strings, or an array of objects carrying `url` plus any of `license`, `fidelity` and `took`. An object carries no other field: a misspelling such as `licence` is rejected, not read as `license`. A bare `adaptedFrom` URL means the **whole file** derives from that upstream. A bare `authoritativeSpec` URL means **cited and conformed to, nothing reproduced**, which carries no obligation. Prefer the object form wherever anything was reproduced or adapted.
+Both keys accept the same three forms, which may be mixed in one array: a URL string, an array of URL strings, or an array of objects carrying `url` plus any of `license`, `fidelity`, `took` and [`tracking`](#tracking). An object carries no other field: a misspelling such as `licence` is rejected, not read as `license`. A bare `adaptedFrom` URL means the **whole file** derives from that upstream. A bare `authoritativeSpec` URL means **cited and conformed to, nothing reproduced**, which carries no obligation. Prefer the object form wherever anything was reproduced or adapted.
 
 ## `fidelity` and `license`
 
@@ -80,7 +80,58 @@ A file whose upstream obligation cannot be met by the repository default licence
 | **Nonbinding selective adaptation** (`adaptedFrom` with a specific `took`) | The reviewer reads the upstream change and may decide that a change outside the declared borrowing needs no integration. That is a judgement, recorded in the review; it is not an automatic closure |
 | **`took` missing or vague** | None. Review the whole change. A missing or vague `took` never justifies dismissing a change |
 
+Deciding that a change needs no integration is still a review of it, so its revision is recorded ([when a pin may move](#when-a-pin-may-move)).
+
 **Normative content** is what states what the subject must, must not or may do: requirements, constraints, limits, schemas, defaults, deprecations, new mandatory behaviour. Explanation, examples and rationale are not. **The declared subject** is what the declaring file says it governs: a primitive's `description`, or a reference page's title and scope. A change that is irrelevant to the declared subject needs no integration; that conclusion comes from the subject, never from `took`.
+
+## `tracking`
+
+`tracking` records the upstream revision last reviewed, so an edit to the local file alone never changes what counts as drift.
+
+```yaml
+    adaptedFrom:
+      - url: "https://github.com/OWNER/REPO/blob/main/docs/guide.md"
+        license: MIT
+        fidelity: partly-derived
+        took: "The review checklist."
+        tracking:
+          revision: "0123456789abcdef0123456789abcdef01234567"   # illustrative
+```
+
+| Field | Rule |
+| --- | --- |
+| `type` | How the source is read: `git`, `web` or `unknown`. Omit it where the URL decides: `github.com` is `git`, any other host `web`. It cannot make a `github.com` URL anything but `git` |
+| `track` | `releases` only, and only for `git`: compare against the latest release instead of the ref in the URL |
+| `revision` | A non-empty string, always quoted. `git`: 40 lowercase hex digits, the newest commit touching the declared path. `web`: the page's `Last-Modified` as UTC, like `"2026-01-02T03:04:05Z"` |
+| `attachmentVersions` | A mapping of attachment IDs to positive integers, written as JSON on one line, for a source that versions attachments separately. `git` and `web` sources take none |
+
+- `tracking` is a non-empty mapping on an object entry. Without it, or without a `revision` in it, the source has not been checked.
+- Tracking fields go inside `tracking` and attribution fields beside `url`. A field in the wrong one, or an unknown field, is an error.
+- **One declaration per URL in a file.** A pin needs one entry to land on; merge duplicates and keep every `took`.
+- Write it as above: a block mapping, `revision` in double quotes, `attachmentVersions` as JSON on one line. Line-based readers may depend on that layout.
+- **`type: unknown`** is for a source nothing can read, such as a book record. It stays listed and takes no pin:
+
+  ```yaml
+  - url: "https://openlibrary.org/isbn/{isbn}"
+    tracking:
+      type: unknown
+  ```
+
+- Some sources need no pin: a GitHub URL that names a full commit SHA already fixes its revision, and a page that sends no `Last-Modified` has none to record.
+
+### When a pin may move
+
+A pin states that someone read the upstream up to that revision, so it moves only after that review.
+
+| Situation | What to record |
+| --- | --- |
+| The review changed the local file | The revision reviewed, with the edit |
+| The review found nothing to change | The revision reviewed: unrecorded, the same change is flagged again |
+| No pin yet | The revision whose content was read in full |
+| Upstream moved again after the review | Still the revision reviewed, never "latest" |
+| Several files cite the URL | Each file for its own subject, once that subject has been reviewed |
+
+This repository's tooling writes a pin with `llmctl-accept-source`; the `meta-update-repo` skill (source repository only) gives the procedure.
 
 ## Declaring and reading
 
@@ -97,6 +148,7 @@ A file whose upstream obligation cannot be met by the repository default licence
 
 - Cite a book by a resolver URL, not a bookshop or publisher page: `https://openlibrary.org/isbn/{isbn}`, or `https://doi.org/{doi}` where a DOI exists.
 - Cite the specific edition; page-level claims do not survive an edition change.
+- Give a book record [`tracking.type: unknown`](#tracking): no revision of the work can be read from it.
 - Never "resolve" a `not_trackable` entry by deleting it. The update check cannot track it, but the attribution is what the entry exists to carry.
 
 What the parser accepts and rejects, which files the drift audit reads, and how an entry can silently drop out of the audit is in the `meta-update-repo` skill (source repository only), `references/source-url-reference.md`.

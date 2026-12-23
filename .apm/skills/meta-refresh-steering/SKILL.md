@@ -1,7 +1,7 @@
 ---
 name: "meta-refresh-steering"
 description: "Brings this repository's authoring guidance — the meta-steering and meta-harness skills — back in line with what the harness vendors document now, re-reading every page cited under authoritativeSpec and finding pages that should be cited and are not. Use when asked to refresh the steering guidance, check whether the authoring rules still match the harnesses, fold new vendor documentation into either skill, or find out what changed in how skills, agents or hooks should be written. Not for reviewing the steering files against the guidance — use meta-review-steering; not for dependencies or pins — use meta-update-repo."
-compatibility: "Repo-local: needs `uv`, `git`, network access and a GitHub token, and drives this repository's `llmctl-check-updates`, `llmctl-check` and `llmctl-check-steering` commands. Both halves read vendor documentation, so without network access nothing here can run; say so and stop."
+compatibility: "Repo-local: needs `uv`, `git`, network access and a GitHub token, and drives this repository's `llmctl-check-updates`, `llmctl-accept-source`, `llmctl-check` and `llmctl-check-steering` commands. Both halves read vendor documentation, so without network access nothing here can run; say so and stop."
 ---
 
 # meta-refresh-steering
@@ -46,9 +46,9 @@ uv run llmctl-check-updates --repo . --specs --json --include "packages/baseline
 
 Each include is the whole skill directory, so a reference page that declares its own `authoritativeSpec` is read with its `SKILL.md`. `meta-update-repo` phase D excludes these same two directories, which is what keeps every file audited by exactly one procedure. `--include` and `--exclude` filter the same way in every `llmctl-*` command: a pattern with a wildcard is a whole-path glob, and a bare word matches anywhere in the path. How each status arises is in [source-url-reference.md](../meta-update-repo/references/source-url-reference.md#statuses).
 
-Each row is one `authoritativeSpec` entry of one file, which is a `SKILL.md` or a reference page. `update_available` means the source changed since that file last did.
+Each row is one `authoritativeSpec` entry of one file, which is a `SKILL.md` or a reference page. `update_available` means the source is no longer at the revision accepted for that file; `unpinned` means none has been accepted yet (a `bootstrap_*` recommendation), so the page is assessed whole.
 
-**Treat a quiet run as no evidence, not as good news.** A non-GitHub page is judged by its `Last-Modified` header against the file's last commit, and most vendor docs sites send no such header — they come back `not_trackable`. A GitHub permalink pinned to a commit SHA (the `microsoft/apm` integrator sources) reports `up_to_date` forever, because an immutable ref never moves; re-pinning those follows an APM CLI bump and is `meta-update-repo`'s phase F. So read the ones that matter whether or not they were flagged, and let the flags decide the order rather than the scope.
+**Treat a quiet run as no evidence, not as good news.** A non-GitHub page's revision is its `Last-Modified` header, and most vendor docs sites send no such header — they come back `not_trackable`. Some stamp it at deploy time and flag changes that are not there. A GitHub permalink pinned to a commit SHA (the `microsoft/apm` integrator sources) reports `up_to_date` forever, because an immutable ref never moves; re-pinning those follows an APM CLI bump and is `meta-update-repo`'s phase F. So read the ones that matter whether or not they were flagged, and let the flags decide the order rather than the scope.
 
 A `source_missing` or `fetch_failed` row is a finding in itself: open the URL in a browser before concluding it moved (some sites refuse scripted clients), then find its replacement under Phase 2.
 
@@ -80,7 +80,14 @@ A vendor's house style is not automatically this repository's convention. Where 
 ## Phase 4 — record and verify
 
 - A spec whose wording or tables were reproduced keeps its `authoritativeSpec` entry and switches it to the object form with `license` and `fidelity`, as [meta-steering's provenance reference](../../../packages/baseline/.apm/skills/meta-steering/references/provenance.md) says. Do not add an `adaptedFrom` entry for it. Declare it on the file that holds the copy: a reference page carries its own entry, and `SKILL.md` does not stand in for it. The `licences` gate can only enforce what is declared: a bare URL counts as `inspiration-only`, so reproduced wording under a bare URL passes unnoticed. Where the source grants no reuse rights, rewrite it in local words instead.
-- After any frontmatter edit: `uv run llmctl-check --repo . --only frontmatter --only licences`; before proposing the whole diff, `apm run check`.
+- After assessing a page, accept the revision that was read on each file assessed, **including when nothing needed changing**:
+
+  ```bash
+  uv run llmctl-accept-source --repo . --file <file> --url <url> --revision <current.revision from the row>
+  ```
+
+  Take `--revision` from the Phase 1 row that was reviewed, never "latest". Repeat `--file` only for files whose own subject was assessed. A page that could not be opened, or a change still undecided, keeps its old pin; a row with no `current` takes none. A pin-only commit releases `baseline`, so batch the pins into the commit that carries the guidance changes. The rule is [when a pin may move](../../../packages/baseline/.apm/skills/meta-steering/references/provenance.md#when-a-pin-may-move).
+- After any frontmatter edit: `uv run llmctl-check --repo . --only frontmatter --only licences --only provenance`; before proposing the whole diff, `apm run check`.
 - Editing the guidance is what makes every file it governs due for review. Say so at the end, and hand off to `meta-review-steering`.
 
 **`llmctl-check-steering` measures committed guidance only.** It reads `git log`, so an edit that is still in the working tree — which is every edit this procedure makes, since nothing here commits — is invisible to it. Hand off in one of two ways:
