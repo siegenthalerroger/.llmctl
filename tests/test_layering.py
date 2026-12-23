@@ -30,10 +30,12 @@ LAYERS: tuple[str | tuple[str, ...], ...] = (
 TOP_LEVEL = frozenset(
     {
         "__init__",
+        "accept_source",
         "check",
         "check_frontmatter",
         "check_links",
         "check_licenses",
+        "check_provenance",
         "check_steering",
         "check_updates",
         "gen_notices",

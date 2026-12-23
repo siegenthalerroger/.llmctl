@@ -23,6 +23,7 @@ __all__ = [
     "create_providers",
     "entry_problems",
     "observe",
+    "offline_providers",
     "provider_for",
     "source_for",
 ]
@@ -48,6 +49,11 @@ def create_providers(
 ) -> dict[str, Provider]:
     """One provider of each registered type, over the clients given."""
     return {name: factory(github, http, max_changes) for name, factory in PROVIDERS.items()}
+
+
+def offline_providers() -> dict[str, Provider]:
+    """Providers for checking declarations only: `problems` makes no request."""
+    return create_providers(core_github.GitHub(), httpx.Client())
 
 
 def _declared_type(entry: Entry) -> str | None:

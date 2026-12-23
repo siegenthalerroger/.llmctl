@@ -54,6 +54,7 @@ __all__ = [
     "is_content",
     "iter_files",
     "parse",
+    "parse_text",
 ]
 
 # --- The licence model -----------------------------------------------------
@@ -422,7 +423,12 @@ def _misplaced(metadata: dict, licence: str) -> list[str]:
 
 
 def parse(path: str | Path) -> Record:
-    """Read one file's provenance.
+    """Read one file's provenance (see `parse_text`)."""
+    return parse_text(Path(path).read_text(encoding="utf-8"), path)
+
+
+def parse_text(text: str, path: str | Path) -> Record:
+    """The provenance in `text`, the content of the file at `path`.
 
     A block that yields no entries, an entry with no `url`, a `metadata.provenance` that
     is not a non-empty mapping, and a provenance block or file licence written anywhere
@@ -431,7 +437,6 @@ def parse(path: str | Path) -> Record:
     fence and shape problems `frontmatter_block` and the YAML load report.
     """
     default = default_license_for(path)
-    text = Path(path).read_text(encoding="utf-8")
     fence = frontmatter_block(text)
     if fence.problems:
         return _unread(path, default, fence.problems)
