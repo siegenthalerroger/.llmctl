@@ -145,6 +145,7 @@ def row(
         "current": _pin_payload(observation.current),
         "change_url": observation.change_url,
         "commits": commits,
+        "warning": observation.warning,
     }
 
 
@@ -192,6 +193,7 @@ def summarize(results: Sequence[Row]) -> dict[str, int]:
         "source_missing": count(Status.SOURCE_MISSING),
         "not_trackable": count(Status.NOT_TRACKABLE),
         "failed": count(Status.FETCH_FAILED),
+        "warnings": sum(1 for r in results if r["warning"]),
     }
 
 
@@ -200,7 +202,8 @@ def report(output: dict[str, Any]) -> None:
     print("Upstream audit complete ({})".format(output["mode"]))
     print(
         "Auth: {} | Files: {} | Upstreams: {} | Up-to-date: {} | Update-available: "
-        "{} | Unpinned: {} | Source-missing: {} | Not-trackable: {} | Failed: {}".format(
+        "{} | Unpinned: {} | Source-missing: {} | Not-trackable: {} | Failed: {} | "
+        "Warnings: {}".format(
             output["auth"],
             s["files"],
             s["upstreams"],
@@ -210,6 +213,7 @@ def report(output: dict[str, Any]) -> None:
             s["source_missing"],
             s["not_trackable"],
             s["failed"],
+            s["warnings"],
         )
     )
     if output["auth"] == "unauthenticated":
@@ -220,12 +224,14 @@ def report(output: dict[str, Any]) -> None:
     for result in output["results"]:
         commits = len(result["commits"])
         extra = f" | {commits} upstream commit(s) listed" if commits else ""
+        warning = f" | WARNING: {result['warning']}" if result["warning"] else ""
         print(
-            "[{}] {} <- {} | {}{} | recommendation: {}".format(
+            "[{}] {} <- {} | {}{}{} | recommendation: {}".format(
                 result["status"],
                 result["file"],
                 result["source"],
                 result["reason"],
+                warning,
                 extra,
                 result["recommendation"],
             )

@@ -12,7 +12,7 @@ from llmctl.core.shape_messages import allowed_names, did_you_mean
 from llmctl.core.tracking import Pin
 
 from .base import Observation, Provider, Source, Status
-from .git import DEFAULT_MAX_CHANGES, GitProvider, is_github
+from .git import DEFAULT_MAX_CHANGES, GitProvider, is_github, names_repository_content
 from .web import WebProvider
 
 __all__ = [
@@ -61,11 +61,13 @@ def _declared_type(entry: Entry) -> str | None:
 
 
 def _source_type(entry: Entry) -> str:
-    # `web` is only the fallback, so a declaration overrides it; GitHub URLs cannot
-    # be read as anything but `git`, so there the URL wins.
-    if is_github(entry.url or ""):
+    # `web` is only the fallback, so a declaration overrides it; on GitHub the URL wins,
+    # except that one the git provider cannot read may be declared as read by nothing.
+    url = entry.url or ""
+    declared = _declared_type(entry)
+    if is_github(url) and (declared != UNKNOWN or names_repository_content(url)):
         return GIT
-    return _declared_type(entry) or WEB
+    return declared or WEB
 
 
 def source_for(entry: Entry) -> Source:

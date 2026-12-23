@@ -50,7 +50,7 @@ Each row is one `authoritativeSpec` entry of one file, which is a `SKILL.md` or 
 
 **Treat a quiet run as no evidence, not as good news.** A non-GitHub page's revision is its `Last-Modified` header, and most vendor docs sites send no such header — they come back `not_trackable`. Some stamp it at deploy time and flag changes that are not there. A GitHub permalink pinned to a commit SHA (the `microsoft/apm` integrator sources) reports `up_to_date` forever, because an immutable ref never moves; re-pinning those follows an APM CLI bump and is `meta-update-repo`'s phase F. So read the ones that matter whether or not they were flagged, and let the flags decide the order rather than the scope.
 
-A `source_missing` or `fetch_failed` row is a finding in itself: open the URL in a browser before concluding it moved (some sites refuse scripted clients), then find its replacement under Phase 2.
+A `source_missing` or `fetch_failed` row, or a row with a `warning` (a commit permalink that did not answer), is a finding in itself: open the URL in a browser before concluding it moved (some sites refuse scripted clients), then find its replacement under Phase 2.
 
 ## Phase 2 — the sources that should be cited and are not
 

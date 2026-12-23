@@ -81,6 +81,7 @@ A `revision` lost this way leaves a readable source `unpinned`.
 | URL host | Declared `tracking.type` | Read as |
 | --- | --- | --- |
 | `github.com` | none or `git` | `git` |
+| `github.com` | `unknown`, on a URL in none of the [GitHub forms](#github-urls) | `unknown`: no provider reads it |
 | `github.com` | anything else | error: contradicts the URL |
 | any other | none or `web` | `web` |
 | any other | `unknown` | `unknown`: no provider reads it |
@@ -91,7 +92,7 @@ The `provenance` gate (`llmctl-check-provenance`, [check_provenance.py](../../..
 
 | Type | Rejected |
 | --- | --- |
-| `git` | a URL in none of the [GitHub forms](#github-urls); a `track` other than `releases`; a `revision` that is not 40 lowercase hex digits; `attachmentVersions`; on a commit-SHA URL, `track: releases` or a `revision` naming another commit |
+| `git` | a URL in none of the [GitHub forms](#github-urls) (the message names `tracking: {type: unknown}`); a `track` other than `releases`; a `revision` that is not 40 lowercase hex digits; `attachmentVersions`; on a commit-SHA URL, `track: releases` or a `revision` naming another commit |
 | `web` | a URL with no readable host; any `track`; a `revision` not shaped `2026-01-02T03:04:05Z`; `attachmentVersions` |
 | `unknown` | any pin; any `track` |
 | any | one URL declared twice under one key in a file |
@@ -108,13 +109,14 @@ Either key, any mode, when the host is `github.com`:
 | `https://github.com/{owner}/{repo}/blob/{ref}/{path}` | one file at `ref` |
 | `https://github.com/{owner}/{repo}/tree/{ref}/{path}` | one directory at `ref` |
 
-Anything else on `github.com` fails the `provenance` gate ("Unsupported GitHub URL structure") and is a `not_trackable` row with reason `invalid_declaration`.
+Anything else on `github.com`, such as an issue, release, wiki or discussion page, fails the `provenance` gate ("Unsupported GitHub URL structure") and is a `not_trackable` row with reason `invalid_declaration`, unless it is declared `tracking: {type: unknown}`, which keeps it listed and unread.
 
 | Step | Detail |
 | --- | --- |
-| Commit-SHA ref | A full 40-hex `{ref}` fixes the revision: `up_to_date`, reason `url_names_a_commit`, no request and no pin needed. It stays so forever; re-pin such a permalink deliberately when what it describes moves on |
+| Commit-SHA ref | A full 40-hex `{ref}` fixes the revision: `up_to_date`, reason `url_names_a_commit`, no history read and no pin needed. It stays so forever; re-pin such a permalink deliberately when what it describes moves on |
+| Commit-SHA probe | `contents/{path}` at the commit, or for a URL with no path the newest commit at it. A 404, a refusal or any other failure leaves the verdict and sets the row's `warning`: `source_does_not_answer: not_found` or `source_does_not_answer: <API error>` |
 | Ref | The URL's `{ref}`, or with `track: releases` the latest release's tag (no published release: `fetch_failed`, reason `no_published_release`) |
-| Path probe | `contents/{path}` at the ref; a 404 is `source_missing`. Without the probe a deleted path would report the commit that deleted it. A URL with no path skips it, so a repository that is gone is `fetch_failed` |
+| Path probe | For any other ref, `contents/{path}` at it; a 404 is `source_missing`. Without the probe a deleted path would report the commit that deleted it. A URL with no path skips it, so a repository that is gone is `fetch_failed` |
 | Current revision | The newest commit touching `path` at the ref, so commits elsewhere in the repository do not count |
 | Verdict | `current` is compared with the accepted `revision` for equality |
 | `change_url` | A compare link from the accepted to the current commit, when both exist and differ. It spans the whole repository, not only `path` |
@@ -147,7 +149,9 @@ A page that refuses scripted clients is `fetch_failed`, which says nothing about
 | `not_trackable` | the page reports no revision | `no_last_modified_header`, `unparsable_last_modified` | `none_source_reports_no_date` |
 | `not_trackable` | broken declaration | `invalid_declaration: <problems>` | `fix_provenance_declaration` |
 
-`took` is carried into the row and nothing else, so it cannot narrow a recommendation. The summary counts each status, `fetch_failed` as `failed`.
+`took` is carried into the row and nothing else, so it cannot narrow a recommendation. The summary counts each status, `fetch_failed` as `failed`, and the rows with a warning as `warnings`.
+
+A `warning` does not change the status or the recommendation, so read it on an `up_to_date` row too (the text report marks it `WARNING:`). On `not_found`, or an API error saying the repository or commit does not exist, repoint or drop the citation; after a refusal or network error, run the audit again with a token before judging the link.
 
 ## Rows
 
@@ -158,6 +162,7 @@ A page that refuses scripted clients is `fetch_failed`, which says nothing about
 | `current` | the same shape for what upstream has now, or `null` when it was not read. `current.revision` is what `llmctl-accept-source --revision` takes after a review |
 | `change_url` | where to see the difference, or empty |
 | `commits` | with `--change-details`: `sha`, `shortSha`, `date`, `author`, `message`, `url`; a listing that failed adds `{"error": …}` and keeps the verdict |
+| `warning` | why a source fixed at a commit [did not answer](#statuses), or empty |
 
 An unauthenticated run hits GitHub's rate limit quickly, and the result looks like `fetch_failed` rows on URLs that are fine. The report prints `Auth: unauthenticated` and a tip when that is the case.
 

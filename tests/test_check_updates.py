@@ -53,6 +53,7 @@ ROW_FIELDS = {
     "current",
     "change_url",
     "commits",
+    "warning",
 }
 
 
@@ -189,6 +190,7 @@ class StatusTest(AuditCase):
                         "source_missing": 1,
                         "not_trackable": 2,
                         "failed": 1,
+                        "warnings": 0,
                     },
                 )
 
@@ -255,6 +257,89 @@ class StatusTest(AuditCase):
         self.assertIn("unknown type `paged`", rows[0]["reason"])
         self.assertIn("40 lowercase hex", rows[2]["reason"])
         self.assertEqual(self.upstream.requests, [])
+
+
+class UnreadableGitHubUrlTest(AuditCase):
+    URLS = (
+        "https://github.com/o/r/issues/1",
+        "https://github.com/o/r/releases/tag/v1",
+        "https://github.com/o/r/wiki/Page",
+        "https://github.com/o/r/discussions/2",
+    )
+
+    def test_declared_unknown_it_is_listed_and_not_requested(self) -> None:
+        self.declare(DECLARING, *(entry(url, type_="unknown") for url in self.URLS))
+        self.assertEqual(
+            [(r["type"], r["status"], r["reason"], r["recommendation"]) for r in self.audit()],
+            [
+                (
+                    "unknown",
+                    "not_trackable",
+                    "type_has_no_provider",
+                    "none_source_has_no_revision_history",
+                )
+            ]
+            * len(self.URLS),
+        )
+        self.assertEqual(self.upstream.requests, [])
+
+    def test_a_repository_tree_or_blob_url_declared_unknown_is_a_broken_declaration(self) -> None:
+        urls = (
+            "https://github.com/o/r",
+            "https://github.com/o/r/tree/main/docs",
+            f"{REPO_URL}/a.md",
+        )
+        self.declare(DECLARING, *(entry(url, type_="unknown") for url in urls))
+        rows = self.audit()
+        self.assertEqual(
+            [r["recommendation"] for r in rows], ["fix_provenance_declaration"] * len(urls)
+        )
+        self.assertEqual(self.upstream.requests, [])
+
+
+class WarningTest(AuditCase):
+    DEAD = f"https://github.com/o/r/blob/{OLD_SHA}/gone.md"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.upstream.missing = {"gone.md"}
+
+    def test_a_dead_commit_url_is_up_to_date_with_a_warning_probed_once(self) -> None:
+        self.declare(DECLARING, entry(self.DEAD))
+        self.declare(SECOND, entry(self.DEAD))
+        rows = self.audit()
+        self.assertEqual(
+            [(r["status"], r["reason"], r["recommendation"], r["warning"]) for r in rows],
+            [
+                (
+                    "up_to_date",
+                    "url_names_a_commit",
+                    "none",
+                    "source_does_not_answer: not_found",
+                )
+            ]
+            * 2,
+        )
+        self.assertEqual(len(self.upstream.requests), 1)
+
+    def test_the_text_report_marks_the_row_and_counts_it(self) -> None:
+        self.declare(DECLARING, entry(self.DEAD), entry(f"{REPO_URL}/new.md"))
+        result = self.run_command()
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("Warnings: 1", result.stdout)
+        warned, clean = [line for line in result.stdout.splitlines() if line.startswith("[")]
+        self.assertIn("| WARNING: source_does_not_answer: not_found |", warned)
+        self.assertNotIn("WARNING", clean)
+
+    def test_the_json_summary_counts_the_rows_with_a_warning(self) -> None:
+        self.declare(DECLARING, entry(self.DEAD))
+        output = json.loads(self.run_command("--json").stdout)
+        self.assertEqual(output["summary"]["warnings"], 1)
+
+    def test_a_broken_declaration_row_has_an_empty_warning(self) -> None:
+        self.declare(DECLARING, entry(f"{PAGES}/a", type_="paged"))
+        (row,) = self.audit()
+        self.assertEqual(row["warning"], "")
 
 
 class CommandTest(AuditCase):

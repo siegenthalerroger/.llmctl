@@ -100,7 +100,7 @@ Deciding that a change needs no integration is still a review of it, so its revi
 
 | Field | Rule |
 | --- | --- |
-| `type` | How the source is read: `git`, `web` or `unknown`. Omit it where the URL decides: `github.com` is `git`, any other host `web`. It cannot make a `github.com` URL anything but `git` |
+| `type` | How the source is read: `git`, `web` or `unknown`. Omit it where the URL decides: `github.com` is `git`, any other host `web`. A `github.com` URL can be declared `unknown` only when it is not a repository, `tree` or `blob` URL (an issue, release, wiki or discussion page), and nothing else but `git` |
 | `track` | `releases` only, and only for `git`: compare against the latest release instead of the ref in the URL |
 | `revision` | A non-empty string, always quoted. `git`: 40 lowercase hex digits, the newest commit touching the declared path. `web`: the page's `Last-Modified` as UTC, like `"2026-01-02T03:04:05Z"` |
 | `attachmentVersions` | A mapping of attachment IDs to positive integers, written as JSON on one line, for a source that versions attachments separately. `git` and `web` sources take none |

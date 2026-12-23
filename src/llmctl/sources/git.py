@@ -12,7 +12,7 @@ from llmctl.core.tracking import Pin
 
 from .base import Change, Observation, Source, Status, compare_pins
 
-__all__ = ["GitProvider", "Query", "github_query", "is_github"]
+__all__ = ["GitProvider", "Query", "github_query", "is_github", "names_repository_content"]
 
 TRACK_RELEASES = "releases"
 DEFAULT_MAX_CHANGES = 5
@@ -23,6 +23,8 @@ OWNER_REPO = 2
 OWNER_REPO_REF_PATH = 4
 
 _COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
+_KEEP_LISTED = "`tracking: {type: unknown}` keeps it listed"
+_NO_ANSWER = "source_does_not_answer"
 
 
 class Query(NamedTuple):
@@ -50,7 +52,7 @@ def github_query(url: str) -> Query:
     # Split before decoding, so an encoded slash stays inside its segment (a ref).
     segments = [urllib.parse.unquote(s) for s in path.strip("/").split("/") if s]
     if len(segments) < OWNER_REPO:
-        raise ApiError(f"Invalid GitHub URL path: '{url}'")
+        raise ApiError(f"Invalid GitHub URL path: '{url}'. {_KEEP_LISTED}.")
     owner, repo = segments[0], segments[1]
     if len(segments) == OWNER_REPO:
         # A bare repository URL names no branch. Leaving the ref empty lets the
@@ -60,8 +62,18 @@ def github_query(url: str) -> Query:
     if len(segments) >= OWNER_REPO_REF_PATH and segments[2] in ("blob", "tree"):
         return Query(owner, repo, segments[3], "/".join(segments[4:]))
     raise ApiError(
-        f"Unsupported GitHub URL structure: '{url}'. Use repository, tree, or blob URLs."
+        f"Unsupported GitHub URL structure: '{url}'. Use repository, tree, or blob URLs; "
+        f"for anything else, {_KEEP_LISTED}."
     )
+
+
+def names_repository_content(url: str) -> bool:
+    """Whether the URL is a github.com repository, tree or blob URL."""
+    try:
+        github_query(url)
+    except ApiError:
+        return False
+    return True
 
 
 class GitProvider:
@@ -106,6 +118,7 @@ class GitProvider:
                 status=Status.UP_TO_DATE,
                 reason="url_names_a_commit",
                 current=Pin(revision=named),
+                warning=self._no_answer_warning(query._replace(ref=named)),
             )
         if source.track == TRACK_RELEASES:
             tag = (self.client.latest_release(query.owner, query.repo) or {}).get("tag_name")
@@ -139,6 +152,21 @@ class GitProvider:
             changes=changes,
             changes_error=changes_error,
         )
+
+    def _no_answer_warning(self, query: Query) -> str:
+        """Why the source does not answer at the commit its URL names, or "" when it does."""
+        try:
+            answers = self._answers(query)
+        except ApiError as exc:
+            return f"{_NO_ANSWER}: {exc}"
+        return "" if answers else f"{_NO_ANSWER}: not_found"
+
+    def _answers(self, query: Query) -> bool:
+        if query.path:
+            return self.client.path_exists(query.owner, query.repo, query.path, query.ref)
+        # `path_exists` takes the repository root for granted, so read the commit itself.
+        self.client.latest_commit(query.owner, query.repo, ref=query.ref)
+        return True
 
     def _changes_since(self, query: Query, accepted: str | None) -> tuple[Change, ...]:
         # The path's history is newest first, so everything ahead of the accepted
