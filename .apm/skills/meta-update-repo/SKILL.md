@@ -93,7 +93,7 @@ The release tooling is a uv project, so it pins third-party Python the way a pac
 
 Two tables move together:
 - `[project.dependencies]`, which is what a workspace installing from git resolves against
-- `[dependency-groups] dev`, which holds ruff and ty for this checkout and CI
+- `[dependency-groups] dev`, which holds ruff and ty for this checkout and CI, and PyYAML for the tests
 
 **`uv lock --upgrade` on its own reports "No lockfile changes detected" no matter what has been released, and that is not an answer.** The `==` pins and the cutoff each hold it back independently, so both have to move:
 
