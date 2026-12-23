@@ -114,13 +114,16 @@ apm install ~/.llmctl/packages/baseline --target claude
 uv run llmctl-check --repo . --since origin/main
 ```
 
-The tooling is a small Python project — [pyproject.toml](pyproject.toml), one module per command at the top of `src/llmctl/`, one `llmctl-<command>` console script each, with the code they share in the packages beneath it — and [uv](https://docs.astral.sh/uv/) runs it from this checkout with nothing installed first: `uv run` syncs the locked environment on the way. It is formatted and linted with [ruff](https://docs.astral.sh/ruff/) and type-checked with [ty](https://docs.astral.sh/ty/), both pinned in the `dev` group and run by the `tooling` gate, so `uv run ruff format src/`, `uv run ruff check src/` and `uv run ty check src/` are what a change has to leave clean. The `scripts:` block in [apm.yml](apm.yml) lists the commands in the order you would run them: `check`, `update`, `check-updates`, `check-steering`, `versions`, `release`, `pack-marketplace`. Each entry is a whole command — `apm run` passes nothing through — so a flag that is not written into the entry means calling the command directly. Edit files under `packages/<name>/.apm/`; installed copies and marketplace bundles are replaced by later installs or releases.
+The tooling is a small Python project — [pyproject.toml](pyproject.toml), one module per command at the top of `src/llmctl/`, one `llmctl-<command>` console script each, with the code they share in the packages beneath it — and [uv](https://docs.astral.sh/uv/) runs it from this checkout with nothing installed first: `uv run` syncs the locked environment on the way. It is formatted and linted with [ruff](https://docs.astral.sh/ruff/) and type-checked with [ty](https://docs.astral.sh/ty/), both pinned in the `dev` group and run by the `tooling` gate, so `uv run ruff format src/`, `uv run ruff check src/` and `uv run ty check src/` are what a change has to leave clean. The `scripts:` block in [apm.yml](apm.yml) lists the commands in the order you would run them: `check`, `update`, `check-updates`, `accept-source`, `check-provenance`, `check-steering`, `versions`, `release`, `pack-marketplace`. Each entry is a whole command — `apm run` passes nothing through — so a flag that is not written into the entry means calling the command directly. Edit files under `packages/<name>/.apm/`; installed copies and marketplace bundles are replaced by later installs or releases.
 
 ### Updating what this repo consumes
 
 ```bash
 apm run update          # move the pinned upstreams and print every diff that moved; commits nothing
 apm run check-updates   # the files adapted from an upstream (add --specs, called directly, for cited specs)
+# after reading a flagged source: record the revision that was reviewed
+uv run llmctl-accept-source --repo . --file <file> --url <url> --revision <current from the audit --json>
+apm run check-provenance   # declarations against their provider's rules, offline
 ```
 
 Both are steps in a procedure rather than the whole of it — the reading of every diff is the point. The [`meta-updater`](.apm/agents/meta-updater.agent.md) agent routes to the procedure that owns the request; for dependencies that is the [`meta-update-repo`](.apm/skills/meta-update-repo/SKILL.md) skill.
