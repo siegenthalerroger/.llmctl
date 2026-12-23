@@ -1,14 +1,14 @@
 """Audit the upstreams this repo copies from, rather than depends on. Writes nothing.
 
-Two modes over `metadata.provenance`: `adaptedFrom` (ordinary adaptations,
-dated from the upstream's commits) and `--specs` for `authoritativeSpec` (binding
-normative sources; mostly vendor docs, which have no history, so a dead link and
-`Last-Modified` are all HTTP can answer). Both read every Markdown file that
-declares provenance -- a skill's `references/` pages included -- because a file
-declares its own upstream and `SKILL.md` never stands in for it. A binding source
-is assessed for every changed normative requirement, so its rows recommend that
-rather than a merge, whatever `took` says. Pinned APM dependencies are update.py's
-half. The statuses and what to do about each are in the meta-update-repo skill.
+Two modes over `metadata.provenance`: `adaptedFrom` (ordinary adaptations) and
+`--specs` for `authoritativeSpec` (binding normative sources). Both ask the same
+providers whether the revision recorded under `tracking` is still the source's
+current one, and read every Markdown file that declares provenance -- a skill's
+`references/` pages included -- because a file declares its own upstream and
+`SKILL.md` never stands in for it. A binding source is assessed for every changed
+normative requirement, so its rows recommend that rather than a merge, whatever
+`took` says. Pinned APM dependencies are update.py's half. The statuses and what
+to do about each are in the meta-update-repo skill.
 
 A fetch failure is a row, never an exit code: a rate limit on one upstream must
 not discard the other twenty-seven answers.
@@ -19,7 +19,8 @@ from __future__ import annotations
 import json
 import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -30,96 +31,53 @@ import typer
 from .core import cli_options, workspace
 from .core import github as core_github
 from .core import provenance as core_provenance
-from .core.git import git
-from .core.github import ApiError
-from .sources.git import Query, github_query, is_github
-from .sources.web import probe
+from .core.tracking import Pin
+from .sources.base import Change, Observation, Provider, Source, Status
+from .sources.git import DEFAULT_MAX_CHANGES
+from .sources.registry import UNKNOWN, create_providers, entry_problems, observe, source_for
 
-# The audit's own vocabulary. `Item` is one tracked upstream of one file, `Row`
-# is that item plus a verdict -- both are the JSON this prints, so they stay
-# dicts; `Options` never leaves the process, so it does not.
-Item = dict[str, str]
+# The JSON this prints, so it stays a dict.
 Row = dict[str, Any]
 
-
-class Options(NamedTuple):
-    """What the caller asked for, as every audit function reads it."""
-
-    change_details: bool
-    max_change_commits: int
-    allow_no_local_commit: bool
+_RECOMMENDATIONS = {
+    Status.UP_TO_DATE: "none",
+    Status.SOURCE_MISSING: "repoint_or_drop_provenance",
+    Status.FETCH_FAILED: "check_source_url",
+}
 
 
-# A source with no revision history to diff against -- a book, a paper, a vendor
-# doc page. A permanent property of the URL rather than a failure, so it is kept
-# out of the failure count: filing these as failures parks unfixable rows in the
-# audit, which is how an audit stops being read.
-NOT_TRACKABLE = "not_trackable"
+class Declaration(NamedTuple):
+    """One upstream as one file declares it."""
+
+    file: str
+    entry: core_provenance.Entry
 
 
-def last_commit(repo: Path | str, path: str) -> dict[str, str]:
-    """The local file's last commit, or empty strings when it has none."""
-    out = git(["log", "-n", "1", "--format=%H|%cI", "--", str(path)], repo, check=False)
-    sha, _, date = out.partition("|")
-    return {"sha": sha, "date": date}
-
-
-def tracked_entries(root: Path, kind: str) -> list[dict]:
-    """One record per upstream URL of `kind`, across every Markdown file that declares one.
+def tracked_entries(root: Path, kind: str) -> list[Declaration]:
+    """One declaration per upstream URL of `kind`, across every Markdown file that declares one.
 
     Primitives and reference pages alike: a reference is where a reproduced spec
     most often lands, and it declares that itself.
     """
-    entries = []
+    declarations = []
     for path in core_provenance.iter_files(root):
-        record = core_provenance.parse(path)
         relative = os.path.relpath(path, root).replace("\\", "/")
-        for entry in record.entries:
-            if entry.kind == kind:
-                entries.append(
-                    {
-                        "file": relative,
-                        "kind": entry.kind,
-                        "source": entry.url,
-                        "took": entry.took or "",
-                        "license": entry.license or "",
-                        "fidelity": entry.fidelity or "",
-                    }
-                )
-    return entries
+        declarations += [
+            Declaration(relative, entry)
+            for entry in core_provenance.parse(path).entries
+            if entry.kind == kind
+        ]
+    return declarations
 
 
-def row(
-    item: Item,
-    status: str,
-    recommendation: str,
-    reason: str,
-    *,
-    local: dict[str, str] | None = None,
-    upstream: dict[str, str] | None = None,
-    days: float | None = None,
-    commits: list[dict] | None = None,
-) -> Row:
-    return dict(
-        item,
-        status=status,
-        recommendation=recommendation,
-        reason=reason,
-        local=local or {"sha": "", "date": ""},
-        upstream=upstream or {"sha": "", "date": ""},
-        days_behind=days,
-        commits=commits or [],
-    )
-
-
-def recommend_update(item: Item, *, bootstrap: bool = False) -> str:
+def recommend_update(kind: str, *, bootstrap: bool = False) -> str:
     """What to do about a source that moved, which depends on what the source is.
 
     A binding source is assessed for every changed or newly introduced normative
     requirement relevant to the declared subject; `took` is not consulted, so it
     cannot narrow that. An adaptation is merged, and the reviewer may scope it.
     """
-    if item["kind"] == core_provenance.BINDING:
+    if kind == core_provenance.BINDING:
         return (
             "bootstrap_assess_all_normative_content"
             if bootstrap
@@ -132,178 +90,108 @@ def recommend_update(item: Item, *, bootstrap: bool = False) -> str:
     )
 
 
-def audit_adapted(item: Item, root: Path, client: core_github.GitHub, options: Options) -> Row:
-    """Has the upstream file moved since the local one last did?"""
-    if not is_github(item["source"]):
-        return row(
-            item,
-            NOT_TRACKABLE,
-            "none_source_has_no_revision_history",
-            "source_host_is_not_revision_controlled",
+def recommend(kind: str, source_type: str, status: Status) -> str:
+    """What the reader of a row should do next."""
+    if status in (Status.UPDATE_AVAILABLE, Status.UNPINNED):
+        return recommend_update(kind, bootstrap=status == Status.UNPINNED)
+    if status == Status.NOT_TRACKABLE:
+        return (
+            "none_source_has_no_revision_history"
+            if source_type == UNKNOWN
+            else "none_source_reports_no_date"
         )
+    return _RECOMMENDATIONS[status]
 
-    local = last_commit(root, item["file"])
-    bootstrap = not local["date"]
-    if bootstrap and not options.allow_no_local_commit:
-        return row(
-            item,
-            "missing_local_commit",
-            "commit_local_file_first",
-            "local_file_not_in_git_history",
-            local=local,
-        )
 
-    try:
-        query = github_query(item["source"])
-        # Before any date comparison: a path that no longer exists still has a
-        # newest commit -- the one that removed it -- and would report healthy.
-        if not client.path_exists(query.owner, query.repo, query.path, query.ref):
-            return row(
-                item,
-                "source_missing",
-                "repoint_or_drop_provenance",
-                "upstream_path_no_longer_exists",
-                local=local,
+def _pin_payload(pin: Pin | None) -> dict[str, Any] | None:
+    if pin is None or pin == Pin():
+        return None
+    return {"revision": pin.revision, "attachmentVersions": dict(pin.attachment_versions)}
+
+
+def _change_payload(change: Change) -> dict[str, str]:
+    return {
+        "sha": change.revision,
+        "shortSha": change.revision[:10],
+        "date": change.date,
+        "author": change.author,
+        "message": change.message,
+        "url": change.url,
+    }
+
+
+def row(
+    declaration: Declaration,
+    source: Source,
+    observation: Observation,
+    recommendation: str,
+) -> Row:
+    entry = declaration.entry
+    commits = [_change_payload(change) for change in observation.changes]
+    if observation.changes_error:
+        commits.append({"error": observation.changes_error})
+    return {
+        "file": declaration.file,
+        "kind": entry.kind,
+        "source": source.url,
+        "took": entry.took or "",
+        "license": entry.license or "",
+        "fidelity": entry.fidelity or "",
+        "type": source.type,
+        "status": observation.status.value,
+        "recommendation": recommendation,
+        "reason": observation.reason,
+        "accepted": _pin_payload(source.accepted),
+        "current": _pin_payload(observation.current),
+        "change_url": observation.change_url,
+        "commits": commits,
+    }
+
+
+def audit_all(
+    declarations: Sequence[Declaration],
+    providers: Mapping[str, Provider],
+    *,
+    details: bool,
+) -> list[Row]:
+    """One row per declaration, observing each distinct source once.
+
+    A declaration the offline `provenance` gate would reject is not observed: a
+    verdict against a pin or type it cannot mean would be a guess.
+    """
+    observations: dict[Source, Observation] = {}
+    results = []
+    for declaration in declarations:
+        source = source_for(declaration.entry)
+        problems = entry_problems(declaration.entry, providers)
+        if problems:
+            invalid = Observation(
+                status=Status.NOT_TRACKABLE,
+                reason="invalid_declaration: " + "; ".join(problems),
             )
-        head = client.latest_commit(query.owner, query.repo, query.path, query.ref)
-        upstream = {"sha": head["commitSha"], "date": head["commitDate"]}
-    except ApiError as exc:
-        return row(item, "fetch_failed", "check_source_url", str(exc), local=local)
-
-    if bootstrap:
-        return row(
-            item,
-            "update_available",
-            recommend_update(item, bootstrap=True),
-            "local_file_not_in_git_history_bootstrap_allowed",
-            local=local,
-            upstream=upstream,
-            commits=changes(client, query, options),
-        )
-
-    local_date = core_github.parse_date(local["date"])
-    upstream_date = core_github.parse_date(upstream["date"])
-    days = round((upstream_date - local_date).total_seconds() / 86400.0, 3)
-    if local_date >= upstream_date:
-        return row(
-            item,
-            "up_to_date",
-            "none",
-            "local_commit_date_is_not_older_than_upstream",
-            local=local,
-            upstream=upstream,
-            days=days,
-        )
-    return row(
-        item,
-        "update_available",
-        recommend_update(item),
-        "upstream_commit_newer_than_local_commit",
-        local=local,
-        upstream=upstream,
-        days=days,
-        commits=changes(client, query, options, since=local_date),
-    )
-
-
-def audit_spec(item: Item, root: Path, client: core_github.GitHub, options: Options) -> Row:
-    """Is the specification still there, and has it moved since we read it?"""
-    if is_github(item["source"]):
-        return audit_adapted(item, root, client, options)
-
-    local = last_commit(root, item["file"])
-    try:
-        response = probe(item["source"])
-    except ApiError as exc:
-        return row(item, "fetch_failed", "check_source_url", str(exc), local=local)
-
-    if response.status_code >= httpx.codes.BAD_REQUEST:
-        return row(
-            item,
-            "source_missing",
-            "repoint_or_drop_provenance",
-            f"http_{response.status_code}",
-            local=local,
-        )
-
-    modified = response.headers.get("Last-Modified")
-    if not modified or not local["date"]:
-        return row(
-            item,
-            NOT_TRACKABLE,
-            "none_source_reports_no_date",
-            "no_last_modified_header" if not modified else "local_file_not_in_git_history",
-            local=local,
-        )
-    try:
-        upstream_date = datetime.strptime(modified, "%a, %d %b %Y %H:%M:%S %Z").replace(tzinfo=UTC)
-    except ValueError:
-        return row(
-            item,
-            NOT_TRACKABLE,
-            "none_source_reports_no_date",
-            "unparsable_last_modified",
-            local=local,
-        )
-
-    local_date = core_github.parse_date(local["date"])
-    upstream = {"sha": "", "date": upstream_date.isoformat()}
-    days = round((upstream_date - local_date).total_seconds() / 86400.0, 3)
-    if local_date >= upstream_date:
-        return row(
-            item,
-            "up_to_date",
-            "none",
-            "page_not_modified_since_local_commit",
-            local=local,
-            upstream=upstream,
-            days=days,
-        )
-    return row(
-        item,
-        "update_available",
-        recommend_update(item),
-        "page_modified_since_local_commit",
-        local=local,
-        upstream=upstream,
-        days=days,
-    )
-
-
-def changes(
-    client: core_github.GitHub,
-    query: Query,
-    options: Options,
-    since: datetime | None = None,
-) -> list[dict]:
-    """Upstream commit rows, when --change-details asked for them."""
-    if not options.change_details:
-        return []
-    try:
-        return client.commit_rows(
-            query.owner,
-            query.repo,
-            path=query.path,
-            ref=query.ref,
-            max_commits=options.max_change_commits,
-            since=since,
-        )
-    except ApiError as exc:
-        return [{"error": str(exc)}]
+            results.append(row(declaration, source, invalid, "fix_provenance_declaration"))
+            continue
+        if source not in observations:
+            observations[source] = observe(source, providers, details=details)
+        observation = observations[source]
+        recommendation = recommend(declaration.entry.kind, source.type, observation.status)
+        results.append(row(declaration, source, observation, recommendation))
+    return results
 
 
 def summarize(results: Sequence[Row]) -> dict[str, int]:
-    def count(status: str) -> int:
+    def count(status: Status) -> int:
         return sum(1 for r in results if r["status"] == status)
 
     return {
         "files": len({r["file"] for r in results}),
         "upstreams": len(results),
-        "up_to_date": count("up_to_date"),
-        "update_available": count("update_available"),
-        "source_missing": count("source_missing"),
-        "not_trackable": count(NOT_TRACKABLE),
-        "failed": count("fetch_failed") + count("missing_local_commit"),
+        "up_to_date": count(Status.UP_TO_DATE),
+        "update_available": count(Status.UPDATE_AVAILABLE),
+        "unpinned": count(Status.UNPINNED),
+        "source_missing": count(Status.SOURCE_MISSING),
+        "not_trackable": count(Status.NOT_TRACKABLE),
+        "failed": count(Status.FETCH_FAILED),
     }
 
 
@@ -312,12 +200,13 @@ def report(output: dict[str, Any]) -> None:
     print("Upstream audit complete ({})".format(output["mode"]))
     print(
         "Auth: {} | Files: {} | Upstreams: {} | Up-to-date: {} | Update-available: "
-        "{} | Source-missing: {} | Not-trackable: {} | Failed: {}".format(
+        "{} | Unpinned: {} | Source-missing: {} | Not-trackable: {} | Failed: {}".format(
             output["auth"],
             s["files"],
             s["upstreams"],
             s["up_to_date"],
             s["update_available"],
+            s["unpinned"],
             s["source_missing"],
             s["not_trackable"],
             s["failed"],
@@ -330,7 +219,7 @@ def report(output: dict[str, Any]) -> None:
         )
     for result in output["results"]:
         commits = len(result["commits"])
-        extra = f" | {commits} upstream commit(s) since local" if result["commits"] else ""
+        extra = f" | {commits} upstream commit(s) listed" if commits else ""
         print(
             "[{}] {} <- {} | {}{} | recommendation: {}".format(
                 result["status"],
@@ -350,19 +239,6 @@ def no_sources_message(kind: str, include: str, exclude: Sequence[str]) -> str:
         + [f" after --exclude '{drop}'" for drop in exclude]
     )
     return f"no {kind} sources found{scope}.\n"
-
-
-def audit_all(
-    items: Sequence[Item],
-    root: Path,
-    client: core_github.GitHub,
-    options: Options,
-    *,
-    specs: bool,
-) -> list[Row]:
-    """Audit every tracked upstream with the auditor for its mode."""
-    auditor = audit_spec if specs else audit_adapted
-    return [auditor(item, root, client, options) for item in items]
 
 
 def audit_output(
@@ -386,6 +262,13 @@ def audit_output(
     }
 
 
+@contextmanager
+def network_providers(token: str, *, max_changes: int) -> Iterator[Mapping[str, Provider]]:
+    """The registered providers over real HTTP clients."""
+    with httpx.Client() as http:
+        yield create_providers(core_github.GitHub(token), http, max_changes=max_changes)
+
+
 def main(
     repo: Path = cli_options.REPO_OPTION,
     specs: bool = typer.Option(
@@ -398,12 +281,7 @@ def main(
         False, "--change-details", help="Also collect the upstream commits behind a change."
     ),
     max_change_commits: int = typer.Option(
-        5, "--max-change-commits", min=1, max=100, help="Cap that payload."
-    ),
-    allow_no_local_commit: bool = typer.Option(
-        False,
-        "--allow-no-local-commit",
-        help="Treat an uncommitted local file as a bootstrap candidate rather than an error.",
+        DEFAULT_MAX_CHANGES, "--max-change-commits", min=1, max=100, help="Cap that payload."
     ),
     github_token: str = typer.Option(
         "", "--github-token", help="Overrides GITHUB_TOKEN / GH_TOKEN / `gh auth token`."
@@ -412,18 +290,17 @@ def main(
     """Audit adapted files and cited specifications for upstream drift."""
     root = repo.resolve()
     token = core_github.token(github_token)
-    client = core_github.GitHub(token)
 
     kind = core_provenance.BINDING if specs else core_provenance.ADAPTED
-    items = [
-        i for i in tracked_entries(root, kind) if workspace.included(i["file"], include, exclude)
+    declarations = [
+        d for d in tracked_entries(root, kind) if workspace.included(d.file, include, exclude)
     ]
-    if not items:
+    if not declarations:
         sys.stderr.write(no_sources_message(kind, include, exclude))
         raise typer.Exit(1)
 
-    options = Options(change_details, max_change_commits, allow_no_local_commit)
-    results = audit_all(items, root, client, options, specs=specs)
+    with network_providers(token, max_changes=max_change_commits) as providers:
+        results = audit_all(declarations, providers, details=change_details)
     output = audit_output(kind, root, include, exclude, token, results)
     if json_out:
         print(json.dumps(output, indent=2))

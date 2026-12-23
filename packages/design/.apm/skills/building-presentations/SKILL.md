@@ -8,14 +8,20 @@ metadata:
         license: NONE
         fidelity: inspiration-only
         took: "The pyramid principle -- conclusion first, support grouped beneath it, groups that neither overlap nor leave gaps -- and the situation/complication/question/answer frame."
+        tracking:
+          type: unknown
       - url: "https://openlibrary.org/isbn/9780470632017"
         license: NONE
         fidelity: inspiration-only
         took: "Narrative contrast as the engine of a deck -- oscillating between what is and what could be -- and the audience rather than the presenter as the one who acts."
+        tracking:
+          type: unknown
       - url: "https://openlibrary.org/isbn/9780321811981"
         license: NONE
         fidelity: inspiration-only
         took: "Restraint and signal-to-noise as the governing constraint on a slide, and the case for showing over listing."
+        tracking:
+          type: unknown
       - url: "https://guykawasaki.com/the_102030_rule/"
         license: NONE
         fidelity: inspiration-only

@@ -1,10 +1,271 @@
-"""What `llmctl-check-updates` says when a run finds nothing to audit."""
+"""What `llmctl-check-updates` reports: a verdict per declaration, taken from the recorded pin."""
 
 from __future__ import annotations
 
+import contextlib
+import json
+import tempfile
 import unittest
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+from unittest import mock
+
+import typer
+from typer.testing import CliRunner, Result
 
 from llmctl import check_updates
+from llmctl.sources.base import Provider
+
+from .support import (
+    MODIFIED_REVISION,
+    NEW_SHA,
+    OLD_SHA,
+    SKILLS,
+    FakeUpstream,
+    commit,
+    commit_all,
+    frontmatter,
+    nest,
+    write,
+)
+
+REPO_URL = "https://github.com/o/r/blob/main"
+PAGES = "https://example.com"
+DECLARING = f"{SKILLS}/SKILL.md"
+SECOND = f"{SKILLS}/references/second.md"
+
+ROW_FIELDS = {
+    "file",
+    "kind",
+    "source",
+    "took",
+    "license",
+    "fidelity",
+    "type",
+    "status",
+    "recommendation",
+    "reason",
+    "accepted",
+    "current",
+    "change_url",
+    "commits",
+}
+
+
+def entry(url: str, *, revision: str | None = None, type_: str | None = None) -> str:
+    lines = [f'- url: "{url}"']
+    tracking = [f'    {k}: "{v}"' for k, v in (("type", type_), ("revision", revision)) if v]
+    if tracking:
+        lines += ["  tracking:", *tracking]
+    return "\n".join(lines)
+
+
+def declaring(key: str, *entries: str) -> str:
+    return frontmatter(nest(key, "\n".join(entries)), name="s")
+
+
+def pin(revision: str) -> dict:
+    return {"revision": revision, "attachmentVersions": {}}
+
+
+class AuditCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.upstream = FakeUpstream()
+
+    def declare(self, rel: str, *entries: str, key: str = "adaptedFrom") -> Path:
+        return write(self.root, rel, declaring(key, *entries))
+
+    def audit(self, kind: str = "adaptedFrom", *, details: bool = False) -> list[check_updates.Row]:
+        declarations = check_updates.tracked_entries(self.root, kind)
+        return check_updates.audit_all(declarations, self.upstream.providers(), details=details)
+
+    def run_command(self, *args: str) -> Result:
+        @contextlib.contextmanager
+        def providers(_token: str, *, max_changes: int) -> Iterator[Mapping[str, Provider]]:
+            yield self.upstream.providers(max_changes=max_changes)
+
+        app = typer.Typer()
+        app.command()(check_updates.main)
+        with mock.patch.object(check_updates, "network_providers", providers):
+            return CliRunner().invoke(app, ["--repo", str(self.root), "--github-token", "t", *args])
+
+
+class LocalHistoryTest(AuditCase):
+    def commit_a_typo_fix(self, path: Path) -> None:
+        path.write_text(path.read_text(encoding="utf-8") + "A typo, fixed.\n", encoding="utf-8")
+        commit(self.root, "fix a typo", when="2027-01-01T00:00:00+00:00")
+
+    def assert_typo_fix_changes_no_row(self, source: str, expected_status: str) -> None:
+        path = self.declare(DECLARING, source)
+        commit_all(self.root, "2025-01-01T00:00:00+00:00")
+        before = self.audit()
+        self.assertEqual([r["status"] for r in before], [expected_status])
+        self.commit_a_typo_fix(path)
+        self.assertEqual(self.audit(), before)
+
+    def test_a_commit_to_the_declaring_file_leaves_update_available_unchanged(self) -> None:
+        self.assert_typo_fix_changes_no_row(
+            entry(f"{REPO_URL}/a.md", revision=OLD_SHA), "update_available"
+        )
+
+    def test_an_unpinned_source_stays_unpinned_however_recent_the_local_commit(self) -> None:
+        self.assert_typo_fix_changes_no_row(entry(f"{REPO_URL}/a.md"), "unpinned")
+
+
+class ObservationCacheTest(AuditCase):
+    def requests_for(self, *revisions: str) -> int:
+        for number, revision in enumerate(revisions):
+            self.declare(
+                f"{SKILLS}/references/{number}.md",
+                entry(f"{REPO_URL}/a.md", revision=revision),
+            )
+        self.upstream.requests.clear()
+        self.assertEqual(len(self.audit()), len(revisions))
+        return len(self.upstream.requests)
+
+    def test_one_url_and_pin_declared_twice_is_requested_once(self) -> None:
+        once = self.requests_for(OLD_SHA)
+        self.assertEqual(self.requests_for(OLD_SHA, OLD_SHA), once)
+
+    def test_different_accepted_pins_are_observed_separately(self) -> None:
+        once = self.requests_for(OLD_SHA)
+        self.assertEqual(self.requests_for(OLD_SHA, NEW_SHA), 2 * once)
+
+    def test_a_shared_observation_still_carries_each_files_own_attribution(self) -> None:
+        self.declare(DECLARING, entry(f"{REPO_URL}/a.md", revision=OLD_SHA))
+        self.declare(SECOND, entry(f"{REPO_URL}/a.md", revision=OLD_SHA) + '\n  took: "Tiers."')
+        self.assertEqual(
+            [(r["file"], r["took"]) for r in self.audit()],
+            [(DECLARING, ""), (SECOND, "Tiers.")],
+        )
+
+
+class StatusTest(AuditCase):
+    SOURCES = (
+        entry(f"{REPO_URL}/same.md", revision=NEW_SHA),
+        entry(f"{REPO_URL}/moved.md", revision=OLD_SHA),
+        entry(f"{REPO_URL}/new.md"),
+        entry(f"{PAGES}/gone"),
+        entry(f"{PAGES}/busy"),
+        entry(f"{PAGES}/undated"),
+        entry(f"{PAGES}/book", type_="unknown"),
+    )
+
+    def test_each_status_and_its_recommendation_in_both_modes(self) -> None:
+        for flags, key, assess in (
+            ((), "adaptedFrom", "review_and_merge_from_upstream"),
+            (("--specs",), "authoritativeSpec", "assess_all_normative_content"),
+        ):
+            with self.subTest(key=key):
+                self.declare(DECLARING, *self.SOURCES, key=key)
+                result = self.run_command("--json", *flags)
+                self.assertEqual(result.exit_code, 0, result.output)
+                output = json.loads(result.stdout)
+                self.assertEqual(
+                    [(r["status"], r["recommendation"]) for r in output["results"]],
+                    [
+                        ("up_to_date", "none"),
+                        ("update_available", assess),
+                        ("unpinned", f"bootstrap_{assess}"),
+                        ("source_missing", "repoint_or_drop_provenance"),
+                        ("fetch_failed", "check_source_url"),
+                        ("not_trackable", "none_source_reports_no_date"),
+                        ("not_trackable", "none_source_has_no_revision_history"),
+                    ],
+                )
+                self.assertEqual(
+                    output["summary"],
+                    {
+                        "files": 1,
+                        "upstreams": 7,
+                        "up_to_date": 1,
+                        "update_available": 1,
+                        "unpinned": 1,
+                        "source_missing": 1,
+                        "not_trackable": 2,
+                        "failed": 1,
+                    },
+                )
+
+    def test_the_json_envelope_and_each_row_have_exactly_these_keys(self) -> None:
+        self.declare(DECLARING, *self.SOURCES)
+        output = json.loads(self.run_command("--json").stdout)
+        self.assertEqual(
+            set(output),
+            {
+                "generated_at",
+                "repo",
+                "mode",
+                "include",
+                "exclude",
+                "auth",
+                "summary",
+                "results",
+            },
+        )
+        for row in output["results"]:
+            self.assertEqual(set(row), ROW_FIELDS)
+
+    def test_a_moved_git_source_names_both_pins_the_compare_link_and_commits(self) -> None:
+        self.declare(DECLARING, entry(f"{REPO_URL}/moved.md", revision=OLD_SHA))
+        (row,) = self.audit(details=True)
+        self.assertEqual(row["type"], "git")
+        self.assertEqual(row["accepted"], pin(OLD_SHA))
+        self.assertEqual(row["current"], pin(NEW_SHA))
+        self.assertEqual(row["change_url"], f"https://github.com/o/r/compare/{OLD_SHA}...{NEW_SHA}")
+        self.assertEqual([c["sha"] for c in row["commits"]], [NEW_SHA])
+
+    def test_an_unpinned_row_has_no_accepted_pin(self) -> None:
+        self.declare(DECLARING, entry(f"{REPO_URL}/new.md"))
+        (row,) = self.audit()
+        self.assertIsNone(row["accepted"])
+        self.assertEqual(row["current"], pin(NEW_SHA))
+
+    def test_an_adapted_web_page_is_probed_like_any_web_source(self) -> None:
+        self.declare(DECLARING, entry(f"{PAGES}/page"))
+        (row,) = self.audit()
+        self.assertEqual((row["type"], row["status"]), ("web", "unpinned"))
+        self.assertEqual(row["current"], pin(MODIFIED_REVISION))
+        self.assertEqual(len(self.upstream.requests), 1)
+
+    def test_a_source_of_unknown_type_is_not_requested(self) -> None:
+        self.declare(DECLARING, entry(f"{PAGES}/book", type_="unknown"))
+        (row,) = self.audit()
+        self.assertEqual((row["type"], row["status"]), ("unknown", "not_trackable"))
+        self.assertIsNone(row["current"])
+        self.assertEqual(self.upstream.requests, [])
+
+    def test_a_declaration_the_provenance_gate_rejects_is_a_row_and_not_requested(self) -> None:
+        self.declare(
+            DECLARING,
+            entry(f"{PAGES}/a", type_="paged"),
+            entry(f"{PAGES}/b", type_="git", revision=OLD_SHA),
+            entry(f"{REPO_URL}/c.md", revision="abc"),
+        )
+        rows = self.audit()
+        self.assertEqual(
+            [(r["status"], r["recommendation"]) for r in rows],
+            [("not_trackable", "fix_provenance_declaration")] * 3,
+        )
+        self.assertIn("unknown type `paged`", rows[0]["reason"])
+        self.assertIn("40 lowercase hex", rows[2]["reason"])
+        self.assertEqual(self.upstream.requests, [])
+
+
+class CommandTest(AuditCase):
+    def test_the_text_report_counts_unpinned_sources_apart_from_failures(self) -> None:
+        self.declare(DECLARING, entry(f"{REPO_URL}/new.md"))
+        result = self.run_command()
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("Unpinned: 1", result.stdout)
+        self.assertIn("Failed: 0", result.stdout)
+
+    def test_the_local_commit_flag_no_longer_exists(self) -> None:
+        self.declare(DECLARING, entry(f"{REPO_URL}/new.md"))
+        result = self.run_command("--allow-no-local-commit")
+        self.assertEqual(result.exit_code, 2, result.output)
+        self.assertIn("No such option", result.stderr)
 
 
 class NoSourcesMessageTest(unittest.TestCase):
