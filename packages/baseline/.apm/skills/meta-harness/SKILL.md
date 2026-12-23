@@ -19,7 +19,6 @@ metadata:
       - "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers"
       - "https://learn.chatgpt.com/docs/extend/mcp"
       - "https://microsoft.github.io/apm/consumer/install-mcp-servers/"
-      - "https://microsoft.github.io/apm/producer/write-primitives/"
       # LSP servers — .lsp.json, lspServers, Copilot lsp.json, apm.yml dependencies.lsp
       - "https://code.claude.com/docs/en/plugins-reference"
       - "https://code.claude.com/docs/en/plugins/code-intelligence"
