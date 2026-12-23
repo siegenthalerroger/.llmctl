@@ -6,6 +6,8 @@ import re
 import urllib.parse
 from typing import NamedTuple
 
+import httpx
+
 from llmctl.core import github as core_github
 from llmctl.core.github import ApiError
 from llmctl.core.tracking import Pin
@@ -25,6 +27,8 @@ OWNER_REPO_REF_PATH = 4
 _COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 _KEEP_LISTED = "`tracking: {type: unknown}` keeps it listed"
 _NO_ANSWER = "source_does_not_answer"
+# A refusal or a failed request says nothing about the source, so it must not read as dead.
+_NOT_CHECKED = "source_not_checked"
 
 
 class Query(NamedTuple):
@@ -154,11 +158,13 @@ class GitProvider:
         )
 
     def _no_answer_warning(self, query: Query) -> str:
-        """Why the source does not answer at the commit its URL names, or "" when it does."""
+        """What probing the commit its URL names found wrong, or "" when the source answers."""
         try:
             answers = self._answers(query)
         except ApiError as exc:
-            return f"{_NO_ANSWER}: {exc}"
+            if exc.status != httpx.codes.NOT_FOUND:
+                return f"{_NOT_CHECKED}: {exc}"
+            answers = False
         return "" if answers else f"{_NO_ANSWER}: not_found"
 
     def _answers(self, query: Query) -> bool:

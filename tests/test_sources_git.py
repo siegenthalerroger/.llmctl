@@ -216,7 +216,12 @@ class ObserveTest(unittest.TestCase):
                 with self.subTest(url=url, detail=detail):
                     seen = provider(handler).observe(source(url=url), details=True)
                     self.assertEqual(seen.status, Status.UP_TO_DATE)
-                    self.assertRegex(seen.warning, f"^source_does_not_answer: .*{detail}")
+                    expected = (
+                        "^source_does_not_answer: not_found$"
+                        if detail == "404"
+                        else f"^source_not_checked: .*{detail}"
+                    )
+                    self.assertRegex(seen.warning, expected)
 
     def test_tracking_releases_reads_the_path_at_the_latest_release_tag(self) -> None:
         upstream = Upstream({"main": [NEW, OLD], "v1": [MIDDLE, OLD]}, release="v1")

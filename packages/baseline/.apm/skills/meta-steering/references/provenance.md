@@ -118,7 +118,7 @@ Deciding that a change needs no integration is still a review of it, so its revi
       type: unknown
   ```
 
-- A `web` source takes no pin for now: the modification date a site sends tells when the page was deployed or cached, not when its content changed, so the page would read as changed after every deploy. The drift audit still reports a page that is gone, and a review re-reads the page on its own schedule.
+- A `web` source takes no pin for now: the modification date a site sends tells when the page was deployed or cached, not when its content changed, so the page would read as changed after every deploy. The drift audit still reports a page that is gone; whether its content changed has to be checked by reading it.
 - A GitHub URL that names a full commit SHA needs no pin: it already fixes its revision.
 
 ### When a pin may move

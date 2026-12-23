@@ -114,7 +114,7 @@ Anything else on `github.com`, such as an issue, release, wiki or discussion pag
 | Step | Detail |
 | --- | --- |
 | Commit-SHA ref | A full 40-hex `{ref}` fixes the revision: `up_to_date`, reason `url_names_a_commit`, no history read and no pin needed. It stays so forever; re-pin such a permalink deliberately when what it describes moves on |
-| Commit-SHA probe | `contents/{path}` at the commit, or for a URL with no path the newest commit at it. A 404, a refusal or any other failure leaves the verdict and sets the row's `warning`: `source_does_not_answer: not_found` or `source_does_not_answer: <API error>` |
+| Commit-SHA probe | `contents/{path}` at the commit, or for a URL with no path the newest commit at it. A 404, a refusal or any other failure leaves the verdict and sets the row's `warning`: `source_does_not_answer: not_found` for a 404, or `source_not_checked: <API error>` for a refusal or a failed request, which says nothing about the source |
 | Ref | The URL's `{ref}`, or with `track: releases` the latest release's tag (no published release: `fetch_failed`, reason `no_published_release`) |
 | Path probe | For any other ref, `contents/{path}` at it; a 404 is `source_missing`. Without the probe a deleted path would report the commit that deleted it. A URL with no path skips it, so a repository that is gone is `fetch_failed` |
 | Current revision | The newest commit touching `path` at the ref, so commits elsewhere in the repository do not count |
