@@ -265,16 +265,15 @@ It reports which plugin versions Claude Code, Codex, Copilot CLI and Pi have ins
 
 ## Edit checks
 
-Two plugins run a small check after the assistant edits a file. They stay silent unless they find something.
+`llmctl-baseline` runs a small check after the assistant edits a file. It stays silent unless it finds something.
 
 | Plugin | Check | What it does |
 | --- | --- | --- |
 | `llmctl-baseline` | `mermaid-check` | After a Markdown edit, reports errors in its Mermaid diagrams |
-| `llmctl-python` | `ruff-format` | After a Python edit, formats the file with ruff if your project uses ruff and has it installed |
 
-To switch a check off, set `LLMCTL_HOOKS_OFF` to its name before starting the assistant, for example `LLMCTL_HOOKS_OFF=ruff-format`. Separate several names with commas, or use `all`.
+To switch a check off, set `LLMCTL_HOOKS_OFF` to its name before starting the assistant, for example `LLMCTL_HOOKS_OFF=mermaid-check`. Separate several names with commas, or use `all`.
 
-They run in Claude Code and need `python3` on your PATH (`mermaid-check` also needs Node.js). Codex runs them once you trust them in `/hooks`, as for the [session-start hook](#codex-cli), Pi runs them through each plugin's [extension](#pi), and GitHub Copilot CLI has not been seen running them.
+It runs in Claude Code and needs `python3` and Node.js on your PATH. Codex runs it once you trust it in `/hooks`, as for the [session-start hook](#codex-cli), Pi runs it through the plugin's [extension](#pi), and GitHub Copilot CLI has not been seen running it.
 
 Which skills you actually use is your assistant's to track, and these plugins record nothing. Claude Code shows it with `/skill-doctor`, marks plugins you have not used recently in `/plugin`, and shows a plugin's context cost with `claude plugin details PLUGIN_NAME` ([Measure plugin usage](https://code.claude.com/docs/en/plugins/measure)).
 
