@@ -120,6 +120,8 @@ MODIFIED = "Mon, 01 Jun 2026 00:00:00 GMT"
 MODIFIED_REVISION = "2026-06-01T00:00:00Z"
 
 _GITHUB_API = "api.github.test"
+# The real host too, for a test that runs the clients `network_providers` builds.
+_GITHUB_HOSTS = (_GITHUB_API, "api.github.com")
 
 
 class FakeUpstream:
@@ -135,7 +137,7 @@ class FakeUpstream:
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
-        if request.url.host == _GITHUB_API:
+        if request.url.host in _GITHUB_HOSTS:
             return self._api(request)
         statuses = {"gone": 404, "busy": 429}
         leaf = request.url.path.rstrip("/").rsplit("/", 1)[-1]

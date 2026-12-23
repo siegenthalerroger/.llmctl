@@ -192,6 +192,23 @@ class LockfilesGateTest(RunnerCase):
         self.assertIn(f"owner/repo pinned at main but locked at {OLD[:12]}", detail)
 
 
+class ProvenanceGateTest(RunnerCase):
+    def outcome(self, url: str) -> tuple[str, str]:
+        declaration = f'---\nmetadata:\n  provenance:\n    adaptedFrom:\n      - "{url}"\n'
+        write(
+            self.repo, "packages/p/.apm/skills/s/SKILL.md", declaration + f'      - "{url}"\n---\n'
+        )
+        runner = Runner(check.GATES, only=["provenance"])
+        runner.run(quiet(self.repo))
+        row = runner.rows[0]
+        return row["status"], row["detail"]
+
+    def test_an_error_from_the_provenance_check_fails_the_gate(self) -> None:
+        status, detail = self.outcome("https://example.com/page")
+        self.assertEqual(status, "fail")
+        self.assertIn("declared 2 times", detail)
+
+
 PACK_CHECKS = (
     "_check_versions",
     "_check_bundles",

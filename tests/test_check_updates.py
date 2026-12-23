@@ -7,14 +7,17 @@ import json
 import tempfile
 import unittest
 from collections.abc import Iterator, Mapping
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
+import httpx
 import typer
 from typer.testing import CliRunner, Result
 
 from llmctl import check_updates
-from llmctl.sources.base import Provider
+from llmctl.core.tracking import Pin
+from llmctl.sources.base import Observation, Provider, Source
 
 from .support import (
     MODIFIED_REVISION,
@@ -28,6 +31,7 @@ from .support import (
     nest,
     write,
 )
+from .test_sources_fit import PagedProvider
 
 REPO_URL = "https://github.com/o/r/blob/main"
 PAGES = "https://example.com"
@@ -266,6 +270,68 @@ class CommandTest(AuditCase):
         result = self.run_command("--allow-no-local-commit")
         self.assertEqual(result.exit_code, 2, result.output)
         self.assertIn("No such option", result.stderr)
+
+
+class CommandOptionsTest(AuditCase):
+    def results(self, *args: str) -> list[check_updates.Row]:
+        result = self.run_command("--json", *args)
+        self.assertEqual(result.exit_code, 0, result.output)
+        return json.loads(result.stdout)["results"]
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.declare(DECLARING, entry(f"{REPO_URL}/a.md"))
+        self.declare(SECOND, entry(f"{REPO_URL}/b.md"))
+
+    def test_commits_are_listed_only_with_change_details(self) -> None:
+        self.assertEqual([r["commits"] for r in self.results()], [[], []])
+        listed = [len(r["commits"]) for r in self.results("--change-details")]
+        self.assertEqual(listed, [2, 2])
+
+    def test_include_and_exclude_narrow_the_files(self) -> None:
+        self.assertEqual([r["file"] for r in self.results("--include", "second")], [SECOND])
+        self.assertEqual([r["file"] for r in self.results("--exclude", "second")], [DECLARING])
+
+    def test_max_change_commits_caps_the_list_over_the_real_clients(self) -> None:
+        def send(_transport: httpx.HTTPTransport, request: httpx.Request) -> httpx.Response:
+            return self.upstream(request)
+
+        app = typer.Typer()
+        app.command()(check_updates.main)
+        args = ["--repo", str(self.root), "--github-token", "t", "--json", "--change-details"]
+        with mock.patch.object(httpx.HTTPTransport, "handle_request", send):
+            for cap in (1, 2):
+                with self.subTest(cap=cap):
+                    result = CliRunner().invoke(app, [*args, "--max-change-commits", str(cap)])
+                    self.assertEqual(result.exit_code, 0, result.output)
+                    rows = json.loads(result.stdout)["results"]
+                    self.assertEqual([len(r["commits"]) for r in rows], [cap, cap])
+
+
+class RowPayloadTest(AuditCase):
+    def rows_from(self, provider: Provider, *entries: str) -> list[check_updates.Row]:
+        self.declare(DECLARING, *entries)
+        declarations = check_updates.tracked_entries(self.root, "adaptedFrom")
+        return check_updates.audit_all(declarations, {"paged": provider}, details=True)
+
+    def test_attachment_versions_are_in_the_accepted_and_current_pins(self) -> None:
+        source = (
+            f'- url: "{PAGES}/p"\n  tracking:\n    type: paged\n    revision: "95"\n'
+            '    attachmentVersions: {"7": 3}'
+        )
+        current = Pin(revision="95", attachment_versions={"7": 4})
+        (row,) = self.rows_from(PagedProvider(current), source)
+        self.assertEqual(row["accepted"], {"revision": "95", "attachmentVersions": {"7": 3}})
+        self.assertEqual(row["current"], {"revision": "95", "attachmentVersions": {"7": 4}})
+
+    def test_a_failure_listing_changes_is_in_the_commits(self) -> None:
+        class Unlisted(PagedProvider):
+            def observe(self, source: Source, *, details: bool) -> Observation:
+                seen = super().observe(source, details=details)
+                return replace(seen, changes_error="listing failed")
+
+        (row,) = self.rows_from(Unlisted(Pin(revision="96")), entry(f"{PAGES}/p", type_="paged"))
+        self.assertEqual(row["commits"], [{"error": "listing failed"}])
 
 
 class NoSourcesMessageTest(unittest.TestCase):
