@@ -24,6 +24,14 @@ from ruamel.yaml import YAML
 from ruamel.yaml.constructor import SafeConstructor
 
 from .markdown_frontmatter import frontmatter_block
+from .shape_messages import allowed_names, did_you_mean, kind_of
+from .tracking import (
+    ATTRIBUTION_FIELDS,
+    TRACKING_FIELDS,
+    Pin,
+    Tracking,
+    parse_tracking,
+)
 from .workspace import INSTALL_OUTPUT
 
 __all__ = [
@@ -38,7 +46,9 @@ __all__ = [
     "PERMITTED_OUTBOUND",
     "PROVENANCE_KEYS",
     "Entry",
+    "Pin",
     "Record",
+    "Tracking",
     "default_license_for",
     "effective_fidelity",
     "is_content",
@@ -125,7 +135,7 @@ PROVENANCE_KEYS = (ADAPTED, BINDING)
 
 # The fields an object entry may carry. Anything else is a misspelling (`licence`,
 # `fidelty`), not an extension, and reading past it would judge the entry without it.
-ENTRY_FIELDS = ("url", "license", "fidelity", "took")
+ENTRY_FIELDS = (*ATTRIBUTION_FIELDS, "tracking")
 
 # Names a misplaced block or file licence goes by, compared by `_resembles`, so a case,
 # separator, dotted or near-miss spelling of a key in the wrong place is caught with it.
@@ -212,6 +222,7 @@ class Entry:
     license: str | None = None
     fidelity: str | None = None
     took: str | None = None
+    tracking: Tracking | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -239,32 +250,6 @@ def _resembles(key: object, names: tuple[str, ...]) -> bool:
     )
 
 
-def _kind_of(value: object) -> str:
-    """How a value that is not the expected type reads in a message."""
-    if value is None:
-        return "empty"
-    for types, name in (
-        (bool, "a boolean"),  # before int: bool is an int
-        ((int, float), "a number"),
-        (str, "a string"),
-        (list, "a list"),
-        (dict, "a mapping"),
-    ):
-        if isinstance(value, types):
-            return name
-    return f"a {type(value).__name__}"
-
-
-def _hint(name: object, allowed: tuple[str, ...]) -> str:
-    folded = {a.lower(): a for a in allowed}
-    close = difflib.get_close_matches(str(name).lower(), folded, n=1)
-    return f"; did you mean `{folded[close[0]]}`?" if close else ""
-
-
-def _allowed(names: tuple[str, ...]) -> str:
-    return ", ".join(f"`{n}`" for n in names)
-
-
 def _is_http_url(url: str) -> bool:
     """One absolute http(s) URL: a scheme and a host, and no whitespace to hold a second."""
     parts = urlsplit(url)
@@ -284,12 +269,12 @@ def _entries(value: object, kind: str) -> tuple[list[Entry], list[str]]:
 
     Three forms are accepted, as documented in source-url-reference.md: a URL string, a
     list of URL strings, or a list of objects carrying `url` plus any of `license` /
-    `fidelity` / `took`. An entry with no usable `url` is reported and dropped.
+    `fidelity` / `took` / `tracking`. An entry with no usable `url` is reported and dropped.
     """
     if isinstance(value, str):
         value = [value]
     elif not isinstance(value, list):
-        return [], [f"`{kind}` is {_kind_of(value)}, not a URL or a list of entries - {_BLOCK}"]
+        return [], [f"`{kind}` is {kind_of(value)}, not a URL or a list of entries - {_BLOCK}"]
     if not value:
         return [], [f"`{kind}` yields no entries - {_BLOCK}"]
     entries, problems = [], []
@@ -314,18 +299,19 @@ def _object_entry(item: dict, kind: str) -> tuple[Entry | None, list[str]]:
     """One object-form entry, or None when it has no usable `url`, and its problems.
 
     A field outside `ENTRY_FIELDS`, or one that is not a string, is reported and ignored
-    while the entry is kept, so the drift audit still tracks it.
+    while the entry is kept, so the drift audit still tracks it. `tracking` problems are
+    reported the same way (see `parse_tracking`); an entry with no usable `url` is dropped
+    with its `tracking` unread.
     """
     url = item.get("url")
     if url is not None and not isinstance(url, str):
         return None, [
-            f"`{kind}` has an entry whose `url` is {_kind_of(url)}, not a string - {_ENTRY}"
+            f"`{kind}` has an entry whose `url` is {kind_of(url)}, not a string - {_ENTRY}"
         ]
     url = (url or "").strip()
     where = f"{kind} -> {url}" if url else f"`{kind}` entry with no url"
     problems = [
-        f"{where}: unknown field `{name}` (allowed: {_allowed(ENTRY_FIELDS)}"
-        f"{_hint(name, ENTRY_FIELDS)}) - {_FIELD if url else _ENTRY}"
+        f"{where}: {_unexpected_field(name)} - {_FIELD if url else _ENTRY}"
         for name in item
         if name not in ENTRY_FIELDS
     ]
@@ -341,10 +327,25 @@ def _object_entry(item: dict, kind: str) -> tuple[Entry | None, list[str]]:
             continue
         # str() of a list or a YAML 1.1 boolean (`took: no`) reads as text, and a truthy
         # `took` would claim a borrowing nobody recorded.
-        problems.append(f"{where}: `{name}` is {_kind_of(raw)}, not a string - {_FIELD}")
+        problems.append(f"{where}: `{name}` is {kind_of(raw)}, not a string - {_FIELD}")
         fields[name] = None
-    entry = Entry(url, "object", kind, fields["license"], fields["fidelity"], fields["took"])
+    tracking = None
+    if "tracking" in item:
+        tracking, found = parse_tracking(item["tracking"], where)
+        problems += found
+    entry = Entry(
+        url, "object", kind, fields["license"], fields["fidelity"], fields["took"], tracking
+    )
     return entry, problems
+
+
+def _unexpected_field(name: object) -> str:
+    if name in TRACKING_FIELDS:
+        return f"`{name}` belongs inside `tracking`, not beside `url`"
+    return (
+        f"unknown field `{name}` (allowed: {allowed_names(ENTRY_FIELDS)}"
+        f"{did_you_mean(name, ENTRY_FIELDS)})"
+    )
 
 
 def _text(value: object) -> str | None:
@@ -365,7 +366,7 @@ def _declared(provenance: dict) -> tuple[tuple[Entry, ...], tuple[str, ...]]:
         if key not in PROVENANCE_KEYS:
             malformed.append(
                 f"`metadata.provenance.{key}` is not a provenance key (allowed: "
-                f"{_allowed(PROVENANCE_KEYS)}{_hint(key, PROVENANCE_KEYS)}) - {_BLOCK}"
+                f"{allowed_names(PROVENANCE_KEYS)}{did_you_mean(key, PROVENANCE_KEYS)}) - {_BLOCK}"
             )
             continue
         found, problems = _entries(value, key)
@@ -444,7 +445,7 @@ def parse(path: str | Path) -> Record:
         return _unread(path, default, (f"frontmatter does not parse as YAML: {reason}",))
     if not isinstance(value, dict):
         return _unread(
-            path, default, (f"the frontmatter is {_kind_of(value)}, not a mapping of keys",)
+            path, default, (f"the frontmatter is {kind_of(value)}, not a mapping of keys",)
         )
 
     declared = _text(metadata.get("license"))
@@ -453,7 +454,7 @@ def parse(path: str | Path) -> Record:
     container = metadata.get("metadata")
     if container is not None and not isinstance(container, dict):
         malformed.append(
-            f"`metadata` is {_kind_of(container)}, not a mapping - `metadata.provenance` "
+            f"`metadata` is {kind_of(container)}, not a mapping - `metadata.provenance` "
             f"cannot be read, so {_BLOCK}"
         )
     elif isinstance(container, dict) and "provenance" in container:
@@ -462,10 +463,10 @@ def parse(path: str | Path) -> Record:
             entries, problems = _declared(provenance)
             malformed += problems
         else:
-            what = "empty" if provenance in (None, {}, [], "") else _kind_of(provenance)
+            what = "empty" if provenance in (None, {}, [], "") else kind_of(provenance)
             malformed.append(
                 f"`metadata.provenance` is {what}, not a mapping of "
-                f"{_allowed(PROVENANCE_KEYS)} - {_BLOCK}"
+                f"{allowed_names(PROVENANCE_KEYS)} - {_BLOCK}"
             )
     return Record(str(path), declared, declared or default, entries, tuple(malformed))
 
