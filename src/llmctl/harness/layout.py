@@ -8,7 +8,8 @@ Plugins spec section 8). What a bundle holds, who reads it and what writes it:
     plugins/<name>/
     ├── .claude-plugin/plugin.json  Claude Code, Desktop, Cowork  APM, moved by relocate_manifest
     ├── .codex-plugin/plugin.json   Codex predating Agent Plugins write_codex_manifest
-    ├── plugin.json                 Copilot CLI, current Codex    write_agent_plugin_manifest
+    ├── plugin.json                 Copilot CLI, current Codex    write_agent_plugin_manifest,
+    │                               (not written while ROOT_AGENT_PLUGIN_MANIFEST is off)
     ├── .mcp.json                   Claude, Codex                 APM
     ├── mcp.json                    Agent Plugins clients         write_agent_plugin_mcp
     ├── hooks.json hooks/scripts/   Claude, Codex (via plugin.json) APM
@@ -29,7 +30,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from llmctl.core.cli_options import Log
 
@@ -48,8 +49,20 @@ from .prompts import write_prompt_skills
 __all__ = [
     "LAYOUT",
     "LAYOUT_NOTES",
+    "ROOT_AGENT_PLUGIN_MANIFEST",
     "write_harness_components",
 ]
+
+# Whether a bundle carries the root Agent Plugins `plugin.json`. Off, because APM
+# classifies a package by that file and refuses it for every target but `copilot`
+# (`Agent Plugins v1.0.0 packages install natively only for the 'copilot' target`),
+# never reading `.claude-plugin/` or `.codex-plugin/` beside it. With it a consumer's
+# `targets: [claude, codex]` cannot install any bundle here through APM; without it
+# the same install succeeds natively (checked on APM 1.0.0, 2026-12-22).
+# Upstream has the precedence between the two manifests open as a design question:
+# https://github.com/microsoft/apm/issues/3094#issuecomment-7060102519
+# Turn it on again, and raise LAYOUT, once an APM release accepts a bundle that holds both.
+ROOT_AGENT_PLUGIN_MANIFEST: Final = False
 
 # The shape of what the packer writes into a bundle beside the package's own
 # content. Raise it in the commit that changes that shape: a release tag records
@@ -67,13 +80,24 @@ __all__ = [
 #      `.lsp.json` at the root is gone; Copilot CLI reads its own namespace's
 #      `lsp.json`, since the root plugin.json declares the Agent Plugins 1.0 schema
 #   4  bundles at stable plugins/<name>/ instead of plugins/<name>-<version>/
-LAYOUT = 4
+#   5  no root Agent Plugins manifest while ROOT_AGENT_PLUGIN_MANIFEST is off, so APM
+#      installs a bundle for `claude` and `codex` targets
+LAYOUT = 5
 
 # What a user or consumer must edit once a layout is released, keyed by the layout
 # that made the edit necessary. A package re-released for layouts after its last tag
 # carries every note in that range in its release notes, so the changelogs say what
 # to do as well as that the content did not change.
 LAYOUT_NOTES: dict[int, str] = {
+    5: (
+        "**Change.** Bundles no longer carry the root Agent Plugins `plugin.json`, because "
+        "APM 1.0 refuses a package that has one unless `copilot` is among the targets, and so "
+        "could not install any bundle here for `claude` or `codex`. Nothing else in a bundle "
+        "changed. An `apm install` with `targets: [claude, codex]` now works without edits. "
+        "Copilot CLI and Codex read `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` "
+        "instead of the root manifest: if either loses the bundle's hooks or interface "
+        "metadata, report it, and reinstall the plugin once to pick up the new layout."
+    ),
     4: (
         "**Migration.** Bundles moved from `plugins/<name>-<version>/` to `plugins/<name>/`, "
         "and nothing else about them changed. Each path that named the versioned folder "
@@ -123,9 +147,10 @@ def write_harness_components(
     agents = read_agents(bundle_dir / "agents")
     write_prompt_skills(bundle_dir, log=log)  # before the manifests, which list skills
     write_codex_manifest(bundle_dir, base, category=category)
-    write_agent_plugin_manifest(
-        bundle_dir, base, category=category, license_expression=license_expression
-    )
+    if ROOT_AGENT_PLUGIN_MANIFEST:
+        write_agent_plugin_manifest(
+            bundle_dir, base, category=category, license_expression=license_expression
+        )
     write_agent_plugin_mcp(bundle_dir)
     write_claude_mcp_secrets(bundle_dir, mcp_sources)
     write_lsp_servers(bundle_dir)
