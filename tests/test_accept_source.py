@@ -78,12 +78,14 @@ class AcceptSourceTest(unittest.TestCase):
         self.assertEqual(again.stdout, f"{FIRST}: already current\n")
         self.assertEqual(named.read_bytes(), written)
 
-    def test_a_web_revision_is_a_utc_time(self) -> None:
+    def test_a_web_source_takes_no_pin(self) -> None:
         path = self.declare(FIRST, PAGE)
-        refused = self.run_command(FIRST, url=PAGE, revision=SHA)
-        self.assert_refused(refused, path, saying="not a UTC time")
-        self.assertEqual(self.run_command(FIRST, url=PAGE, revision=MOMENT).exit_code, 0)
-        self.assertEqual(self.pinned(path), [MOMENT])
+        before = path.read_bytes()
+        for revision in (MOMENT, SHA):
+            with self.subTest(revision=revision):
+                result = self.run_command(FIRST, url=PAGE, revision=revision)
+                self.assert_refused(result, path, saying="a web source takes no pin")
+                self.assertEqual(path.read_bytes(), before)
 
     def test_a_git_revision_is_a_full_commit_sha(self) -> None:
         path = self.declare(FIRST, GUIDE)

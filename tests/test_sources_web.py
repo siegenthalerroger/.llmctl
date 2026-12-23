@@ -1,4 +1,4 @@
-"""The web provider: `Last-Modified` as the revision, and what each status code means."""
+"""The web provider: no page revision is tracked, and what each status code means."""
 
 from __future__ import annotations
 
@@ -7,12 +7,12 @@ import unittest
 import httpx
 
 from llmctl.core.tracking import Pin
-from llmctl.sources.base import Source, Status
+from llmctl.sources.base import Observation, Source, Status
 from llmctl.sources.web import WebProvider
 
 URL = "https://example.com/spec"
 MODIFIED = "Fri, 02 Jan 2026 03:04:05 GMT"
-REVISION = "2026-01-02T03:04:05Z"
+NOT_TRACKABLE = (Status.NOT_TRACKABLE, "web_page_reports_no_stable_revision")
 
 
 def page(status: int = 200, modified: str | None = MODIFIED, *, head: int | None = None):
@@ -33,50 +33,29 @@ def provider(handler: object) -> WebProvider:
     return WebProvider(httpx.Client(transport=transport))
 
 
-def source(revision: str | None = None, **fields: str) -> Source:
-    return Source(url=URL, type="web", accepted=Pin(revision=revision), **fields)
+def source() -> Source:
+    return Source(url=URL, type="web")
 
 
 class ObserveTest(unittest.TestCase):
-    def observe(self, revision: str | None = None, **answer: object):
+    def observe(self, **answer: object) -> Observation:
         handler, _ = page(**answer)  # ty: ignore[invalid-argument-type]
-        return provider(handler).observe(source(revision), details=True)
+        return provider(handler).observe(source(), details=True)
 
-    def test_the_accepted_time_is_up_to_date(self) -> None:
-        seen = self.observe(REVISION)
-        self.assertEqual(seen.status, Status.UP_TO_DATE)
-        self.assertEqual(seen.current, Pin(revision=REVISION))
-
-    def test_another_time_is_an_update_linking_the_page(self) -> None:
-        seen = self.observe("2025-01-01T00:00:00Z")
-        self.assertEqual(seen.status, Status.UPDATE_AVAILABLE)
-        self.assertEqual(seen.change_url, URL)
-
-    def test_no_accepted_time_is_unpinned(self) -> None:
-        seen = self.observe()
-        self.assertEqual(seen.status, Status.UNPINNED)
-        self.assertEqual(seen.current, Pin(revision=REVISION))
-
-    def test_an_offset_is_normalised_to_utc(self) -> None:
-        seen = self.observe(modified="Fri, 02 Jan 2026 04:04:05 +0100")
-        self.assertEqual(seen.current, Pin(revision=REVISION))
-
-    def test_a_page_reporting_no_usable_time_is_not_trackable(self) -> None:
-        for modified, reason in (
-            (None, "no_last_modified_header"),
-            ("yesterday", "unparsable_last_modified"),
-        ):
+    def test_a_page_that_answers_is_not_trackable_whatever_headers_it_sends(self) -> None:
+        for modified in (MODIFIED, None, "yesterday", "Fri, 31 Dec 9999 23:59:59 -0100"):
             with self.subTest(modified=modified):
-                seen = self.observe(REVISION, modified=modified)
-                self.assertEqual((seen.status, seen.reason), (Status.NOT_TRACKABLE, reason))
+                seen = self.observe(modified=modified)
+                self.assertEqual((seen.status, seen.reason), NOT_TRACKABLE)
                 self.assertIsNone(seen.current)
+                self.assertEqual(seen.change_url, "")
 
     def test_a_refused_head_is_retried_as_get(self) -> None:
         for refusal in (405, 501):
             with self.subTest(refusal=refusal):
                 handler, methods = page(head=refusal)
-                seen = provider(handler).observe(source(REVISION), details=False)
-                self.assertEqual(seen.status, Status.UP_TO_DATE)
+                seen = provider(handler).observe(source(), details=False)
+                self.assertEqual((seen.status, seen.reason), NOT_TRACKABLE)
                 self.assertEqual(methods, ["HEAD", "GET"])
 
     def test_a_refusal_or_server_error_is_a_failed_fetch_and_not_a_missing_source(self) -> None:
@@ -99,7 +78,7 @@ class ObserveTest(unittest.TestCase):
         def unreachable(_request: httpx.Request) -> httpx.Response:
             raise httpx.ConnectError("refused")
 
-        seen = provider(unreachable).observe(source(REVISION), details=False)
+        seen = provider(unreachable).observe(source(), details=False)
         self.assertEqual(seen.status, Status.FETCH_FAILED)
 
     def test_an_unreadable_url_is_a_failed_fetch(self) -> None:
@@ -110,14 +89,10 @@ class ObserveTest(unittest.TestCase):
                 seen = provider(handler).observe(declared, details=False)
                 self.assertEqual(seen.status, Status.FETCH_FAILED)
 
-    def test_a_time_that_cannot_be_moved_to_utc_is_not_trackable(self) -> None:
-        seen = self.observe(modified="Fri, 31 Dec 9999 23:59:59 -0100")
-        self.assertEqual(seen.status, Status.NOT_TRACKABLE)
-
 
 class ProblemsTest(unittest.TestCase):
-    def test_the_canonical_time_is_accepted(self) -> None:
-        self.assertEqual(provider(page()[0]).problems(source(REVISION)), [])
+    def test_a_declaration_without_a_pin_is_accepted(self) -> None:
+        self.assertEqual(provider(page()[0]).problems(source()), [])
 
     def test_an_unreadable_url_is_reported_without_a_request(self) -> None:
         handler, methods = page()
@@ -129,18 +104,14 @@ class ProblemsTest(unittest.TestCase):
 
     def test_each_rule_is_reported_without_a_request(self) -> None:
         handler, methods = page()
-        cases = {
-            "not a UTC time": source("2026-01-02"),
-            "not a UTC time ": source("2026-01-02T03:04:05+00:00"),
-            "not a UTC time  ": source("2026-1-2T3:4:5Z"),
-            "not a UTC time   ": source("2026-02-30T00:00:00Z"),
-            "`track`": source(track="releases"),
-            "`attachmentVersions`": Source(
-                url=URL, type="web", accepted=Pin(attachment_versions={"1": 1})
-            ),
-        }
-        for message, declared in cases.items():
-            with self.subTest(revision=declared.accepted.revision, message=message):
+        cases = (
+            (Pin(revision="2026-01-02T03:04:05Z"), None, "takes no pin"),
+            (Pin(attachment_versions={"1": 1}), None, "takes no pin"),
+            (Pin(), "releases", "`track`"),
+        )
+        for accepted, track, message in cases:
+            with self.subTest(accepted=accepted, track=track):
+                declared = Source(url=URL, type="web", accepted=accepted, track=track)
                 (found,) = provider(handler).problems(declared)
-                self.assertIn(message.strip(), found)
+                self.assertIn(message, found)
         self.assertEqual(methods, [])

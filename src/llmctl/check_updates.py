@@ -98,7 +98,7 @@ def recommend(kind: str, source_type: str, status: Status) -> str:
         return (
             "none_source_has_no_revision_history"
             if source_type == UNKNOWN
-            else "none_source_reports_no_date"
+            else "none_source_reports_no_revision"
         )
     return _RECOMMENDATIONS[status]
 

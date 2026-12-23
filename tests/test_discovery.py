@@ -83,17 +83,11 @@ class RecommendationTest(unittest.TestCase):
             self.assertEqual(row["status"], "update_available")
             self.assertEqual(row["recommendation"], "assess_all_normative_content", took)
 
-    def test_binding_source_on_a_plain_web_page_gets_the_same_recommendation(self) -> None:
-        row = audit(
-            declaration(
-                "authoritativeSpec",
-                "The limits table.",
-                url="https://example.com/spec",
-                revision="2026-01-01T00:00:00Z",
-            )
-        )
-        self.assertEqual(row["status"], "update_available")
-        self.assertEqual(row["recommendation"], "assess_all_normative_content")
+    def test_a_plain_web_page_gets_no_update_recommendation_under_either_key(self) -> None:
+        for kind in core_provenance.PROVENANCE_KEYS:
+            row = audit(declaration(kind, url="https://example.com/spec", revision=None))
+            self.assertEqual(row["status"], "not_trackable")
+            self.assertEqual(row["recommendation"], "none_source_reports_no_revision")
 
     def test_adapted_source_is_still_merged_and_took_does_not_change_the_row(self) -> None:
         plain = audit(declaration("adaptedFrom"))

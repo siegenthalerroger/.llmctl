@@ -115,9 +115,6 @@ def head(root: Path) -> str:
 
 
 OLD_SHA, NEW_SHA = "1" * 40, "2" * 40
-# The `Last-Modified` header the fake pages send, and the revision it reads as.
-MODIFIED = "Mon, 01 Jun 2026 00:00:00 GMT"
-MODIFIED_REVISION = "2026-06-01T00:00:00Z"
 
 _GITHUB_API = "api.github.test"
 # The real host too, for a test that runs the clients `network_providers` builds.
@@ -128,8 +125,8 @@ class FakeUpstream:
     """GitHub and the web behind one transport, recording every request.
 
     Every repository path's newest commit is `NEW_SHA`. A web page answers by its last path
-    segment: `gone` is 404, `busy` is 429, `undated` sends no `Last-Modified`, and any
-    other sends `MODIFIED`. A repository path named in `missing` is not found.
+    segment: `gone` is 404, `busy` is 429, and any other is 200. A repository path named in
+    `missing` is not found.
     """
 
     def __init__(self) -> None:
@@ -142,8 +139,7 @@ class FakeUpstream:
             return self._api(request)
         statuses = {"gone": 404, "busy": 429}
         leaf = request.url.path.rstrip("/").rsplit("/", 1)[-1]
-        headers = {} if leaf == "undated" else {"Last-Modified": MODIFIED}
-        return httpx.Response(statuses.get(leaf, 200), headers=headers)
+        return httpx.Response(statuses.get(leaf, 200))
 
     def _api(self, request: httpx.Request) -> httpx.Response:
         if "/contents/" in request.url.path:
