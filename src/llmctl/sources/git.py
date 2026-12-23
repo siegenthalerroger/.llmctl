@@ -184,7 +184,9 @@ def _named_commit_problems(source: Source, named: str) -> list[str]:
 def _compare_url(query: Query, accepted: Pin, current: Pin) -> str:
     if accepted.revision is None or accepted.revision == current.revision:
         return ""
+    # Two dots compare the two snapshots. Three would start from their merge base, which
+    # shows nothing when a rolled-back release moves the source to an ancestor.
     return (
         f"https://github.com/{query.owner}/{query.repo}/compare/"
-        f"{accepted.revision}...{current.revision}"
+        f"{accepted.revision}..{current.revision}"
     )

@@ -217,7 +217,7 @@ class StatusTest(AuditCase):
         self.assertEqual(row["type"], "git")
         self.assertEqual(row["accepted"], pin(OLD_SHA))
         self.assertEqual(row["current"], pin(NEW_SHA))
-        self.assertEqual(row["change_url"], f"https://github.com/o/r/compare/{OLD_SHA}...{NEW_SHA}")
+        self.assertEqual(row["change_url"], f"https://github.com/o/r/compare/{OLD_SHA}..{NEW_SHA}")
         self.assertEqual([c["sha"] for c in row["commits"]], [NEW_SHA])
 
     def test_an_unpinned_row_has_no_accepted_pin(self) -> None:
