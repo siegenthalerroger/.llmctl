@@ -16,7 +16,14 @@ from typing import NamedTuple
 
 import typer
 
-from . import check_frontmatter, check_licenses, check_links, gen_notices, pack_marketplace
+from . import (
+    check_frontmatter,
+    check_licenses,
+    check_links,
+    check_provenance,
+    gen_notices,
+    pack_marketplace,
+)
 from .bundle import always_on
 from .bundle import budget as bundle_budget
 from .bundle import schema as bundle_schema
@@ -187,6 +194,18 @@ def gate_licences(ctx: Context) -> Outcome:
         check_licenses.summary(report),
         warnings=[{"file": f, "message": m} for f, m in report.warnings],
     )
+
+
+def gate_provenance(ctx: Context) -> Outcome:
+    """Can each declared source be read by its provider, and pinned unambiguously?"""
+    report = check_provenance.check(ctx.repo)
+    if report.errors:
+        shown = "; ".join("{}: {}".format(*pair) for pair in report.errors[:2])
+        return fail(
+            f"{len(report.errors)} error(s): {shown[:250]}",
+            errors=[{"file": f, "message": m} for f, m in report.errors],
+        )
+    return ok(check_provenance.summary(report))
 
 
 def gate_lockfiles(ctx: Context) -> Outcome:
@@ -419,6 +438,7 @@ GATES = [
         needs=(Need("git-range", "skip"),),
     ),
     Gate("licences", "provenance obligations vs declared licences", gate_licences),
+    Gate("provenance", "declared sources satisfy their provider's rules", gate_provenance),
     Gate("lockfiles", "package lockfiles resolve exactly the declared pins", gate_lockfiles),
     Gate(
         "pack",

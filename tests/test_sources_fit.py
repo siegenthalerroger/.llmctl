@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import unittest
 
+from llmctl.core import provenance as core_provenance
+from llmctl.core.pin_writer import with_pin
 from llmctl.core.provenance import Entry
 from llmctl.core.tracking import Pin, Tracking
 from llmctl.sources import registry
@@ -47,3 +49,18 @@ class PagedProviderFitTest(unittest.TestCase):
         seen = self.observe(current)
         self.assertEqual(seen.status, Status.UPDATE_AVAILABLE)
         self.assertEqual(seen.current, current)
+
+    def test_the_pin_survives_the_writer_and_still_detects_an_attachment_change(self) -> None:
+        unpinned = (
+            "---\nmetadata:\n  provenance:\n    authoritativeSpec:\n"
+            f'      - url: "{URL}"\n        tracking:\n          type: paged\n---\n'
+        )
+        written = with_pin(unpinned, kind=core_provenance.BINDING, url=URL, pin=ACCEPTED)
+        (entry,) = core_provenance.parse_text(written, "page.md").entries
+        self.assertEqual(entry.tracking, Tracking(type="paged", pin=ACCEPTED))
+
+        changed = Pin(revision="95", attachment_versions={"64749645": 3, "64913464": 3})
+        seen = registry.observe(
+            registry.source_for(entry), {"paged": PagedProvider(changed)}, details=False
+        )
+        self.assertEqual(seen.status, Status.UPDATE_AVAILABLE)
