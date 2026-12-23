@@ -107,7 +107,7 @@ Either key, any mode, when the host is `github.com`:
 | `https://github.com/{owner}/{repo}/blob/{ref}/{path}` | one file at `ref` |
 | `https://github.com/{owner}/{repo}/tree/{ref}/{path}` | one directory at `ref` |
 
-Anything else on `github.com` is a `fetch_failed` row ("Unsupported GitHub URL structure").
+Anything else on `github.com` fails the `provenance` gate ("Unsupported GitHub URL structure") and is a `not_trackable` row with reason `invalid_declaration`.
 
 | Step | Detail |
 | --- | --- |

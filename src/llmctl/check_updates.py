@@ -156,8 +156,8 @@ def audit_all(
 ) -> list[Row]:
     """One row per declaration, observing each distinct source once.
 
-    A declaration the offline `provenance` gate would reject is not observed: a
-    verdict against a pin or type it cannot mean would be a guess.
+    A declaration that breaks its provider's rules is not observed: a verdict
+    against a pin or type it cannot mean would be a guess.
     """
     observations: dict[Source, Observation] = {}
     results = []

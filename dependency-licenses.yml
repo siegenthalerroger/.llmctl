@@ -175,7 +175,7 @@ github.com/agentskills/agentskills:
     LICENSE carries no copyright line, so the holder above is a generic
     attribution rather than a quoted notice.
 
-# --- Published works (no repository, so `not_trackable` in the drift audit) ---
+# --- Published works (no repository; a book record is `type: unknown` in the drift audit) ---
 #
 # All-rights-reserved by default, hence `NONE`. Keyed by ISBN or article URL so
 # each work keeps its own row; `holder` doubles as the citation.

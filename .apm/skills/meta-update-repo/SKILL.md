@@ -158,7 +158,7 @@ When the target is known, scope directly with `--include` and never run a broad 
 | `took` missing or vague (names no rule, table, section, procedure or concept) | `update_available` | no scoping: review the whole change. Never dismiss a change on the strength of a missing or vague `took`; tighten the `took` in the same edit if the file is selective |
 | No revision accepted yet | `unpinned` | first review: there is no diff, so read the source at `current.revision` against the local file (the `bootstrap_*` recommendation), then [record it](#recording-a-reviewed-revision) |
 | Upstream path gone | `source_missing` | re-point the URL, or drop the provenance entry if nothing of it remains |
-| Request failed | `fetch_failed` | check the token (`Auth:` line) and the URL shape (a web page that refuses scripted clients lands here too), then re-run that file alone. Report it if it still fails |
+| Request failed | `fetch_failed` | check the token (`Auth:` line) and that the URL still answers (a web page that refuses scripted clients lands here too), then re-run that file alone. Report it if it still fails |
 | Declaration breaks a provider rule | `not_trackable`, `fix_provenance_declaration` | fix what the reason names |
 | any | `up_to_date`, `not_trackable` otherwise | no action |
 
