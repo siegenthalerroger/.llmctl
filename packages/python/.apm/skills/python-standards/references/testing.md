@@ -2,9 +2,15 @@
 metadata:
   provenance:
     authoritativeSpec:
-      - "https://github.com/pytest-dev/pytest/blob/main/doc/en/how-to/parametrize.rst"
-      - "https://github.com/pytest-dev/pytest/blob/main/doc/en/how-to/skipping.rst"
-      - "https://github.com/python/cpython/blob/3.15/Doc/library/unittest.mock.rst"
+      - url: "https://github.com/pytest-dev/pytest/blob/main/doc/en/how-to/parametrize.rst"
+        tracking:
+          revision: "e4df84170844318ceaef7650ce45deeb6f882396"
+      - url: "https://github.com/pytest-dev/pytest/blob/main/doc/en/how-to/skipping.rst"
+        tracking:
+          revision: "9ccaf9df2ba287d92b4e25588ec7dbe7e1d34ebc"
+      - url: "https://github.com/python/cpython/blob/3.15/Doc/library/unittest.mock.rst"
+        tracking:
+          revision: "1c487de1156484b651418f98c4018cd66ac59eef"
     adaptedFrom:
       - url: "https://arxiv.org/abs/2606.18168"
         license: NOASSERTION

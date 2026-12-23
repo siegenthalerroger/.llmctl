@@ -23,6 +23,8 @@ metadata:
         license: MIT
         fidelity: largely-derived
         took: "The system prompt (role, rules, discovery-alignment-design-refinement workflow, plan style guide) and the invocation settings."
+        tracking:
+          revision: "5a36a9c68ce6300f94225aff5f8db533671af98b"
   modelProfile:
     specialisation: REASONING
     cost: HIGH

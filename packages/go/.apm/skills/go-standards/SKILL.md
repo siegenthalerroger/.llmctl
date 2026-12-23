@@ -30,6 +30,8 @@ metadata:
         license: Apache-2.0
         fidelity: inspiration-only
         took: "The advice on panics and init, restated in sections 4 and 6."
+        tracking:
+          revision: "37c45b52bf9adf36ccff5db54187cdf4d45e0cc9"
       - url: "https://github.com/spf13/go-skills/blob/383c2f8916313b7f1260a6d15d92a468e4ecc89e/go/SKILL.md#L89-L115"
         license: MIT
         fidelity: inspiration-only

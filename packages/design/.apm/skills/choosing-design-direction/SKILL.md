@@ -8,18 +8,26 @@ metadata:
         license: MIT
         fidelity: inspiration-only
         took: "The premise that AI design output converges on an enumerable set of defaults, so naming them is what makes them avoidable."
+        tracking:
+          revision: "c414eba61f55d8c11c7bf19b41e9d104915882eb"
       - url: "https://github.com/funboy322/avoid-ai-design"
         license: MIT
         fidelity: inspiration-only
         took: "Grouping tells by the surface they appear on rather than as one flat list."
+        tracking:
+          revision: "2cac8120da96b10101b38b4a3941ae3d781e6326"
       - url: "https://github.com/github/awesome-copilot/blob/main/skills/anti-ui-slop/SKILL.md"
         license: Apache-2.0
         fidelity: inspiration-only
         took: "Fixing a design contract up front so later choices are checked against it rather than judged ad hoc."
+        tracking:
+          revision: "22e0e1e504f0d1be6561b78f15b88d4d29929008"
       - url: "https://github.com/yetone/kill-ai-slop"
         license: Apache-2.0
         fidelity: inspiration-only
         took: "Screening finished output against a named tell inventory as a separate pass, not only screening the plan."
+        tracking:
+          revision: "f6e2ae32b30443ec7bd0da4da971ee18d8f8ffcb"
 ---
 
 # Design Direction

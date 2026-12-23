@@ -18,6 +18,8 @@ metadata:
         license: NONE
         fidelity: inspiration-only
         took: "Stating assumptions instead of asking clarifying questions, gathering broad then narrow, and synthesising with conflicting sources called out and weighted."
+        tracking:
+          revision: "77ef89077960ffe44615cff5ce65a2419b1f5dba"
   modelProfile:
     specialisation: LONG-CONTEXT
     cost: MEDIUM

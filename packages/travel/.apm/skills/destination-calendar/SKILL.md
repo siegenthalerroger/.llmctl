@@ -4,8 +4,12 @@ description: "Checks what is happening at a destination across a travel window: 
 metadata:
   provenance:
     authoritativeSpec:
-      - https://github.com/nager/Nager.Date
-      - https://www.openholidaysapi.org/en/
+      - url: "https://github.com/nager/Nager.Date"
+        tracking:
+          revision: "b8b221c5ae2c0bbd0a249bf90b7bd09aeec6372f"
+      - url: "https://www.openholidaysapi.org/en/"
+        tracking:
+          revision: "2026-03-16T08:46:56Z"
 ---
 
 # Destination Calendar

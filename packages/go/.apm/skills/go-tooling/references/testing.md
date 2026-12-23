@@ -10,7 +10,9 @@ metadata:
       - "https://go.dev/doc/go1.24"
       - "https://go.dev/doc/go1.26"
       - "https://go.dev/doc/go1.27"
-      - "https://github.com/stretchr/testify"
+      - url: "https://github.com/stretchr/testify"
+        tracking:
+          revision: "87a7b9d57689f6579db2da795ab8deeab29cb724"
       - "https://onsi.github.io/ginkgo/"
       - "https://book.kubebuilder.io/cronjob-tutorial/writing-tests"
     adaptedFrom:

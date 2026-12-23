@@ -6,6 +6,8 @@ metadata:
       - url: "https://github.com/agentskills/agentskills/blob/main/docs/specification.mdx"
         license: Apache-2.0
         fidelity: largely-derived
+        tracking:
+          revision: "217be548739f21d6008915c29aefe320ea1a90af"
 ---
 
 # Specification

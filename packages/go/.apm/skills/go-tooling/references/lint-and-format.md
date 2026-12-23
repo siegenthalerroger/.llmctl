@@ -2,12 +2,24 @@
 metadata:
   provenance:
     authoritativeSpec:
-      - "https://golangci-lint.run/docs/linters/configuration/"
-      - "https://golangci-lint.run/docs/product/migration-guide/"
-      - "https://golangci-lint.run/docs/welcome/install/local/"
-      - "https://golangci-lint.run/docs/linters/"
-      - "https://golangci-lint.run/docs/formatters/"
-      - "https://golangci-lint.run/jsonschema/golangci.jsonschema.json"
+      - url: "https://golangci-lint.run/docs/linters/configuration/"
+        tracking:
+          revision: "2026-12-22T22:11:43Z"
+      - url: "https://golangci-lint.run/docs/product/migration-guide/"
+        tracking:
+          revision: "2026-12-22T22:11:43Z"
+      - url: "https://golangci-lint.run/docs/welcome/install/local/"
+        tracking:
+          revision: "2026-12-22T22:11:43Z"
+      - url: "https://golangci-lint.run/docs/linters/"
+        tracking:
+          revision: "2026-12-22T22:11:43Z"
+      - url: "https://golangci-lint.run/docs/formatters/"
+        tracking:
+          revision: "2026-12-22T22:11:45Z"
+      - url: "https://golangci-lint.run/jsonschema/golangci.jsonschema.json"
+        tracking:
+          revision: "2026-12-22T22:11:45Z"
       - "https://go.dev/doc/go1.27"
       - "https://go.dev/blog/gofix"
     adaptedFrom:

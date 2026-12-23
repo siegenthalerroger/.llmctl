@@ -9,6 +9,8 @@ metadata:
         license: MIT
         fidelity: inspiration-only
         took: "The rule that a modernizer is not adopted above the go directive, the rule that a declined suggestion is not raised again in the same run, and the one-commit-per-change split, reworded for this prompt's steps."
+        tracking:
+          revision: "e25b517bbd0c11db35f75a83a14f18848c1abdb0"
 ---
 
 Goal: raise the `go` directive of the Go module in the working directory to the release `$ARGUMENTS`, in a commit of its own, and report what was adopted and what was deferred.

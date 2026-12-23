@@ -17,6 +17,8 @@ metadata:
       - url: "https://github.com/github/awesome-copilot/blob/main/agents/se-ux-ui-designer.agent.md"
         license: MIT
         fidelity: largely-derived
+        tracking:
+          revision: "531b5118864d33e848863e415cb326ab532f8c77"
   modelProfile:
     specialisation: NONE
     cost: MEDIUM

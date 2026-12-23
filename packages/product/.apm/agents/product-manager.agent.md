@@ -18,9 +18,13 @@ metadata:
       - url: "https://github.com/github/awesome-copilot/blob/main/agents/prd.agent.md"
         license: MIT
         fidelity: largely-derived
+        tracking:
+          revision: "86adaa48fe3f8e9e0372cd5b18c52e5bb58f156b"
       - url: "https://github.com/github/awesome-copilot/blob/main/agents/se-product-manager-advisor.agent.md"
         license: MIT
         fidelity: largely-derived
+        tracking:
+          revision: "095323704fdc17936220399a392c37bcd5b77d1a"
   modelProfile:
     specialisation: REASONING
     cost: MEDIUM

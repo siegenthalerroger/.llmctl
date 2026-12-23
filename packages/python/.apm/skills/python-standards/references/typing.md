@@ -2,8 +2,12 @@
 metadata:
   provenance:
     authoritativeSpec:
-      - "https://github.com/python/cpython/blob/3.15/Doc/library/typing.rst"
-      - "https://github.com/astral-sh/ty/blob/main/docs/suppression.md"
+      - url: "https://github.com/python/cpython/blob/3.15/Doc/library/typing.rst"
+        tracking:
+          revision: "7f70c2f0e2daa7fa5138f1a988a02537fd823735"
+      - url: "https://github.com/astral-sh/ty/blob/main/docs/suppression.md"
+        tracking:
+          revision: "2d5b396259ff6ad582b7abed950163f9a9a7c298"
 ---
 
 # Typing

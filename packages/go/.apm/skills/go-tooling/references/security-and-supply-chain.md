@@ -4,8 +4,12 @@ metadata:
     authoritativeSpec:
       - "https://go.dev/doc/security/vuln/"
       - "https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck"
-      - "https://github.com/google/osv-scanner"
-      - "https://github.com/CycloneDX/cyclonedx-gomod"
+      - url: "https://github.com/google/osv-scanner"
+        tracking:
+          revision: "39c075afd740cfff8a573a85e51547500e22147d"
+      - url: "https://github.com/CycloneDX/cyclonedx-gomod"
+        tracking:
+          revision: "fa31933f854c36405a98e89169fa65333d12b073"
       - "https://goreleaser.com/customization/sbom/"
 ---
 

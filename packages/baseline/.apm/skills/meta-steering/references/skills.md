@@ -6,6 +6,8 @@ metadata:
         license: MIT
         fidelity: partly-derived
         took: "The What Are Agent Skills? definition and key characteristics, the progressive loading table, the one-subdirectory-per-skill rule, the supported resource types table and resource-referencing example, the Writing Style bullets, and the focus-on-what-the-agent-doesn't-know, gotchas, flexible-guidelines and progressive-disclosure paragraphs, in the upstream section order."
+        tracking:
+          revision: "e40c041533ffd58ba136e452f2da615d344a23ee"
       - url: "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices"
         license: Proprietary
         fidelity: inspiration-only

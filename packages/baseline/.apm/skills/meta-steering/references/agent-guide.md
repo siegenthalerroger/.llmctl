@@ -6,6 +6,8 @@ metadata:
         license: MIT
         fidelity: partly-derived
         took: "Prompt-based orchestration and its limit at long sequential pipelines, the well-structured agent body outline, the character-limit and filename checks of the agent creation checklist, and the section topics tool configuration, sub-agent invocation and common agent patterns."
+        tracking:
+          revision: "99e00272f83be07f86caa96fd61c43edca8f935f"
 ---
 
 # Custom Agent File Guidelines

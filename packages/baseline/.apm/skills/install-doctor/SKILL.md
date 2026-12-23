@@ -11,7 +11,9 @@ metadata:
       - "https://code.claude.com/docs/en/costs"
       - "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference"
       - "https://developers.openai.com/plugins/build/plugins"
-      - "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md"
+      - url: "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md"
+        tracking:
+          revision: "bec1e0f5a4957218a36a251811523c0ac2f8bf86"
 ---
 
 # Install Doctor
