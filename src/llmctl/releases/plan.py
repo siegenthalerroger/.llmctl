@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import ClassVar, NamedTuple, TextIO, assert_never
 
 from llmctl.bundle.manifest import version_key
-from llmctl.core import commits as commitlib
+from llmctl.core import commits as core_commits
 from llmctl.core import workspace
 from llmctl.core.cli_options import Log
 from llmctl.core.errors import WorkspaceError
@@ -39,7 +39,7 @@ CALVER_RE = re.compile(r"^(?P<y>\d{4})\.(?P<m>\d{1,2})\.(?P<n>\d+)$")
 class Commits:
     """Released because commits touched the package since its last tag."""
 
-    commits: tuple[commitlib.Commit, ...]
+    commits: tuple[core_commits.Commit, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -103,12 +103,12 @@ class Plan:
     layout: LayoutChange | None = None
 
     @property
-    def commits(self) -> tuple[commitlib.Commit, ...]:
+    def commits(self) -> tuple[core_commits.Commit, ...]:
         return self.reason.commits if isinstance(self.reason, Commits) else ()
 
 
 def reason_for(
-    history: Sequence[commitlib.Commit],
+    history: Sequence[core_commits.Commit],
     changes: McpServerChanges | None,
     *,
     forced: bool,
@@ -272,7 +272,7 @@ def plan(
     plans, skips = [], []
     for package in workspace.packages(repo, ref=ref):
         tag = last_tag(repo, package.name)
-        history = commitlib.log(
+        history = core_commits.log(
             repo, f"{tag}..HEAD" if tag else "", f"packages/{package.directory}"
         )
         if package.name in selected:
@@ -308,7 +308,7 @@ def _selected_reason(
     repo: Path | str,
     package: Package,
     tag: str | None,
-    history: Sequence[commitlib.Commit],
+    history: Sequence[core_commits.Commit],
     *,
     servers_at: Callable[[str | None], McpServers],
     forced: bool,
@@ -323,7 +323,7 @@ def _selected_reason(
 
 
 def _layout_reason(
-    repo: Path | str, tag: str | None, history: Sequence[commitlib.Commit]
+    repo: Path | str, tag: str | None, history: Sequence[core_commits.Commit]
 ) -> tuple[Reason | None, LayoutChange | None]:
     """Why an unselected package is released: commits or a layout change, never a server."""
     layout = layout_forcing_rerelease(repo, tag) if tag else None
@@ -332,12 +332,12 @@ def _layout_reason(
     return reason_for(history, None, forced=False, layout=layout), layout
 
 
-def _mismatches(history: Sequence[commitlib.Commit], package: Package) -> list[tuple[str, str]]:
+def _mismatches(history: Sequence[core_commits.Commit], package: Package) -> list[tuple[str, str]]:
     """Commits whose scope names a package other than the one whose paths they touched."""
     return [
         (c.subject, parsed.scope)
         for c in history
-        for parsed in [commitlib.parse(c.subject)]
+        for parsed in [core_commits.parse(c.subject)]
         if parsed and parsed.scope and parsed.scope != package.directory
     ]
 

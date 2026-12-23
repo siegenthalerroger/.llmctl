@@ -9,7 +9,7 @@ from __future__ import annotations
 import textwrap
 import unittest
 
-from llmctl import check_frontmatter as cf
+from llmctl import check_frontmatter
 
 BASE = """\
 name: "Probe"
@@ -20,7 +20,7 @@ description: "Probe agent. ALWAYS invoke for probes."
 def check(extra: str) -> tuple[list[str], list[str]]:
     """(errors, warnings) for the probe agent with `extra` added to its frontmatter."""
     text = "---\n" + BASE + textwrap.dedent(extra) + "---\n\nBody.\n"
-    return cf.validate("packages/p/.apm/agents/probe.agent.md", "agent", text)
+    return check_frontmatter.validate("packages/p/.apm/agents/probe.agent.md", "agent", text)
 
 
 def errors_for(extra: str) -> list[str]:
@@ -80,5 +80,5 @@ class AgentRulesTest(unittest.TestCase):
             '---\nname: "s"\ndescription: "Skill. ALWAYS use for s."\n'
             "model: claude-sonnet-5.5\n---\n\nBody.\n"
         )
-        errors, _ = cf.validate("packages/p/.apm/skills/s/SKILL.md", "skill", text)
+        errors, _ = check_frontmatter.validate("packages/p/.apm/skills/s/SKILL.md", "skill", text)
         self.assertFalse(any("`model`" in e for e in errors), errors)

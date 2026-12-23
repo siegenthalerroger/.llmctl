@@ -26,8 +26,9 @@ import typer
 from . import pack_marketplace
 from .bundle import plan as bundle_plan
 from .bundle.manifest import CLAUDE_MANIFEST, PLUGINS_DIR
-from .core import cli_options, git, workspace
-from .core import github as githublib
+from .core import cli_options, workspace
+from .core import git as core_git
+from .core import github as core_github
 from .core.cli_options import Log
 from .core.errors import LlmctlError, WorkspaceError
 from .core.workspace import Package
@@ -47,7 +48,7 @@ def refuse_dirty(marketplace: Path, allowed: bool, show: int = 12) -> None:
     published. The workspace needs no such check: it is never committed, and the
     plan and the pack read every input from HEAD.
     """
-    soiled = git.dirty(marketplace)
+    soiled = core_git.dirty(marketplace)
     if not soiled:
         return
     listing = "\n".join(f"    {line}" for line in soiled[:show])
@@ -73,9 +74,9 @@ def refuse_taken_tags(ws: Path, plans: Sequence[release_plan.Plan]) -> None:
     taken = []
     for plan in plans:
         tag = f"{plan.name}@{plan.next}"
-        if git.git(["tag", "--list", tag], ws):
+        if core_git.git(["tag", "--list", tag], ws):
             taken.append(f"{tag} (local)")
-        elif git.git(["ls-remote", "--tags", "origin", f"refs/tags/{tag}"], ws, check=False):
+        elif core_git.git(["ls-remote", "--tags", "origin", f"refs/tags/{tag}"], ws, check=False):
             taken.append(f"{tag} (origin)")
     if taken:
         raise WorkspaceError("already released: {}".format(", ".join(taken)))
@@ -95,14 +96,14 @@ def unfinished(ws: Path, marketplace: Path, packages: Sequence[Package]) -> list
     release cut before the marketplace was tagged, and re-pushing it would make a
     healthy marketplace look unfinished on every run.
     """
-    listing = git.git(["ls-remote", "--tags", "--refs", "origin"], marketplace)
+    listing = core_git.git(["ls-remote", "--tags", "--refs", "origin"], marketplace)
     published = {line.rpartition("refs/tags/")[2] for line in listing.splitlines()}
     found = []
     for package in packages:
         tag = release_plan.last_tag(ws, package.name)
         if not tag or tag in published:
             continue
-        tagged = bool(git.git(["tag", "--list", tag], marketplace))
+        tagged = bool(core_git.git(["tag", "--list", tag], marketplace))
         if tagged or committed_version(package.name, marketplace) != release_plan.version_of(tag):
             found.append(tag)
     return found
@@ -111,7 +112,7 @@ def unfinished(ws: Path, marketplace: Path, packages: Sequence[Package]) -> list
 def committed_version(name: str, marketplace: Path) -> str:
     """The version HEAD's bundle of `name` declares; "" when HEAD holds no bundle for it."""
     bundle = bundle_plan.bundle_dir_name(name)
-    manifest = git.git(
+    manifest = core_git.git(
         ["show", f"HEAD:{PLUGINS_DIR}/{bundle}/{CLAUDE_MANIFEST.as_posix()}"],
         marketplace,
         check=False,
@@ -128,13 +129,13 @@ def commit_of(ws: Path, tag: str) -> str:
     is what made every `POST /releases` fail validation, silently, for as long
     as the calendar pipeline has existed.
     """
-    return git.git(["rev-list", "-n", "1", tag], ws)
+    return core_git.git(["rev-list", "-n", "1", tag], ws)
 
 
 def ensure_releases(
     ws: Path,
     packages: Sequence[Package],
-    client: githublib.GitHub,
+    client: core_github.GitHub,
     prepared: dict[str, str] | None = None,
     log: Log = print,
 ) -> None:
@@ -158,7 +159,7 @@ def ensure_releases(
     hid here for a whole release -- a tag name sent where a commitish belongs --
     is exactly that, so it still fails the run.
     """
-    owner, repo = git.remote_slug(ws)
+    owner, repo = core_git.remote_slug(ws)
     prepared = prepared or {}
     pulls: dict = {}
     failures, refused = [], []
@@ -188,8 +189,8 @@ def ensure_releases(
                 target=commit_of(ws, tag),
             )
             log("[note] {}".format(created.get("html_url", tag)))
-        except githublib.ApiError as exc:
-            (refused if exc.status == githublib.FORBIDDEN else failures).append(f"{tag}: {exc}")
+        except core_github.ApiError as exc:
+            (refused if exc.status == core_github.FORBIDDEN else failures).append(f"{tag}: {exc}")
     for row in refused:
         log(f"[note] not permitted to publish a release page here, so none was: {row}")
     if failures:
@@ -241,7 +242,7 @@ def main(
             dry_run=dry_run,
             no_push=no_push,
             allow_dirty=allow_dirty,
-            token=githublib.token(github_token),
+            token=core_github.token(github_token),
         )
     except LlmctlError as exc:
         raise cli_options.die(exc) from None
@@ -319,8 +320,8 @@ def release(
     print(f"\nReleased and pushed {len(plans)} package(s).")
 
 
-def _github_client(token: str) -> githublib.GitHub | None:
-    client = githublib.GitHub(token) if token else None
+def _github_client(token: str) -> core_github.GitHub | None:
+    client = core_github.GitHub(token) if token else None
     if not client:
         print(
             "[note] no GitHub token; release notes will carry commits only, and "
@@ -330,9 +331,9 @@ def _github_client(token: str) -> githublib.GitHub | None:
 
 
 def _release_notes(
-    ws: Path, plans: Sequence[release_plan.Plan], client: githublib.GitHub | None
+    ws: Path, plans: Sequence[release_plan.Plan], client: core_github.GitHub | None
 ) -> dict[str, str]:
-    owner, repo_name = git.remote_slug(ws) if client else ("", "")
+    owner, repo_name = core_git.remote_slug(ws) if client else ("", "")
     pulls: dict = {}
     return {
         p.name: release_notes.build(p, owner, repo_name, client=client, cache=pulls) for p in plans
@@ -343,7 +344,7 @@ def _release_nothing(
     ws: Path,
     marketplace: Path,
     only: Sequence[str],
-    client: githublib.GitHub | None,
+    client: core_github.GitHub | None,
     *,
     dry_run: bool,
     no_push: bool,
@@ -405,7 +406,7 @@ def _publish_release_pages(
     stranded: Sequence[str],
     plans: Sequence[release_plan.Plan],
     notes: dict[str, str],
-    client: githublib.GitHub,
+    client: core_github.GitHub,
 ) -> None:
     finished = released | {tag.partition("@")[0] for tag in stranded}
     ensure_releases(
@@ -432,24 +433,24 @@ def publish(
     only where it is missing there, with the message it carries in the workspace,
     so a retry after another failure tags nothing twice.
     """
-    git.git(["add", "-A"], marketplace)
-    if git.git(["status", "--porcelain"], marketplace):
-        git.git(["commit", "-m", subject], marketplace)
+    core_git.git(["add", "-A"], marketplace)
+    if core_git.git(["status", "--porcelain"], marketplace):
+        core_git.git(["commit", "-m", subject], marketplace)
         print("[git ] committed in the marketplace")
     else:
         print("[git ] the marketplace is already up to date")
 
-    head = git.git(["rev-parse", "HEAD"], ws)
+    head = core_git.git(["rev-parse", "HEAD"], ws)
     for tag, message in fresh.items():
-        git.tag(ws, tag, message)
-        git.tag(marketplace, tag, message)
+        core_git.tag(ws, tag, message)
+        core_git.tag(marketplace, tag, message)
         print(f"[tag ] {tag} -> {head[:12]}")
     for tag in stranded:
-        if git.git(["tag", "--list", tag], marketplace):
+        if core_git.git(["tag", "--list", tag], marketplace):
             continue
         name, _, number = tag.partition("@")
         message = release_plan.tag_message(name, number, release_plan.notes_of(ws, tag))
-        git.tag(marketplace, tag, message)
+        core_git.tag(marketplace, tag, message)
         print(f"[tag ] {tag} -> the marketplace")
 
     tags = [*fresh, *stranded]
@@ -467,9 +468,9 @@ def publish(
     # repo never recorded are the worse failure. `--atomic` so a rejected tag
     # takes the others with it rather than half-releasing. A stranded tag is
     # pushed again too: the run that cut it may have died before its push.
-    git.git(["push", "--atomic", "origin", *tags], ws)
+    core_git.git(["push", "--atomic", "origin", *tags], ws)
     print(f"[push] {len(tags)} tag(s)")
-    git.git(["push", "--atomic", "--follow-tags", "origin", "HEAD"], marketplace)
+    core_git.git(["push", "--atomic", "--follow-tags", "origin", "HEAD"], marketplace)
     print("[push] marketplace")
     return True
 

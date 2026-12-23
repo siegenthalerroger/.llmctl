@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import check_links as links
+from llmctl import check_links
 
 from .support import write
 
@@ -23,7 +23,7 @@ class SlugsTest(unittest.TestCase):
             '<a id="explicit"></a>\n'
         )
         self.assertEqual(
-            links.slugs(text),
+            check_links.slugs(text),
             {
                 "plain-heading",
                 "code-and-emphasis--a-link",
@@ -43,7 +43,7 @@ class LinksTest(unittest.TestCase):
 
     def errors(self, body: str, rel: str = "README.md") -> list[tuple[str, str]]:
         write(self.root, rel, body)
-        return links.check(self.root).errors
+        return check_links.check(self.root).errors
 
     def test_links_that_resolve_pass(self) -> None:
         body = (

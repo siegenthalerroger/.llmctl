@@ -17,7 +17,7 @@ from llmctl.core.errors import WorkspaceError
 from llmctl.harness import layout as harness_layout
 from llmctl.harness.inputs import ServerPlugin
 from llmctl.pack import export as pack_export
-from llmctl.pack import marketplace as marketplace_tree
+from llmctl.pack import marketplace as pack_marketplace_tree
 from llmctl.pack import run as pack_run
 from llmctl.releases import notes as release_notes
 from llmctl.releases import plan as release_plan
@@ -292,7 +292,7 @@ class DirtyCheckoutTest(_TaggedPackages):
             with self.subTest(source=source):
                 inputs = self.pack_inputs(source)
                 marketplace = Path(self.enterContext(tempfile.TemporaryDirectory()))
-                marketplace_tree.emit_catalogue(inputs.catalogue, marketplace, [], {})
+                pack_marketplace_tree.emit_catalogue(inputs.catalogue, marketplace, [], {})
                 emitted = yaml_io.read_yaml(marketplace / "apm.yml")
                 self.assertEqual(emitted["name"], name)
 

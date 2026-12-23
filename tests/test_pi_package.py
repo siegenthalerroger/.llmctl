@@ -23,8 +23,8 @@ from typing import Any
 
 from llmctl.bundle import always_on
 from llmctl.core.errors import LayoutError
-from llmctl.harness import pi as pi_package
-from llmctl.pack import marketplace as marketplace_tree
+from llmctl.harness import pi as harness_pi
+from llmctl.pack import marketplace as pack_marketplace_tree
 
 from .support import ROOT, write
 
@@ -117,7 +117,7 @@ class GoldenTest(unittest.TestCase):
         make_bundle(self.marketplace / "plugins", name="llmctl-empty")
         self.logged: list[str] = []
         bundles = [BUNDLE, "llmctl-empty"]
-        self.paths = pi_package.write_pi_extensions(
+        self.paths = harness_pi.write_pi_extensions(
             self.marketplace,
             bundles,
             instructions={
@@ -125,7 +125,7 @@ class GoldenTest(unittest.TestCase):
             },
             log=self.logged.append,
         )
-        pi_package.write_pi_package(
+        harness_pi.write_pi_package(
             self.marketplace,
             {"description": "Demo.", "license": "MIT"},
             name="demo-marketplace",
@@ -163,14 +163,14 @@ class GoldenTest(unittest.TestCase):
         self.assertIn("UserPromptExpansion hook `usage` left out: Claude only", joined)
 
     def test_a_repack_with_nothing_for_pi_removes_the_directory(self) -> None:
-        paths = pi_package.write_pi_extensions(
+        paths = harness_pi.write_pi_extensions(
             self.marketplace, ["llmctl-empty"], instructions={}, log=self.logged.append
         )
         self.assertEqual(paths, [])
-        self.assertFalse((self.marketplace / pi_package.EXTENSIONS_DIR).exists())
+        self.assertFalse((self.marketplace / harness_pi.EXTENSIONS_DIR).exists())
 
     def test_sync_keeps_the_extensions(self) -> None:
-        removed = marketplace_tree.sync(self.marketplace, {BUNDLE, "llmctl-empty"})
+        removed = pack_marketplace_tree.sync(self.marketplace, {BUNDLE, "llmctl-empty"})
         self.assertEqual(removed, [])
 
 
@@ -178,7 +178,7 @@ class HookTranslationTest(unittest.TestCase):
     """Which hooks reach Pi, and which stop the pack."""
 
     def translate(self, event: str, group: dict) -> dict:
-        hooks, _ = pi_package.pi_hooks({"hooks": {event: [group]}}, bundle="b", log=lambda _: None)
+        hooks, _ = harness_pi.pi_hooks({"hooks": {event: [group]}}, bundle="b", log=lambda _: None)
         return hooks
 
     def refused(self, event: str, group: dict, message: str) -> None:
@@ -228,11 +228,11 @@ class HookTranslationTest(unittest.TestCase):
         self.refused("PreToolUse", group, "onFailure")
 
     def test_a_hook_declared_not_for_pi_is_left_out_with_its_reason(self) -> None:
-        skip = {pi_package.SKIP_KEY: {"pi": "Pi has no Skill tool", "copilot": "later"}}
+        skip = {harness_pi.SKIP_KEY: {"pi": "Pi has no Skill tool", "copilot": "later"}}
         claude_only = {"type": "command", "command": "usage", "async": True, **skip}
         runs = {"type": "command", "command": "fmt"}
         logged: list[str] = []
-        hooks, skipped = pi_package.pi_hooks(
+        hooks, skipped = harness_pi.pi_hooks(
             {
                 "hooks": {
                     "PostToolUse": [{"matcher": "Skill", "hooks": [claude_only, runs]}],
@@ -264,13 +264,13 @@ class HookTranslationTest(unittest.TestCase):
 
     def test_a_declaration_for_another_harness_does_not_skip_pi(self) -> None:
         group = {
-            "hooks": [{"type": "command", "command": "x", pi_package.SKIP_KEY: {"codex": "no"}}]
+            "hooks": [{"type": "command", "command": "x", harness_pi.SKIP_KEY: {"codex": "no"}}]
         }
         self.refused("Stop", group, "no Pi event")
 
     def test_a_skip_without_a_reason_stops_the_pack(self) -> None:
         for declared in ({"pi": ""}, {"pi": True}, ["pi"]):
-            group = {"hooks": [{"type": "command", "command": "x", pi_package.SKIP_KEY: declared}]}
+            group = {"hooks": [{"type": "command", "command": "x", harness_pi.SKIP_KEY: declared}]}
             self.refused("PreToolUse", group, "map a harness to a reason")
 
 
@@ -278,11 +278,11 @@ class McpTranslationTest(unittest.TestCase):
     def test_a_command_value_pi_would_run_stops_the_pack(self) -> None:
         servers = {"s": {"type": "http", "url": "https://x", "headers": {"A": "!cat key"}}}
         with self.assertRaisesRegex(LayoutError, "run as a command"):
-            pi_package.pi_mcp_servers(servers, bundle="b", log=lambda _: None)
+            harness_pi.pi_mcp_servers(servers, bundle="b", log=lambda _: None)
 
     def test_secret_references_pass_through_for_pi_to_expand(self) -> None:
         servers = {"s": {"type": "http", "url": "https://x", "headers": {"A": "Bearer ${TOKEN}"}}}
-        registered, _, _ = pi_package.pi_mcp_servers(servers, bundle="b", log=lambda _: None)
+        registered, _, _ = harness_pi.pi_mcp_servers(servers, bundle="b", log=lambda _: None)
         self.assertEqual(registered["s"]["headers"], {"A": "Bearer ${TOKEN}"})
 
     def test_one_server_in_two_bundles_stops_the_pack(self) -> None:
@@ -291,17 +291,17 @@ class McpTranslationTest(unittest.TestCase):
             make_bundle(marketplace / "plugins", name="llmctl-a", servers={"my-docs": {"url": "u"}})
             make_bundle(marketplace / "plugins", name="llmctl-b", servers={"my_docs": {"url": "u"}})
             with self.assertRaisesRegex(LayoutError, "same server"):
-                pi_package.write_pi_extensions(
+                harness_pi.write_pi_extensions(
                     marketplace,
                     ["llmctl-a", "llmctl-b"],
                     instructions={},
                     log=lambda _: None,
                 )
-            self.assertFalse((marketplace / pi_package.EXTENSIONS_DIR).exists())
+            self.assertFalse((marketplace / harness_pi.EXTENSIONS_DIR).exists())
 
 
 # Empty where no Node can run the generated TypeScript; those tests skip.
-NODE: list[str] = pi_package.node_command() or []
+NODE: list[str] = harness_pi.node_command() or []
 
 
 @unittest.skipUnless(NODE, "needs Node 22.6 or later")
@@ -327,13 +327,13 @@ class BehaviourTest(unittest.TestCase):
             self.marketplace / "plugins", hooks=hooks or {}, instructions=instructions
         )
         self.bundle = bundle
-        pi_package.write_pi_extensions(
+        harness_pi.write_pi_extensions(
             self.marketplace,
             [bundle.name],
             instructions={bundle.name: always_on.always_on_text(bundle)},
             log=lambda _: None,
         )
-        return pi_package.drive_extension(
+        return harness_pi.drive_extension(
             NODE,
             self.marketplace / "pi/extensions/llmctl-demo.ts",
             {"cwd": str(self.cwd), "confirm": confirm, "aborted": aborted, "steps": steps},
@@ -640,13 +640,13 @@ class BaselineDeliveryTest(unittest.TestCase):
         self.bundle = pack_baseline_like_apm(self.marketplace / "plugins")
 
     def check(self) -> list[str]:
-        pi_package.write_pi_extensions(
+        harness_pi.write_pi_extensions(
             self.marketplace,
             [self.bundle.name],
             instructions={self.bundle.name: always_on.always_on_text(self.bundle)},
             log=lambda _: None,
         )
-        return pi_package.check_delivery(
+        return harness_pi.check_delivery(
             self.marketplace,
             "llmctl-baseline",
             expected=self.expected,

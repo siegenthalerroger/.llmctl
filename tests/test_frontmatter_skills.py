@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from llmctl import check_frontmatter as cf
+from llmctl import check_frontmatter
 
 PATH = "packages/p/.apm/skills/do-thing/SKILL.md"
 
@@ -16,7 +16,7 @@ def check(compatibility: str | None) -> list[str]:
         + extra
         + "---\n\nBody.\n"
     )
-    return cf.validate(PATH, "skill", text)[0]
+    return check_frontmatter.validate(PATH, "skill", text)[0]
 
 
 class CompatibilityTest(unittest.TestCase):
@@ -40,4 +40,4 @@ class CompatibilityTest(unittest.TestCase):
             f'compatibility: "{"x" * 501}"\n---\n\nBody.\n'
         )
         path = "packages/p/.apm/instructions/x.instructions.md"
-        self.assertEqual(cf.validate(path, "instruction", text)[0], [])
+        self.assertEqual(check_frontmatter.validate(path, "instruction", text)[0], [])

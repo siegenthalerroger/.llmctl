@@ -8,13 +8,15 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from llmctl import check_updates as cu
-from llmctl.core import provenance as prov
+from llmctl import check_updates
+from llmctl.core import provenance as core_provenance
 
 from .support import ROOT, SKILLS, FakeGitHub, block, commit_all, frontmatter, write
 
 GH = "https://github.com/example/up/blob/main/a.md"
-OPTIONS = cu.Options(change_details=False, max_change_commits=5, allow_no_local_commit=False)
+OPTIONS = check_updates.Options(
+    change_details=False, max_change_commits=5, allow_no_local_commit=False
+)
 
 
 class DiscoveryTest(unittest.TestCase):
@@ -32,8 +34,8 @@ class DiscoveryTest(unittest.TestCase):
         write(root, "README.md", frontmatter(block("adaptedFrom", f"{GH}6")))
 
         found = {
-            kind: {(r["file"], r["source"]): r for r in cu.tracked_entries(root, kind)}
-            for kind in prov.PROVENANCE_KEYS
+            kind: {(r["file"], r["source"]): r for r in check_updates.tracked_entries(root, kind)}
+            for kind in core_provenance.PROVENANCE_KEYS
         }
         self.assertEqual(
             set(found["authoritativeSpec"]),
@@ -51,16 +53,18 @@ class DiscoveryTest(unittest.TestCase):
         # near-verbatim copy of a specification from drift review.
         declared = {
             Path(p).relative_to(ROOT).as_posix()
-            for p in prov.iter_files(ROOT)
-            if prov.parse(p).entries
+            for p in core_provenance.iter_files(ROOT)
+            if core_provenance.parse(p).entries
         }
         audited = {
-            r["file"] for kind in prov.PROVENANCE_KEYS for r in cu.tracked_entries(ROOT, kind)
+            r["file"]
+            for kind in core_provenance.PROVENANCE_KEYS
+            for r in check_updates.tracked_entries(ROOT, kind)
         }
         self.assertEqual(declared - audited, set())
 
 
-def item(kind: str, took: str = "") -> cu.Item:
+def item(kind: str, took: str = "") -> check_updates.Item:
     return {
         "file": f"{SKILLS}/references/r.md",
         "kind": kind,
@@ -82,7 +86,9 @@ class RecommendationTest(unittest.TestCase):
 
     def test_binding_source_is_assessed_in_full_whatever_took_says(self) -> None:
         for took in ("", "The limits table.", "The general approach."):
-            row = cu.audit_spec(item("authoritativeSpec", took), self.root, self.client, OPTIONS)
+            row = check_updates.audit_spec(
+                item("authoritativeSpec", took), self.root, self.client, OPTIONS
+            )
             self.assertEqual(row["status"], "update_available")
             self.assertEqual(row["recommendation"], "assess_all_normative_content", took)
 
@@ -95,14 +101,14 @@ class RecommendationTest(unittest.TestCase):
             **item("authoritativeSpec", "The limits table."),
             "source": "https://example.com/spec",
         }
-        with mock.patch.object(cu, "probe", return_value=page):
-            result = cu.audit_spec(row, self.root, self.client, OPTIONS)
+        with mock.patch.object(check_updates, "probe", return_value=page):
+            result = check_updates.audit_spec(row, self.root, self.client, OPTIONS)
         self.assertEqual(result["status"], "update_available")
         self.assertEqual(result["recommendation"], "assess_all_normative_content")
 
     def test_adapted_source_is_still_merged_and_took_does_not_change_the_row(self) -> None:
-        plain = cu.audit_adapted(item("adaptedFrom"), self.root, self.client, OPTIONS)
-        scoped = cu.audit_adapted(
+        plain = check_updates.audit_adapted(item("adaptedFrom"), self.root, self.client, OPTIONS)
+        scoped = check_updates.audit_adapted(
             item("adaptedFrom", "The tiers."), self.root, self.client, OPTIONS
         )
         for row in (plain, scoped):
@@ -111,10 +117,10 @@ class RecommendationTest(unittest.TestCase):
 
     def test_bootstrap_keeps_the_same_split(self) -> None:
         never_committed = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        options = cu.Options(False, 5, allow_no_local_commit=True)
+        options = check_updates.Options(False, 5, allow_no_local_commit=True)
         for kind, expected in (
             ("authoritativeSpec", "bootstrap_assess_all_normative_content"),
             ("adaptedFrom", "bootstrap_review_and_merge_from_upstream"),
         ):
-            row = cu.audit_adapted(item(kind), never_committed, self.client, options)
+            row = check_updates.audit_adapted(item(kind), never_committed, self.client, options)
             self.assertEqual(row["recommendation"], expected)

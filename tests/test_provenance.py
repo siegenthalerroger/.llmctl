@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from llmctl import check_frontmatter, check_licenses
-from llmctl.core import provenance as prov
+from llmctl.core import provenance as core_provenance
 from llmctl.core.markdown_frontmatter import frontmatter_block
 
 from .support import SKILLS, block, frontmatter, nest, write
@@ -24,10 +24,12 @@ class ProvenanceTest(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
-    def record(self, body: str, **kwargs: str) -> prov.Record:
-        return prov.parse(write(self.root, f"{SKILLS}/SKILL.md", frontmatter(body, **kwargs)))
+    def record(self, body: str, **kwargs: str) -> core_provenance.Record:
+        return core_provenance.parse(
+            write(self.root, f"{SKILLS}/SKILL.md", frontmatter(body, **kwargs))
+        )
 
-    def entries(self, body: str) -> list[prov.Entry]:
+    def entries(self, body: str) -> list[core_provenance.Entry]:
         return list(self.record(body).entries)
 
     def test_fidelity_defaults_depend_on_the_key(self) -> None:
@@ -36,9 +38,9 @@ class ProvenanceTest(unittest.TestCase):
         adapted = self.entries(block("adaptedFrom", URL))
         cited = self.entries(block("authoritativeSpec", URL))
         unstated = self.entries(block("authoritativeSpec", {"url": URL, "license": "MIT"}))
-        self.assertEqual(prov.effective_fidelity(adapted[0]), "largely-derived")
-        self.assertEqual(prov.effective_fidelity(cited[0]), "inspiration-only")
-        self.assertEqual(prov.effective_fidelity(unstated[0]), "inspiration-only")
+        self.assertEqual(core_provenance.effective_fidelity(adapted[0]), "largely-derived")
+        self.assertEqual(core_provenance.effective_fidelity(cited[0]), "inspiration-only")
+        self.assertEqual(core_provenance.effective_fidelity(unstated[0]), "inspiration-only")
 
     def test_a_block_that_tracks_nothing_is_reported_not_dropped(self) -> None:
         for body, problem in (
@@ -46,7 +48,7 @@ class ProvenanceTest(unittest.TestCase):
             ("    authoritativeSpec: []", "yields no entries"),
         ):
             path = write(self.root, f"{SKILLS}/SKILL.md", frontmatter(body))
-            record = prov.parse(path)
+            record = core_provenance.parse(path)
             self.assertEqual(record.entries, (), body)
             self.assertTrue(any(problem in message for message in record.malformed), body)
             self.assertTrue(all(m.endswith((BLOCK, ENTRY)) for m in record.malformed), body)
@@ -123,7 +125,7 @@ class ProvenanceTest(unittest.TestCase):
             # it resembles.
             self.assertEqual([e.kind for e in record.entries], ["adaptedFrom"], key)
             self.assertEqual(len(record.malformed), 1, record.malformed)
-            for name in (key, *prov.PROVENANCE_KEYS):
+            for name in (key, *core_provenance.PROVENANCE_KEYS):
                 self.assertIn(name, record.malformed[0], key)
             self.assertTrue(record.malformed[0].endswith(BLOCK), record.malformed[0])
 
@@ -132,7 +134,9 @@ class ProvenanceTest(unittest.TestCase):
         # read as the one it resembles, so it cannot satisfy a licence requirement.
         for field, value in (("licence", "MIT"), ("fidelty", "partly-derived"), ("Took", "x")):
             record = self.record(block("adaptedFrom", {"url": URL, field: value}))
-            self.assertEqual(record.entries, (prov.Entry(URL, "object", "adaptedFrom"),), field)
+            self.assertEqual(
+                record.entries, (core_provenance.Entry(URL, "object", "adaptedFrom"),), field
+            )
             self.assertEqual(len(record.malformed), 1, record.malformed)
             for name in (field, *FIELDS):
                 self.assertIn(f"`{name}`", record.malformed[0], field)
@@ -162,11 +166,15 @@ class ProvenanceTest(unittest.TestCase):
             ("License: MIT", "", "License"),
         ):
             record = self.record(body, under=under)
-            self.assertEqual((record.declared, record.effective), (None, prov.DEFAULT_CONTENT))
+            self.assertEqual(
+                (record.declared, record.effective), (None, core_provenance.DEFAULT_CONTENT)
+            )
             self.assertEqual(len(record.malformed), 1, record.malformed)
             self.assertIn(f"`{key}`", record.malformed[0], key)
             self.assertIn("top-level `license`", record.malformed[0], key)
-            self.assertTrue(record.malformed[0].endswith(f"`{prov.DEFAULT_CONTENT}`"), key)
+            self.assertTrue(
+                record.malformed[0].endswith(f"`{core_provenance.DEFAULT_CONTENT}`"), key
+            )
         # Beside a declared licence, the message names the licence the file actually has.
         record = self.record("licence: Apache-2.0", under="metadata", license_="MIT")
         self.assertEqual(record.effective, "MIT")
@@ -218,7 +226,7 @@ class FrontmatterShapeTest(unittest.TestCase):
         for name, text, phrase in FENCE_SHAPES:
             with self.subTest(name):
                 self.assertReported(text, phrase)
-                self.assertEqual(prov.parse(self.root / TEXT).entries, ())
+                self.assertEqual(core_provenance.parse(self.root / TEXT).entries, ())
 
     def test_the_frontmatter_fence_is_one_rule_for_both_readers(self) -> None:
         self.assertEqual(check_frontmatter.extract(CLEAN), frontmatter_block(CLEAN).block)
@@ -244,7 +252,7 @@ class FrontmatterShapeTest(unittest.TestCase):
             "---\n\n# Body\n"
         )
         self.assertReported(text, "`metadata` is set again at line 7")
-        record = prov.parse(write(self.root, TEXT, text))
+        record = core_provenance.parse(write(self.root, TEXT, text))
         self.assertEqual([entry.kind for entry in record.entries], ["authoritativeSpec"])
 
     def test_a_duplicate_provenance_key_is_reported(self) -> None:
@@ -295,4 +303,6 @@ class FrontmatterShapeTest(unittest.TestCase):
             rel = f"{SKILLS}/references/r.{suffix}"
             with self.subTest(suffix):
                 self.assertReported("\ufeff" + CLEAN, "byte order mark", rel)
-                self.assertEqual(prov.default_license_for(rel), prov.DEFAULT_CONTENT)
+                self.assertEqual(
+                    core_provenance.default_license_for(rel), core_provenance.DEFAULT_CONTENT
+                )

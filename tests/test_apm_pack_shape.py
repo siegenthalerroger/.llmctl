@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl.bundle import shape as apm_pack_shape
+from llmctl.bundle import shape as bundle_shape
 
 from .support import write
 from .test_pack_golden import CANNED_BUNDLE
@@ -20,7 +20,7 @@ class ShapeTest(unittest.TestCase):
             write(self.bundle, rel, text)
 
     def test_the_canned_bundle_has_the_shape(self) -> None:
-        self.assertEqual(apm_pack_shape.problems(self.bundle), [])
+        self.assertEqual(bundle_shape.problems(self.bundle), [])
 
     def test_optional_root_entries_are_accepted(self) -> None:
         write(self.bundle, ".mcp.json", "{}")
@@ -28,12 +28,12 @@ class ShapeTest(unittest.TestCase):
         write(self.bundle, "hooks.json", "{}")
         write(self.bundle, "hooks/scripts/x.py")
         write(self.bundle, "commands/go.md")
-        self.assertEqual(apm_pack_shape.problems(self.bundle), [])
+        self.assertEqual(bundle_shape.problems(self.bundle), [])
 
     def test_a_manifest_moved_off_the_root_is_reported(self) -> None:
         (self.bundle / "plugin.json").rename(self.bundle / "manifest.json")
         self.assertEqual(
-            apm_pack_shape.problems(self.bundle),
+            bundle_shape.problems(self.bundle),
             ["no plugin.json at the bundle root", "unexpected manifest.json at the bundle root"],
         )
 
@@ -41,7 +41,7 @@ class ShapeTest(unittest.TestCase):
         write(self.bundle, "agents/sub/helper.agent.md")
         write(self.bundle, "skills/empty/README.md")
         self.assertEqual(
-            apm_pack_shape.problems(self.bundle),
+            bundle_shape.problems(self.bundle),
             ["agents/sub is not a *.agent.md file", "skills/empty has no SKILL.md"],
         )
 
@@ -50,7 +50,7 @@ class ShapeTest(unittest.TestCase):
         lock = CANNED_BUNDLE["apm.lock.yaml"].replace("  target: claude\n", "  targets: claude\n")
         write(self.bundle, "apm.lock.yaml", lock.replace("apm_version:", "apm_release:"))
         self.assertEqual(
-            apm_pack_shape.problems(self.bundle),
+            bundle_shape.problems(self.bundle),
             [
                 "plugin.json lacks description, license",
                 "apm.lock.yaml lacks apm_version",
@@ -63,4 +63,4 @@ class ShapeTest(unittest.TestCase):
     def test_extra_plugin_keys_from_apm_yml_are_accepted(self) -> None:
         manifest = json.loads(CANNED_BUNDLE["plugin.json"]) | {"author": {"name": "a"}}
         write(self.bundle, "plugin.json", json.dumps(manifest))
-        self.assertEqual(apm_pack_shape.problems(self.bundle), [])
+        self.assertEqual(bundle_shape.problems(self.bundle), [])

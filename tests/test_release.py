@@ -26,8 +26,9 @@ from unittest import mock
 
 from llmctl import pack_marketplace, release
 from llmctl.bundle import plan as bundle_plan
-from llmctl.core import git, workspace
-from llmctl.core import github as githublib
+from llmctl.core import git as core_git
+from llmctl.core import github as core_github
+from llmctl.core import workspace
 from llmctl.core.errors import WorkspaceError
 from llmctl.releases import plan as release_plan
 
@@ -122,7 +123,7 @@ class FakeGitHub:
     def create_release(self, owner: str, repo: str, **fields: str) -> dict:
         status = self.fail.get(fields["tag"])
         if status:
-            raise githublib.ApiError(f"GitHub API returned {status}", status)
+            raise core_github.ApiError(f"GitHub API returned {status}", status)
         self.created.append(fields)
         self.pages[fields["tag"]] = fields
         return {"html_url": f"https://github.com/{owner}/{repo}/releases/tag/{fields['tag']}"}
@@ -150,7 +151,7 @@ class ReleaseCase(unittest.TestCase):
         for patcher in (
             mock.patch.dict(os.environ, env),
             # The origins are paths on disk, which name no GitHub repository.
-            mock.patch.object(git, "remote_slug", return_value=("o", "r")),
+            mock.patch.object(core_git, "remote_slug", return_value=("o", "r")),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -169,7 +170,7 @@ class ReleaseCase(unittest.TestCase):
         out = io.StringIO()
         with (
             contextlib.redirect_stdout(out),
-            mock.patch.object(githublib, "GitHub", return_value=client),
+            mock.patch.object(core_github, "GitHub", return_value=client),
         ):
             release.release(
                 self.ws,
@@ -243,7 +244,7 @@ class PlanAndTagTest(ReleaseCase):
         self.release(dry_run=True)
         self.pack.assert_not_called()
         self.assertEqual(Fleet.tags(self.ws), set())
-        self.assertEqual(git.dirty(self.market), [])
+        self.assertEqual(core_git.dirty(self.market), [])
 
 
 class RefusalTest(ReleaseCase):
@@ -421,7 +422,7 @@ class HealingTest(ReleaseCase):
         printed = self.release(dry_run=True)
         self.assertIn("[dry-run] would finish", printed)
         self.assertEqual(self.published(), before)
-        self.assertEqual(git.dirty(self.market), [])
+        self.assertEqual(core_git.dirty(self.market), [])
 
     def test_a_missing_release_page_is_created_by_the_next_run(self) -> None:
         tag = f"a@{this_month(1)}"
@@ -475,13 +476,13 @@ class EnsureReleasesTest(ReleaseCase):
         self.assertEqual(client.created, [])
 
     def test_a_403_is_reported_and_the_run_carries_on(self) -> None:
-        client = FakeGitHub(fail={self.a: githublib.FORBIDDEN})
+        client = FakeGitHub(fail={self.a: core_github.FORBIDDEN})
         self.ensure(client)
         self.assertEqual([page["tag"] for page in client.created], [self.b])
         self.assertTrue(any("not permitted" in line and self.a in line for line in self.log))
 
     def test_any_other_status_fails_after_every_package_was_tried(self) -> None:
-        client = FakeGitHub(fail={self.a: 422, self.b: githublib.FORBIDDEN})
+        client = FakeGitHub(fail={self.a: 422, self.b: core_github.FORBIDDEN})
         with self.assertRaisesRegex(WorkspaceError, "1 release page") as caught:
             self.ensure(client)
         self.assertIn(self.a, str(caught.exception))

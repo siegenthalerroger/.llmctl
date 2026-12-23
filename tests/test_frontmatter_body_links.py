@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl import check_frontmatter as cf
+from llmctl import check_frontmatter
 
 FRONTMATTER = '---\ndescription: "Does the thing. Use when asked."\n---\n\n'
 
@@ -30,7 +30,7 @@ class BodyLinkRulesTest(unittest.TestCase):
         self.prompt = self.root / "packages/p/.apm/prompts/do-thing.prompt.md"
 
     def errors(self, body: str, path: Path | None = None) -> list[str]:
-        return cf.body_link_rules(path or self.prompt, FRONTMATTER + body)
+        return check_frontmatter.body_link_rules(path or self.prompt, FRONTMATTER + body)
 
     def test_links_into_a_package_pass(self) -> None:
         body = (
@@ -67,7 +67,7 @@ class BodyLinkRulesTest(unittest.TestCase):
 
     def test_frontmatter_is_not_body(self) -> None:
         text = '---\ndescription: "See [x](../../../../apm.yml)."\n---\n\nBody.\n'
-        self.assertEqual(cf.body_link_rules(self.prompt, text), [])
+        self.assertEqual(check_frontmatter.body_link_rules(self.prompt, text), [])
 
     def test_the_root_package_may_link_its_own_apm_and_the_packages(self) -> None:
         agent = self.root / ".apm/agents/a.agent.md"
@@ -82,8 +82,8 @@ class BodyLinkRulesTest(unittest.TestCase):
 
     def test_validate_applies_it_to_prompts_and_agents_only(self) -> None:
         text = FRONTMATTER + "See [c](../../../../CONTRIBUTING.md).\n"
-        errors, _ = cf.validate(self.prompt, "prompt", text)
+        errors, _ = check_frontmatter.validate(self.prompt, "prompt", text)
         self.assertTrue(any("CONTRIBUTING.md" in e for e in errors), errors)
         skill = self.root / "packages/p/.apm/skills/s/SKILL.md"
-        errors, _ = cf.validate(skill, "skill", "---\nname: s\n" + text[4:])
+        errors, _ = check_frontmatter.validate(skill, "skill", "---\nname: s\n" + text[4:])
         self.assertFalse(any("body link" in e for e in errors), errors)

@@ -23,7 +23,7 @@ from llmctl.bundle.manifest import packed_version
 from llmctl.core import workspace
 from llmctl.core.errors import PackError, WorkspaceError
 from llmctl.pack import install as pack_install
-from llmctl.pack import marketplace as marketplace_tree
+from llmctl.pack import marketplace as pack_marketplace_tree
 
 from .support import write
 from .test_pack_golden import make_workspace
@@ -185,18 +185,20 @@ class PackPlanTest(unittest.TestCase):
 
 class ReadmePluginTableTest(unittest.TestCase):
     def test_a_table_matching_the_catalogue_passes(self) -> None:
-        marketplace_tree.check_readme_plugin_table(README, ["llmctl-a", "llmctl-b"])
+        pack_marketplace_tree.check_readme_plugin_table(README, ["llmctl-a", "llmctl-b"])
 
     def test_a_package_missing_from_the_table_fails(self) -> None:
         with self.assertRaisesRegex(PackError, "missing llmctl-c"):
-            marketplace_tree.check_readme_plugin_table(README, ["llmctl-a", "llmctl-b", "llmctl-c"])
+            pack_marketplace_tree.check_readme_plugin_table(
+                README, ["llmctl-a", "llmctl-b", "llmctl-c"]
+            )
 
     def test_a_row_for_no_package_fails(self) -> None:
         with self.assertRaisesRegex(PackError, "not in the catalogue: llmctl-b"):
-            marketplace_tree.check_readme_plugin_table(README, ["llmctl-a"])
+            pack_marketplace_tree.check_readme_plugin_table(README, ["llmctl-a"])
 
     def test_a_readme_without_the_section_is_not_checked(self) -> None:
-        marketplace_tree.check_readme_plugin_table("# Marketplace\n", ["llmctl-a"])
+        pack_marketplace_tree.check_readme_plugin_table("# Marketplace\n", ["llmctl-a"])
 
 
 def package(manifest: dict[str, str]) -> workspace.Package:
@@ -205,7 +207,7 @@ def package(manifest: dict[str, str]) -> workspace.Package:
 
 class CatalogueEntriesTest(unittest.TestCase):
     def test_each_entry_is_the_name_description_and_category_of_its_manifest(self) -> None:
-        entries = marketplace_tree.catalogue_entries(
+        entries = pack_marketplace_tree.catalogue_entries(
             [
                 package(
                     {
@@ -223,7 +225,7 @@ class CatalogueEntriesTest(unittest.TestCase):
 
     def test_a_manifest_missing_entry_keys_names_every_one_of_them(self) -> None:
         with self.assertRaises(PackError) as raised:
-            marketplace_tree.catalogue_entries([package({"name": "p"})])
+            pack_marketplace_tree.catalogue_entries([package({"name": "p"})])
         self.assertIn("packages/p/apm.yml is missing", str(raised.exception))
         self.assertIn("`description`", str(raised.exception))
         self.assertIn("`category`", str(raised.exception))
@@ -241,13 +243,13 @@ class CopyMarketplaceFilesTest(unittest.TestCase):
         write(self.marketplace, "LICENSES/STALE.txt", "stale")
 
     def test_each_marketplace_file_lands_under_its_published_name(self) -> None:
-        marketplace_tree.copy_marketplace_files(self.ws, self.marketplace)
+        pack_marketplace_tree.copy_marketplace_files(self.ws, self.marketplace)
         self.assertEqual((self.marketplace / "README.md").read_text(encoding="utf-8"), "readme")
         self.assertEqual((self.marketplace / "LICENSE").read_text(encoding="utf-8"), "license")
         self.assertEqual((self.marketplace / ".gitignore").read_text(encoding="utf-8"), "ignore")
 
     def test_the_licences_directory_is_replaced_not_merged(self) -> None:
-        marketplace_tree.copy_marketplace_files(self.ws, self.marketplace)
+        pack_marketplace_tree.copy_marketplace_files(self.ws, self.marketplace)
         self.assertEqual(
             sorted(p.name for p in (self.marketplace / "LICENSES").iterdir()), ["MIT.txt"]
         )
@@ -255,7 +257,7 @@ class CopyMarketplaceFilesTest(unittest.TestCase):
     def test_a_missing_marketplace_source_is_refused(self) -> None:
         (self.ws / "LICENSE.marketplace").unlink()
         with self.assertRaisesRegex(PackError, "no LICENSE.marketplace in"):
-            marketplace_tree.copy_marketplace_files(self.ws, self.marketplace)
+            pack_marketplace_tree.copy_marketplace_files(self.ws, self.marketplace)
 
 
 REPACK_VERSIONS = {"a": "1", "b": "2"}

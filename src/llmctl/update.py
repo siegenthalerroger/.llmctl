@@ -26,7 +26,7 @@ from ruamel.yaml import YAML
 
 from . import gen_notices
 from .core import cli_options, pins, proc, workspace, yaml_io
-from .core import github as githublib
+from .core import github as core_github
 from .core.cli_options import Log
 from .core.errors import LlmctlError, WorkspaceError
 from .core.git import git
@@ -285,7 +285,7 @@ def identity_findings(requested: str, repository: dict, pinned_at: str) -> list[
         findings.append(
             "creation-date check unavailable: the old pin's commit date could not be read."
         )
-    elif created and githublib.parse_date(created) > githublib.parse_date(pinned_at):
+    elif created and core_github.parse_date(created) > core_github.parse_date(pinned_at):
         findings.append(
             f"{shown} was created {created[:10]}, after the pinned commit ({pinned_at[:10]}): "
             "its history is older than the repository. Establish whether it was re-created, "
@@ -295,7 +295,7 @@ def identity_findings(requested: str, repository: dict, pinned_at: str) -> list[
 
 
 def pinned_commit_date(
-    client: githublib.GitHub, owner: str, repo: str, sha: str, compared: dict | None
+    client: core_github.GitHub, owner: str, repo: str, sha: str, compared: dict | None
 ) -> str:
     """The old pin's commit date: from the compare payload, else from the commit itself."""
     base = (compared or {}).get("base_commit") or {}
@@ -304,13 +304,13 @@ def pinned_commit_date(
         return date
     try:
         commit = client.get(f"/repos/{owner}/{repo}/commits/{sha}", ok_404=True, missing=(404, 422))
-    except githublib.ApiError:
+    except core_github.ApiError:
         return ""
     return str((((commit or {}).get("commit") or {}).get("committer") or {}).get("date") or "")
 
 
 def show_identity(
-    client: githublib.GitHub,
+    client: core_github.GitHub,
     owner: str,
     repo: str,
     before: str,
@@ -325,7 +325,7 @@ def show_identity(
     """
     try:
         repository = client.repository(owner, repo)
-    except githublib.ApiError as exc:
+    except core_github.ApiError as exc:
         log(f"    could not read the repository's identity: {exc}")
         return
     pinned_at = pinned_commit_date(client, owner, repo, before, compared)
@@ -334,7 +334,7 @@ def show_identity(
 
 
 def show_diff(
-    client: githublib.GitHub | None, move: Moved, max_files: int, log: Log = print
+    client: core_github.GitHub | None, move: Moved, max_files: int, log: Log = print
 ) -> None:
     """The upstream's own diff for one moved pin, filtered to what we consume."""
     owner, _, repo = move.key[0].partition("/")
@@ -348,7 +348,7 @@ def show_diff(
         return
     try:
         payload = client.compare(owner, repo, move.before, move.after)
-    except githublib.ApiError as exc:
+    except core_github.ApiError as exc:
         show_identity(client, owner, repo, move.before, None, log)
         log(f"    could not compare: {exc}")
         return
@@ -387,7 +387,7 @@ def show_diff(
         log(f"\n    ... and {len(files) - max_files} more file(s); raise --max-files to see them")
 
 
-def check_licences(ws: Path, client: githublib.GitHub | None, log: Log = print) -> None:
+def check_licences(ws: Path, client: core_github.GitHub | None, log: Log = print) -> None:
     """Has any upstream relicensed since its terms were recorded?
 
     Part of updating rather than of the gates: the licences gate checks that the
@@ -450,9 +450,9 @@ def update_packages(
     return moved, problems
 
 
-def github_client(token_option: str) -> githublib.GitHub | None:
-    token = githublib.token(token_option)
-    return githublib.GitHub(token) if token else None
+def github_client(token_option: str) -> core_github.GitHub | None:
+    token = core_github.token(token_option)
+    return core_github.GitHub(token) if token else None
 
 
 def print_dry_run(packages: Sequence[Package]) -> None:
@@ -460,7 +460,7 @@ def print_dry_run(packages: Sequence[Package]) -> None:
     print("\n[dry-run] nothing written")
 
 
-def report_moves(client: githublib.GitHub | None, moved: Sequence[Moved], max_files: int) -> None:
+def report_moves(client: core_github.GitHub | None, moved: Sequence[Moved], max_files: int) -> None:
     """Show each moved pin's upstream diff, then what moved and how to commit or reject it."""
     for move in moved:
         show_diff(client, move, max_files)
@@ -477,7 +477,7 @@ def report_moves(client: githublib.GitHub | None, moved: Sequence[Moved], max_fi
 
 
 def report_outcome(
-    client: githublib.GitHub | None,
+    client: core_github.GitHub | None,
     moved: Sequence[Moved],
     problems: list[str],
     max_files: int,

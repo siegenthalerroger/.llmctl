@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import unittest
 
-from llmctl import check_frontmatter as cf
+from llmctl import check_frontmatter
 
 PATH = "packages/p/.apm/prompts/do-thing.prompt.md"
 
 
 def check(frontmatter: str) -> tuple[list[str], list[str]]:
-    return cf.validate(PATH, "prompt", "---\n" + frontmatter + "---\n\nBody.\n")
+    return check_frontmatter.validate(PATH, "prompt", "---\n" + frontmatter + "---\n\nBody.\n")
 
 
 class PromptRulesTest(unittest.TestCase):
@@ -41,7 +41,7 @@ class PromptRulesTest(unittest.TestCase):
 
     def test_the_other_kinds_still_need_a_name(self) -> None:
         text = '---\ndescription: "Does the thing. Use when asked."\n---\n\nBody.\n'
-        errors, _ = cf.validate(
+        errors, _ = check_frontmatter.validate(
             "packages/p/.apm/instructions/x.instructions.md", "instruction", text
         )
         self.assertIn("frontmatter is missing a non-empty `name`", errors)

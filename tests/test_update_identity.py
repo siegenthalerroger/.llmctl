@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 
 from llmctl import update
-from llmctl.core import github as githublib
+from llmctl.core import github as core_github
 
 PINNED_AT = "2026-06-01T10:00:00Z"
 
@@ -41,7 +41,7 @@ class Client:
 
     def compare(self, *_args: str) -> dict:
         if self.compare_payload is None:
-            raise githublib.ApiError("GitHub API returned 404 for compare", 404)
+            raise core_github.ApiError("GitHub API returned 404 for compare", 404)
         return self.compare_payload
 
 

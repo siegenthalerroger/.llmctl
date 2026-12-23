@@ -20,7 +20,7 @@ from llmctl.core import workspace, yaml_io
 from llmctl.core.errors import PackError
 from llmctl.core.workspace import Catalogue
 from llmctl.harness import names as harness_names
-from llmctl.harness import pi as pi_package
+from llmctl.harness import pi as harness_pi
 
 from . import catalog
 
@@ -60,7 +60,7 @@ TOP_LEVEL = frozenset(
         harness_names.CODEX_ROLES_DIR.parts[0],
         PLUGINS_DIR,
     }
-    | pi_package.ROOT_ENTRIES
+    | harness_pi.ROOT_ENTRIES
 )
 
 # Authored in the workspace, copied verbatim. apm.yml is emitted, not copied.

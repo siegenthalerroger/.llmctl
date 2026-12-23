@@ -22,9 +22,9 @@ from llmctl.harness import lsp as harness_lsp
 from llmctl.harness import manifests as harness_manifests
 from llmctl.harness import mcp as harness_mcp
 from llmctl.harness import names as harness_names
-from llmctl.harness import pi as pi_package
+from llmctl.harness import pi as harness_pi
 from llmctl.harness import prompts as harness_prompts
-from llmctl.pack import marketplace as marketplace_tree
+from llmctl.pack import marketplace as pack_marketplace_tree
 
 from .support import write
 
@@ -706,8 +706,8 @@ class PiPackageTest(unittest.TestCase):
 
     def test_agents_from_every_bundle_land_in_one_directory(self) -> None:
         bundles = ["llmctl-demo", "llmctl-other"]
-        pi_package.write_pi_agents(self.marketplace, bundles, log=self.logged.append)
-        agents_dir = self.marketplace / pi_package.AGENTS_DIR
+        harness_pi.write_pi_agents(self.marketplace, bundles, log=self.logged.append)
+        agents_dir = self.marketplace / harness_pi.AGENTS_DIR
         self.assertEqual(
             sorted(path.name for path in agents_dir.iterdir()), ["explore.md", "reviewer.md"]
         )
@@ -719,7 +719,7 @@ class PiPackageTest(unittest.TestCase):
         other = self.marketplace / "plugins" / "llmctl-other"
         write(other, "agents/explore.agent.md", AGENT)
         with self.assertRaises(LayoutError) as caught:
-            pi_package.write_pi_agents(
+            harness_pi.write_pi_agents(
                 self.marketplace,
                 ["llmctl-demo", "llmctl-other"],
                 log=self.logged.append,
@@ -729,12 +729,12 @@ class PiPackageTest(unittest.TestCase):
             str(caught.exception),
         )
         # Checked before writing: no copy was written, so none was logged.
-        self.assertFalse((self.marketplace / pi_package.AGENTS_DIR).exists())
+        self.assertFalse((self.marketplace / harness_pi.AGENTS_DIR).exists())
         self.assertEqual(self.logged, [])
 
     def test_package_json_points_pi_at_the_bundles(self) -> None:
         catalogue = {"name": "ignored", "version": "0.1.0", "marketplace": {}}
-        pi_package.write_pi_package(
+        harness_pi.write_pi_package(
             self.marketplace,
             catalogue,
             name="demo-marketplace",
@@ -756,7 +756,7 @@ class PiPackageTest(unittest.TestCase):
     def test_pi_takes_each_prompt_as_a_template_not_also_as_its_skill(self) -> None:
         out = bundle(self.marketplace / "plugins")
         harness_prompts.write_prompt_skills(out, log=lambda *_: None)
-        pi_package.write_pi_package(
+        harness_pi.write_pi_package(
             self.marketplace,
             {"marketplace": {}},
             name="demo-marketplace",
@@ -770,5 +770,5 @@ class PiPackageTest(unittest.TestCase):
     def test_sync_keeps_the_pi_package(self) -> None:
         write(self.marketplace, "package.json", "{}")
         write(self.marketplace, "pi/agents/x.md", "")
-        removed = marketplace_tree.sync(self.marketplace, {"llmctl-demo", "llmctl-other"})
+        removed = pack_marketplace_tree.sync(self.marketplace, {"llmctl-demo", "llmctl-other"})
         self.assertEqual(removed, [])

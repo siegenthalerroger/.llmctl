@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl.bundle import manifest as bundle
+from llmctl.bundle import manifest as bundle_manifest
 
 from .support import write
 
@@ -24,11 +24,11 @@ class BundleManifestTest(unittest.TestCase):
             ".claude-plugin/plugin.json",
             json.dumps({"name": "llmctl-demo", "version": "2026.12.1"}),
         )
-        self.assertEqual(bundle.packed_version(self.folder), "2026.12.1")
+        self.assertEqual(bundle_manifest.packed_version(self.folder), "2026.12.1")
 
     def test_a_manifest_without_a_version_has_no_version(self) -> None:
         write(self.folder, ".claude-plugin/plugin.json", json.dumps({"name": "llmctl-demo"}))
-        self.assertIsNone(bundle.packed_version(self.folder))
+        self.assertIsNone(bundle_manifest.packed_version(self.folder))
 
     def test_a_bundle_names_itself_by_its_manifest_not_its_folder(self) -> None:
         staging = self.folder.parent / "staging"
@@ -37,17 +37,17 @@ class BundleManifestTest(unittest.TestCase):
             ".claude-plugin/plugin.json",
             json.dumps({"name": "llmctl-demo", "version": "2026.12.1"}),
         )
-        self.assertEqual(bundle.bundle_identity(staging), ("llmctl-demo", "2026.12.1"))
+        self.assertEqual(bundle_manifest.bundle_identity(staging), ("llmctl-demo", "2026.12.1"))
 
     def test_a_manifest_written_then_read_comes_back_unchanged(self) -> None:
         manifest = {"name": "llmctl-demo", "version": "2026.12.1", "keywords": ["a", "b"]}
-        bundle.write_claude_manifest(self.folder, manifest)
-        self.assertEqual(bundle.read_claude_manifest(self.folder), manifest)
+        bundle_manifest.write_claude_manifest(self.folder, manifest)
+        self.assertEqual(bundle_manifest.read_claude_manifest(self.folder), manifest)
         self.assertTrue((self.folder / ".claude-plugin" / "plugin.json").is_file())
 
     def test_a_bundle_directory_is_named_under_the_marketplace_plugins_folder(self) -> None:
         marketplace = Path("/marketplace")
         self.assertEqual(
-            bundle.bundle_dir(marketplace, "llmctl-demo"),
+            bundle_manifest.bundle_dir(marketplace, "llmctl-demo"),
             marketplace / "plugins" / "llmctl-demo",
         )

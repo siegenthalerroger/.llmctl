@@ -22,7 +22,7 @@ Plugins spec section 8). What a bundle holds, who reads it and what writes it:
     │   └── hooks/hooks.json                                      write_copilot_hooks
     └── com.openai/agents/*.toml    Codex (not yet: #18988)       write_codex_agents
 
-The marketplace root is also the Pi package, which `pi_package` writes. What
+The marketplace root is also the Pi package, which `harness_pi` writes. What
 goes into each agent copy is `agent_render`'s; this module owns the files.
 """
 

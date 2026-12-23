@@ -19,18 +19,18 @@ import typer
 from . import check_frontmatter, check_licenses, check_links, gen_notices, pack_marketplace
 from .bundle import always_on
 from .bundle import budget as bundle_budget
-from .bundle import schema as agent_plugin_schema
+from .bundle import schema as bundle_schema
 from .bundle.manifest import PLUGINS_DIR, read_claude_manifest
 from .core import cli_options, proc, workspace
-from .core import commits as commitlib
+from .core import commits as core_commits
 from .core.errors import LlmctlError
 from .core.markdown_frontmatter import fence_whitespace_warnings
 from .core.pins import SHA_RE, diff_pins, locked_of, pins_of, read_lock
-from .gates import hook_files as check_hook_files
-from .gates import references as check_references
-from .gates import runner as gatelib
+from .gates import hook_files as gates_hook_files
+from .gates import references as gates_references
+from .gates import runner as gates_runner
 from .gates.runner import Context, Gate, Need, Outcome, fail, ok, skip
-from .harness import pi as pi_package
+from .harness import pi as harness_pi
 from .pack import run as pack_run
 from .releases import changelog
 
@@ -129,7 +129,7 @@ def gate_references(ctx: Context) -> Outcome:
     sure to be installed beside it; a name only another package carries must
     be declared or marked soft.
     """
-    report = check_references.check(ctx.repo)
+    report = gates_references.check(ctx.repo)
     if report.errors:
         shown = "; ".join("{}: {}".format(*pair) for pair in report.errors[:2])
         return fail(
@@ -141,7 +141,7 @@ def gate_references(ctx: Context) -> Outcome:
 
 def gate_hook_files(ctx: Context) -> Outcome:
     """Does the always-on hook name every instruction file the packer discovers?"""
-    errors = check_hook_files.check(ctx.repo)
+    errors = gates_hook_files.check(ctx.repo)
     if errors:
         shown = "; ".join("{}: {}".format(*pair) for pair in errors[:2])
         return fail(
@@ -164,7 +164,7 @@ def gate_links(ctx: Context) -> Outcome:
 
 
 def gate_commits(ctx: Context) -> Outcome:
-    checked, findings = commitlib.lint(ctx.repo, ctx.since, ctx.subject)
+    checked, findings = core_commits.lint(ctx.repo, ctx.since, ctx.subject)
     if findings:
         shown = "; ".join(f"{f.sha[:7]} {f.subject[:50]}: {f.reason}" for f in findings[:3])
         return fail(
@@ -276,7 +276,7 @@ def _check_bundles(marketplace: Path, package_count: int) -> _Checked:
     bad = [
         f"{bundle.name}: Agent Plugins {problem}"
         for bundle in bundles
-        for problem in agent_plugin_schema.bundle_problems(bundle)
+        for problem in bundle_schema.bundle_problems(bundle)
     ]
     if shutil.which("claude"):
         for bundle in bundles:
@@ -297,14 +297,14 @@ def _check_bundles(marketplace: Path, package_count: int) -> _Checked:
 
 
 def _check_pi_delivery(marketplace: Path, scratch: Path) -> _Checked:
-    if not (node := pi_package.node_command()):
+    if not (node := harness_pi.node_command()):
         return _Checked(note="no Node 22.6 or later; Pi delivery not checked")
     # What a Pi session gets from each plugin's generated extension, with
     # the plugin's real SessionStart hooks run: every always-on text once.
     problems = []
     for bundle in sorted((marketplace / PLUGINS_DIR).iterdir()):
         name = read_claude_manifest(bundle)["name"]
-        problems += pi_package.check_delivery(
+        problems += harness_pi.check_delivery(
             marketplace,
             name,
             expected=always_on.pi_delivery_expected(bundle),
@@ -451,7 +451,7 @@ def main(
 ) -> None:
     """Run every gate over one workspace. Exit 1 if any failed."""
     try:
-        runner = gatelib.Runner(GATES, only=only, skip_keys=skip_, json_out=json_out)
+        runner = gates_runner.Runner(GATES, only=only, skip_keys=skip_, json_out=json_out)
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from None
     ctx = Context(
