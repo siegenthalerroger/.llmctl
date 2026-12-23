@@ -58,9 +58,16 @@ class Upstream:
             if self.exists:
                 return httpx.Response(200, json={"type": "file"})
             return httpx.Response(404, json={"message": "Not Found"})
-        shas = self.history[request.url.params.get("sha", "main")]
+        shas = self._history_at(request.url.params.get("sha", "main"))
         limit = int(request.url.params["per_page"])
         return httpx.Response(200, json=[commit(sha) for sha in shas[:limit]])
+
+    def _history_at(self, ref: str) -> list[str]:
+        """The history of a named ref, or from a commit in one of them onwards."""
+        if ref in self.history:
+            return self.history[ref]
+        shas = next(shas for shas in self.history.values() if ref in shas)
+        return shas[shas.index(ref) :]
 
 
 def provider(upstream: object, **options: int) -> GitProvider:
@@ -117,6 +124,21 @@ class ObserveTest(unittest.TestCase):
         self.assertEqual([c.revision for c in seen.changes], [NEW, MIDDLE])
         self.assertEqual(seen.changes[0].message, "change 3")
 
+    def test_a_ref_that_moves_between_requests_lists_the_changes_of_the_current_revision(
+        self,
+    ) -> None:
+        upstream = Upstream({"main": [MIDDLE, OLD]})
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            response = upstream(request)
+            if request.url.path.endswith("/commits"):
+                upstream.history["main"] = [NEW, MIDDLE, OLD]
+            return response
+
+        seen = provider(handler, max_changes=1).observe(source(OLD), details=True)
+        self.assertEqual(seen.current, Pin(revision=MIDDLE))
+        self.assertEqual([c.revision for c in seen.changes], [MIDDLE])
+
     def test_an_accepted_commit_beyond_the_cap_leaves_the_cap_of_newer_ones(self) -> None:
         seen = provider(Upstream(), max_changes=1).observe(source(OLD), details=True)
         self.assertEqual([c.revision for c in seen.changes], [NEW])
@@ -161,12 +183,12 @@ class ObserveTest(unittest.TestCase):
         self.assertEqual(seen.status, Status.UPDATE_AVAILABLE)
         self.assertEqual(seen.current, Pin(revision=MIDDLE))
         self.assertEqual([c.revision for c in seen.changes], [MIDDLE])
-        refs = {
+        refs = [
             r.url.params.get("sha") or r.url.params.get("ref")
             for r in upstream.requests
             if not r.url.path.endswith("/releases/latest")
-        }
-        self.assertEqual(refs, {"v1"})
+        ]
+        self.assertEqual(refs, ["v1", "v1", MIDDLE])
 
     def test_tracking_releases_without_a_release_is_a_failed_fetch(self) -> None:
         seen = provider(Upstream()).observe(source(OLD, track="releases"), details=False)
