@@ -355,23 +355,21 @@ def _release_nothing(
     stranded = unfinished(ws, marketplace, selected)
     if stranded and dry_run:
         print("[dry-run] would finish: {}".format(", ".join(stranded)))
-    elif stranded and not _finish_stranded(
-        ws, marketplace, stranded, no_push=no_push, allow_dirty=allow_dirty
-    ):
-        return
+    elif stranded:
+        _finish_stranded(ws, marketplace, stranded, no_push=no_push, allow_dirty=allow_dirty)
     if client and not (dry_run or no_push):
         ensure_releases(ws, selected, client)
 
 
 def _finish_stranded(
     ws: Path, marketplace: Path, stranded: Sequence[str], *, no_push: bool, allow_dirty: bool
-) -> bool:
-    """Re-pack and push the stranded tags' bundles; False when nothing was pushed."""
+) -> None:
+    """Re-pack the stranded tags' bundles and publish them, unless `no_push` holds them back."""
     refuse_dirty(marketplace, allow_dirty)
     print("[heal] finishing: {}".format(", ".join(stranded)))
     pack(ws, marketplace, [], {})
     subject = "chore(release): finish {}".format(", ".join(stranded))
-    return publish(ws, marketplace, {}, stranded, subject, no_push=no_push)
+    publish(ws, marketplace, {}, stranded, subject, no_push=no_push)
 
 
 def _preview_release(
