@@ -61,6 +61,8 @@ class Observation:
     changes: tuple[Change, ...] = ()
     # Listing changes is a second request; its failure must not discard the verdict.
     changes_error: str = ""
+    # Something wrong with the source that does not change its status.
+    warning: str = ""
 
 
 class Provider(Protocol):

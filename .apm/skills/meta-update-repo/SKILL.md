@@ -160,6 +160,7 @@ When the target is known, scope directly with `--include` and never run a broad 
 | Upstream path gone | `source_missing` | re-point the URL, or drop the provenance entry if nothing of it remains |
 | Request failed | `fetch_failed` | check the token (`Auth:` line) and that the URL still answers (a web page that refuses scripted clients lands here too), then re-run that file alone. Report it if it still fails |
 | Declaration breaks a provider rule | `not_trackable`, `fix_provenance_declaration` | fix what the reason names |
+| URL names a commit that no longer answers | `up_to_date` with a `warning` | repoint or drop the citation; after a refusal or network error, re-run with a token first |
 | any | `up_to_date`, `not_trackable` otherwise | no action |
 
 For a stub or empty local file, fetch the full upstream content: commit summaries alone are not reviewable when there is nothing local to diff against. For GitHub sources, prefer a GitHub API tool or `gh api` over a generic web fetch.

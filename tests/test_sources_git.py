@@ -169,13 +169,54 @@ class ObserveTest(unittest.TestCase):
         self.assertEqual(seen.status, Status.SOURCE_MISSING)
         self.assertEqual(len(upstream.requests), 1)
 
-    def test_a_url_naming_a_commit_needs_no_pin_and_no_request(self) -> None:
+    def test_a_url_naming_a_commit_needs_no_pin_and_reads_no_history(self) -> None:
         upstream = Upstream()
         url = f"https://github.com/o/r/blob/{OLD}/docs/guide.md"
         seen = provider(upstream).observe(source(url=url), details=True)
         self.assertEqual((seen.status, seen.reason), (Status.UP_TO_DATE, "url_names_a_commit"))
-        self.assertEqual(seen.current, Pin(revision=OLD))
-        self.assertEqual(upstream.requests, [])
+        self.assertEqual((seen.current, seen.warning), (Pin(revision=OLD), ""))
+        (probed,) = upstream.requests
+        self.assertEqual(probed.url.path, "/repos/o/r/contents/docs/guide.md")
+        self.assertEqual(probed.url.params["ref"], OLD)
+
+    def test_a_repository_at_a_commit_is_probed_by_reading_that_commit(self) -> None:
+        upstream = Upstream()
+        url = f"https://github.com/o/r/tree/{OLD}"
+        seen = provider(upstream).observe(source(url=url), details=True)
+        self.assertEqual((seen.status, seen.warning), (Status.UP_TO_DATE, ""))
+        (probed,) = upstream.requests
+        self.assertEqual(probed.url.path, "/repos/o/r/commits")
+        self.assertEqual((probed.url.params["sha"], probed.url.params["per_page"]), (OLD, "1"))
+
+    def test_a_path_that_is_not_at_the_named_commit_is_a_warning_not_a_verdict(self) -> None:
+        url = f"https://github.com/o/r/blob/{OLD}/docs/guide.md"
+        seen = provider(Upstream(exists=False)).observe(source(url=url), details=True)
+        self.assertEqual((seen.status, seen.reason), (Status.UP_TO_DATE, "url_names_a_commit"))
+        self.assertEqual(seen.warning, "source_does_not_answer: not_found")
+
+    def test_a_failed_probe_of_a_named_commit_is_a_warning(self) -> None:
+        def unreachable(_request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError("refused")
+
+        handlers = {
+            "404": Upstream(status=404),
+            "401": Upstream(status=401),
+            "403": Upstream(status=403),
+            "refused": unreachable,
+            "not JSON": lambda _request: httpx.Response(200, text="<html>"),
+        }
+        for url in (
+            f"https://github.com/o/r/blob/{OLD}/docs/guide.md",
+            f"https://github.com/o/r/tree/{OLD}",
+        ):
+            for detail, handler in handlers.items():
+                # A 404 on the path probe is the "not found" answer, tested above.
+                if detail == "404" and "/blob/" in url:
+                    continue
+                with self.subTest(url=url, detail=detail):
+                    seen = provider(handler).observe(source(url=url), details=True)
+                    self.assertEqual(seen.status, Status.UP_TO_DATE)
+                    self.assertRegex(seen.warning, f"^source_does_not_answer: .*{detail}")
 
     def test_tracking_releases_reads_the_path_at_the_latest_release_tag(self) -> None:
         upstream = Upstream({"main": [NEW, OLD], "v1": [MIDDLE, OLD]}, release="v1")
@@ -263,12 +304,13 @@ class ObserveTest(unittest.TestCase):
         seen = provider(upstream).observe(source(NEW, url=url), details=False)
         self.assertEqual(seen.status, Status.UP_TO_DATE)
 
-    def test_a_url_naming_a_commit_ignores_track_without_a_request(self) -> None:
+    def test_a_url_naming_a_commit_ignores_track(self) -> None:
         upstream = Upstream(release="v1")
         url = f"https://github.com/o/r/blob/{OLD}/docs/guide.md"
         seen = provider(upstream).observe(source(url=url, track="releases"), details=True)
         self.assertEqual(seen.reason, "url_names_a_commit")
-        self.assertEqual(upstream.requests, [])
+        (probed,) = upstream.requests
+        self.assertIn("/contents/", probed.url.path)
 
 
 class ProblemsTest(unittest.TestCase):

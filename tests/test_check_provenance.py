@@ -49,6 +49,11 @@ class CheckProvenanceTest(unittest.TestCase):
             with self.subTest(saying=saying):
                 self.assert_rejected(tracked(url, **tracking), url, saying)
 
+    def test_a_github_url_that_is_no_repository_content_may_be_listed_as_unknown(self) -> None:
+        issue = "https://github.com/OWNER/REPO/issues/1"
+        self.assertEqual(self.errors(frontmatter(tracked(issue, type="unknown"))), [])
+        self.assert_rejected(block(core_provenance.ADAPTED, issue), issue, "keeps it listed")
+
     def test_a_url_repeated_under_one_key_is_rejected(self) -> None:
         body = block(core_provenance.ADAPTED, PAGE, PAGE)
         self.assert_rejected(body, PAGE, "declared 2 times")

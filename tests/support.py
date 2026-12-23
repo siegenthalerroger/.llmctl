@@ -129,11 +129,12 @@ class FakeUpstream:
 
     Every repository path's newest commit is `NEW_SHA`. A web page answers by its last path
     segment: `gone` is 404, `busy` is 429, `undated` sends no `Last-Modified`, and any
-    other sends `MODIFIED`.
+    other sends `MODIFIED`. A repository path named in `missing` is not found.
     """
 
     def __init__(self) -> None:
         self.requests: list[httpx.Request] = []
+        self.missing: set[str] = set()
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -146,6 +147,8 @@ class FakeUpstream:
 
     def _api(self, request: httpx.Request) -> httpx.Response:
         if "/contents/" in request.url.path:
+            if request.url.path.split("/contents/", 1)[1] in self.missing:
+                return httpx.Response(404, json={"message": "Not Found"})
             return httpx.Response(200, json={"type": "file"})
         shas = [NEW_SHA, OLD_SHA][: int(request.url.params["per_page"])]
         return httpx.Response(200, json=[_api_commit(sha) for sha in shas])
