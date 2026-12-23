@@ -141,6 +141,26 @@ class PathExistsTest(unittest.TestCase):
             client(answering(500, json_body={"message": "down"})).path_exists("o", "r", "x.md")
 
 
+class LatestReleaseTest(unittest.TestCase):
+    def test_the_latest_release_is_read_from_its_own_endpoint(self) -> None:
+        seen: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request)
+            return httpx.Response(200, json={"tag_name": "v2"})
+
+        self.assertEqual(client(handler).latest_release("o", "r"), {"tag_name": "v2"})
+        self.assertEqual(seen[0].url.path, "/repos/o/r/releases/latest")
+
+    def test_a_repository_without_a_release_has_no_latest_one(self) -> None:
+        upstream = client(answering(404, json_body={"message": "Not Found"}))
+        self.assertIsNone(upstream.latest_release("o", "r"))
+
+    def test_a_refusal_is_not_read_as_having_no_release(self) -> None:
+        with self.assertRaises(core_github.ApiError):
+            client(answering(403, json_body={"message": "no"})).latest_release("o", "r")
+
+
 class RepoLicenseTest(unittest.TestCase):
     def test_the_detected_spdx_identifier_is_returned(self) -> None:
         upstream = client(answering(200, json_body={"license": {"spdx_id": "MIT"}}))

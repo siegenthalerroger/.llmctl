@@ -271,6 +271,10 @@ class GitHub:
 
     # -- releases and metadata ------------------------------------------
 
+    def latest_release(self, owner: str, repo: str) -> dict | None:
+        """The newest published release that is neither a draft nor a prerelease, or None."""
+        return self.get(f"/repos/{owner}/{repo}/releases/latest", ok_404=True)
+
     def release_for_tag(self, owner: str, repo: str, tag: str) -> dict | None:
         """The release already published for `tag`, or None.
 

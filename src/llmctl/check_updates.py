@@ -19,7 +19,6 @@ from __future__ import annotations
 import json
 import os
 import sys
-import urllib.parse
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -33,21 +32,14 @@ from .core import github as core_github
 from .core import provenance as core_provenance
 from .core.git import git
 from .core.github import ApiError
+from .sources.git import Query, github_query, is_github
+from .sources.web import probe
 
 # The audit's own vocabulary. `Item` is one tracked upstream of one file, `Row`
 # is that item plus a verdict -- both are the JSON this prints, so they stay
-# dicts; `Query` and `Options` never leave the process, so they do not.
+# dicts; `Options` never leaves the process, so it does not.
 Item = dict[str, str]
 Row = dict[str, Any]
-
-
-class Query(NamedTuple):
-    """A GitHub URL taken apart into what the API asks for."""
-
-    owner: str
-    repo: str
-    ref: str
-    path: str
 
 
 class Options(NamedTuple):
@@ -63,50 +55,6 @@ class Options(NamedTuple):
 # out of the failure count: filing these as failures parks unfixable rows in the
 # audit, which is how an audit stops being read.
 NOT_TRACKABLE = "not_trackable"
-
-
-def is_github(url: str) -> bool:
-    try:
-        return urllib.parse.urlparse(url).hostname == "github.com"
-    except ValueError:
-        return False
-
-
-# Path-segment counts in a GitHub web URL: `owner/repo`, and the four a
-# `owner/repo/blob|tree/<ref>/<path>` URL needs before the path itself.
-OWNER_REPO = 2
-OWNER_REPO_REF_PATH = 4
-
-
-def github_query(url: str) -> Query:
-    """A repository, tree, or blob URL taken apart."""
-    parts = urllib.parse.urlparse(url)
-    segments = [s for s in parts.path.strip("/").split("/") if s]
-    if len(segments) < OWNER_REPO:
-        raise ApiError(f"Invalid GitHub URL path: '{url}'")
-    owner, repo = segments[0], segments[1]
-    if len(segments) == OWNER_REPO:
-        # A bare repository URL names no branch. Leaving the ref empty lets the
-        # API use the repository's own default; hardcoding `main` 404s on every
-        # repo still using `master`, which reads like a broken URL.
-        return Query(owner, repo, "", "")
-    if len(segments) >= OWNER_REPO_REF_PATH and segments[2] in ("blob", "tree"):
-        return Query(owner, repo, segments[3], "/".join(segments[4:]))
-    raise ApiError(
-        f"Unsupported GitHub URL structure: '{url}'. Use repository, tree, or blob URLs."
-    )
-
-
-def probe(url: str) -> httpx.Response:
-    """HEAD (falling back to GET) an arbitrary URL, for the spec audit."""
-    headers = {"User-Agent": core_github.USER_AGENT}
-    try:
-        response = httpx.head(url, follow_redirects=True, timeout=30.0, headers=headers)
-        if response.status_code in (405, 501):
-            response = httpx.get(url, follow_redirects=True, timeout=30.0, headers=headers)
-        return response
-    except httpx.HTTPError as exc:
-        raise ApiError(f"request failed: {exc}") from exc
 
 
 def last_commit(repo: Path | str, path: str) -> dict[str, str]:

@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1] / "src" / "llmctl"
 # Lowest first. A tuple groups peers that must not import each other.
 LAYERS: tuple[str | tuple[str, ...], ...] = (
     "core",
+    "sources",
     "agents",
     "bundle",
     "harness",
