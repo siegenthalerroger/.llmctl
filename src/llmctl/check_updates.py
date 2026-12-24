@@ -53,7 +53,7 @@ class Declaration(NamedTuple):
     entry: core_provenance.Entry
 
 
-def tracked_entries(root: Path, kind: str) -> list[Declaration]:
+def source_declarations(root: Path, kind: str) -> list[Declaration]:
     """One declaration per upstream URL of `kind`, across every Markdown file that declares one.
 
     Primitives and reference pages alike: a reference is where a reproduced spec
@@ -299,7 +299,7 @@ def main(
 
     kind = core_provenance.BINDING if specs else core_provenance.ADAPTED
     declarations = [
-        d for d in tracked_entries(root, kind) if workspace.included(d.file, include, exclude)
+        d for d in source_declarations(root, kind) if workspace.included(d.file, include, exclude)
     ]
     if not declarations:
         sys.stderr.write(no_sources_message(kind, include, exclude))

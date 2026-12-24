@@ -81,7 +81,7 @@ class AuditCase(unittest.TestCase):
         return write(self.root, rel, declaring(key, *entries))
 
     def audit(self, kind: str = "adaptedFrom", *, details: bool = False) -> list[check_updates.Row]:
-        declarations = check_updates.tracked_entries(self.root, kind)
+        declarations = check_updates.source_declarations(self.root, kind)
         return check_updates.audit_all(declarations, self.upstream.providers(), details=details)
 
     def run_command(self, *args: str) -> Result:
@@ -418,7 +418,7 @@ class CommandOptionsTest(AuditCase):
 class RowPayloadTest(AuditCase):
     def rows_from(self, provider: Provider, *entries: str) -> list[check_updates.Row]:
         self.declare(DECLARING, *entries)
-        declarations = check_updates.tracked_entries(self.root, "adaptedFrom")
+        declarations = check_updates.source_declarations(self.root, "adaptedFrom")
         return check_updates.audit_all(declarations, {"paged": provider}, details=True)
 
     def test_attachment_versions_are_in_the_accepted_and_current_pins(self) -> None:

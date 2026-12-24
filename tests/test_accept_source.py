@@ -225,7 +225,7 @@ class AcceptSourceTest(unittest.TestCase):
         edited = first.read_bytes() + b"edited\n"
         real_plan = accept_source._plan
 
-        def plan_then_edit(*args: object) -> accept_source.Planned:
+        def plan_then_edit(*args: object) -> accept_source.PlannedEdit:
             planned = real_plan(*args)  # type: ignore[arg-type]
             if planned.file == SECOND:
                 first.write_bytes(edited)

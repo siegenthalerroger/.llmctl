@@ -101,11 +101,11 @@ def entry_problems(kind: str, source: Source, providers: Mapping[str, Provider])
     if provider:
         found += provider.problems(source)
     elif source.type == UNKNOWN:
-        found += _unread_problems(source)
+        found += _unknown_source_problems(source)
     return [f"{kind} -> {source.url}: {problem}" for problem in found]
 
 
-def _unread_problems(source: Source) -> list[str]:
+def _unknown_source_problems(source: Source) -> list[str]:
     found = []
     if source.accepted != Pin():
         found.append(f"a source of type `{UNKNOWN}` takes no pin")
