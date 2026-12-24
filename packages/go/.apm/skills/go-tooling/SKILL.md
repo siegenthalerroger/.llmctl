@@ -1,6 +1,6 @@
 ---
 name: "go-tooling"
-description: "Go project tooling: go.mod go and toolchain lines, the tool directive, golangci-lint v2, govulncheck, test and build flags, GoReleaser config, and task-runner and CI entry points. Use when bootstrapping a Go module, editing go.mod or go.work, bumping the go line, configuring golangci-lint, or writing a release config or build, test, lint or vulnerability steps. Not for Go source style or single-file programs — use go-standards or go-scripts."
+description: "Go project tooling: go.mod go and toolchain lines, the tool directive, golangci-lint v2, govulncheck, test and build flags, GoReleaser config, and task-runner and CI entry points. Use when bootstrapping a Go module, editing go.mod or go.work, bumping the go line, configuring golangci-lint, or writing a release config or build, test, lint or vulnerability steps, and when asked for git hooks or checks on commit in a Go project. Not for Go source style or single-file programs — use go-standards or go-scripts."
 metadata:
   provenance:
     authoritativeSpec:
@@ -76,6 +76,7 @@ Details in [lint-and-format.md](./references/lint-and-format.md).
 - **Name the linter and the reason in every `//nolint`.** `nolintlint` enforces it; fix the cause first.
 - **Never suppress `gosec`, `bodyclose` or `sqlclosecheck` with a nolint.** These findings are leaks or injection paths.
 - **After raising the `go` line, preview with `go fix -diff ./...`, read every hunk, then run `go fix ./...`.** Never raise the `go` line to unlock a fixer.
+- **Enforce formatting and lint on commit with git hooks only when the project asks for it.** Then add the checks to the hook runner the project already uses, such as `lefthook.yml` or `.pre-commit-config.yaml`. With no runner in place, ask which one to add; do not add hooks unasked.
 
 ## 4. Security and supply chain
 

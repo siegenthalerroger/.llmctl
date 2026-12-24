@@ -1,6 +1,6 @@
 ---
 name: "python-standards"
-description: "Python source-text conventions: language level from requires-python, typing, data modelling, module and API boundaries, errors, resources and subprocesses, logging, concurrency, tests and naming. Use when writing, reviewing or refactoring .py or .pyi files — modules, packages, tests, async code or the body of a script. Not for uv and pyproject setup, linter or type-checker configuration, packaging or CI — use modern-python; not for single-file script mechanics or PEP 723 metadata — use python-scripts."
+description: "Python source-text conventions: language level from requires-python, typing, data modelling, module and API boundaries, errors, resources and subprocesses, logging, concurrency, tests and naming. Use when writing, reviewing or refactoring .py or .pyi files — modules, packages, tests, async code or the body of a script, and when asked for git hooks or checks on commit in a Python project. Not for uv and pyproject setup, linter or type-checker configuration, packaging or CI — use modern-python; not for single-file script mechanics or PEP 723 metadata — use python-scripts."
 metadata:
   provenance:
     authoritativeSpec:
@@ -40,6 +40,8 @@ Read this for every `.py` edit; load a reference only for the task it names. Whe
 | Writing or reviewing tests | [testing.md](./references/testing.md) |
 
 Project setup, dependencies, lint and type-checker configuration: `modern-python`. A file that is run rather than imported: also [python-scripts](../python-scripts/SKILL.md).
+
+- **Enforce checks on commit with git hooks only when the project asks for it.** Then add them to the hook runner the project already uses, such as `.pre-commit-config.yaml` or `lefthook.yml`. With no runner in place, ask which one to add; `modern-python` covers prek and has a `pre-commit-config.yaml` template. Do not add hooks unasked.
 
 ## 1. Language level
 
