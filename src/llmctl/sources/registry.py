@@ -24,7 +24,6 @@ __all__ = [
     "entry_problems",
     "observe",
     "offline_providers",
-    "provider_for",
     "source_for",
 ]
 
@@ -56,15 +55,9 @@ def offline_providers() -> dict[str, Provider]:
     return create_providers(core_github.GitHub(), httpx.Client())
 
 
-def _declared_type(entry: Entry) -> str | None:
-    return entry.tracking.type if entry.tracking else None
-
-
-def _source_type(entry: Entry) -> str:
+def _source_type(url: str, declared: str | None) -> str:
     # `web` is only the fallback, so a declaration overrides it; on GitHub the URL wins,
     # except that one the git provider cannot read may be declared as read by nothing.
-    url = entry.url or ""
-    declared = _declared_type(entry)
     if is_github(url) and (declared != UNKNOWN or names_repository_content(url)):
         return GIT
     return declared or WEB
@@ -72,18 +65,16 @@ def _source_type(entry: Entry) -> str:
 
 def source_for(entry: Entry) -> Source:
     """The entry as a provider reads it."""
+    url = entry.url or ""
     tracking = entry.tracking
+    declared = tracking.type if tracking else None
     return Source(
-        url=entry.url or "",
-        type=_source_type(entry),
+        url=url,
+        type=_source_type(url, declared),
+        declared_type=declared,
         track=tracking.track if tracking else None,
         accepted=tracking.pin if tracking else Pin(),
     )
-
-
-def provider_for(entry: Entry, providers: Mapping[str, Provider]) -> Provider | None:
-    """The provider that reads the entry, or None when none does."""
-    return providers.get(_source_type(entry))
 
 
 def observe(source: Source, providers: Mapping[str, Provider], *, details: bool) -> Observation:
@@ -94,11 +85,10 @@ def observe(source: Source, providers: Mapping[str, Provider], *, details: bool)
     return provider.observe(source, details=details)
 
 
-def entry_problems(entry: Entry, providers: Mapping[str, Provider]) -> list[str]:
-    """Everything wrong with how the entry is tracked, found without any request."""
-    declared = _declared_type(entry)
-    source = source_for(entry)
-    provider = provider_for(entry, providers)
+def entry_problems(kind: str, source: Source, providers: Mapping[str, Provider]) -> list[str]:
+    """Everything wrong with how an entry of `kind` is tracked, found without any request."""
+    declared = source.declared_type
+    provider = providers.get(source.type)
     found = []
     if declared and declared != UNKNOWN and declared not in providers:
         allowed = (*providers, UNKNOWN)
@@ -112,7 +102,7 @@ def entry_problems(entry: Entry, providers: Mapping[str, Provider]) -> list[str]
         found += provider.problems(source)
     elif source.type == UNKNOWN:
         found += _unread_problems(source)
-    return [f"{entry.kind} -> {source.url}: {problem}" for problem in found]
+    return [f"{kind} -> {source.url}: {problem}" for problem in found]
 
 
 def _unread_problems(source: Source) -> list[str]:

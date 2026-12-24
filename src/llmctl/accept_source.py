@@ -23,7 +23,7 @@ from .core import provenance as core_provenance
 from .core.errors import LlmctlError
 from .core.pin_writer import pinned_bytes
 from .sources.base import Provider
-from .sources.registry import entry_problems, offline_providers
+from .sources.registry import entry_problems, offline_providers, source_for
 
 
 class Refusal(LlmctlError):
@@ -66,9 +66,9 @@ def _plan(
     original = path.read_bytes()
     text = original.decode("utf-8").replace("\r\n", "\n")
     entry = _only_declaration(core_provenance.parse_text(text, path), url)
-    tracking = entry.tracking or core_provenance.Tracking()
-    pin = replace(tracking.pin, revision=revision)
-    problems = entry_problems(replace(entry, tracking=replace(tracking, pin=pin)), providers)
+    source = source_for(entry)
+    pin = replace(source.accepted, revision=revision)
+    problems = entry_problems(entry.kind, replace(source, accepted=pin), providers)
     if problems:
         raise Refusal("; ".join(problems))
     rendered = pinned_bytes(original, kind=entry.kind, url=url, pin=pin)

@@ -132,6 +132,16 @@ class ObservationCacheTest(AuditCase):
         once = self.requests_for(OLD_SHA)
         self.assertEqual(self.requests_for(OLD_SHA, OLD_SHA), once)
 
+    def test_a_spelled_out_and_an_inferred_type_are_requested_once(self) -> None:
+        once = self.requests_for(OLD_SHA)
+        self.declare(
+            f"{SKILLS}/references/1.md",
+            entry(f"{REPO_URL}/a.md", revision=OLD_SHA, type_="git"),
+        )
+        self.upstream.requests.clear()
+        self.assertEqual([r["type"] for r in self.audit()], ["git", "git"])
+        self.assertEqual(len(self.upstream.requests), once)
+
     def test_different_accepted_pins_are_observed_separately(self) -> None:
         once = self.requests_for(OLD_SHA)
         self.assertEqual(self.requests_for(OLD_SHA, NEW_SHA), 2 * once)

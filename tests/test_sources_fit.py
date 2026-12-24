@@ -37,8 +37,9 @@ class PagedProviderFitTest(unittest.TestCase):
 
     def observe(self, current: Pin) -> Observation:
         providers = {"paged": PagedProvider(current)}
-        self.assertEqual(registry.entry_problems(self.entry, providers), [])
-        return registry.observe(registry.source_for(self.entry), providers, details=False)
+        source = registry.source_for(self.entry)
+        self.assertEqual(registry.entry_problems(self.entry.kind, source, providers), [])
+        return registry.observe(source, providers, details=False)
 
     def test_the_same_page_and_attachment_versions_are_up_to_date(self) -> None:
         reordered = Pin(revision="95", attachment_versions={"64913464": 2, "64749645": 3})
