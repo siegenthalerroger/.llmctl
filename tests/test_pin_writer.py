@@ -1,16 +1,14 @@
 from __future__ import annotations
 
 import difflib
-import os
 import re
-import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from llmctl.core import provenance as core_provenance
-from llmctl.core.pin_writer import PinError, with_pin, write_pin
+from llmctl.core.pin_writer import PinError, pinned_bytes, with_pin
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 GOLDEN = Path(__file__).parent / "golden" / "provenance"
@@ -397,13 +395,9 @@ class RefusalTest(unittest.TestCase):
     def assert_refused(
         self, provenance: str, reason: str, *, url: str = GUIDE, pin: core_provenance.Pin = PIN
     ) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "SKILL.md"
-            path.write_text(document(provenance), encoding="utf-8")
-            with self.assertRaisesRegex(PinError, reason) as raised:
-                write_pin(path, kind=core_provenance.ADAPTED, url=url, pin=pin)
-            self.assertEqual(document(provenance), path.read_text(encoding="utf-8"))
-        for part in (str(path), core_provenance.ADAPTED, url):
+        with self.assertRaisesRegex(PinError, reason) as raised:
+            with_pin(document(provenance), kind=core_provenance.ADAPTED, url=url, pin=pin)
+        for part in (core_provenance.ADAPTED, url):
             self.assertIn(part, str(raised.exception))
 
     def test_malformed_provenance(self) -> None:
@@ -484,20 +478,14 @@ class RefusalTest(unittest.TestCase):
         )
 
 
-class WritePinTest(unittest.TestCase):
-    def test_second_run_writes_nothing(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "SKILL.md"
-            path.write_bytes(
-                document(f"    adaptedFrom:\n      - {GUIDE}\n").replace("\n", "\r\n").encode()
-            )
-            self.assertTrue(write_pin(path, kind=core_provenance.ADAPTED, url=GUIDE, pin=PIN))
-            written = path.read_bytes()
-            self.assertEqual(golden("pin-a.md").replace("\n", "\r\n").encode(), written)
-            os.utime(path, ns=(0, 0))
-            self.assertFalse(write_pin(path, kind=core_provenance.ADAPTED, url=GUIDE, pin=PIN))
-            self.assertEqual(0, path.stat().st_mtime_ns)
-            self.assertEqual(written, path.read_bytes())
+class PinnedBytesTest(unittest.TestCase):
+    def test_already_pinned_bytes_are_returned_unchanged(self) -> None:
+        data = document(f"    adaptedFrom:\n      - {GUIDE}\n").replace("\n", "\r\n").encode()
+        written = pinned_bytes(data, kind=core_provenance.ADAPTED, url=GUIDE, pin=PIN)
+        self.assertEqual(golden("pin-a.md").replace("\n", "\r\n").encode(), written)
+        self.assertEqual(
+            written, pinned_bytes(written, kind=core_provenance.ADAPTED, url=GUIDE, pin=PIN)
+        )
 
 
 class RepositoryTest(unittest.TestCase):

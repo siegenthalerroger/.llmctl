@@ -3,10 +3,12 @@
 `llmctl-accept-source --file F --url U --revision R` writes R as the pin of U in each F.
 The revision is always the caller's: looking up the latest one could accept a change
 nobody read. Nothing is requested and nothing is committed. Every file is validated and
-its new content rendered before any is written, and exactly that content is written, only
-over the content it was rendered from. A file that has changed since, or a failed write,
-restores the files already written, so a refusal leaves this command's changes undone
-unless it names a file it could not restore. Nobody else's edit is overwritten.
+its new content rendered before any is written, and exactly that content is written. A
+file is written only if it still holds what was validated when checked just before the
+write. A file that has changed, or a failed write, restores the files already written, so
+a refusal leaves this command's changes undone unless it names a file it could not
+restore. A restore overwrites only content this run stored or, after an interrupted write,
+a beginning of it. Check and write are not atomic: an edit made between them is lost.
 """
 
 from __future__ import annotations
@@ -64,7 +66,7 @@ def _plan(
 ) -> PlannedEdit:
     path = _resolve_repo_file(repo, file)
     original = path.read_bytes()
-    text = original.decode("utf-8").replace("\r\n", "\n")
+    text = original.decode("utf-8")
     entry = _only_declaration(core_provenance.parse_text(text, path), url)
     source = source_for(entry)
     pin = replace(source.accepted, revision=revision)

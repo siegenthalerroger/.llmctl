@@ -437,6 +437,8 @@ def parse_text(text: str, path: str | Path) -> Record:
     that silently stops being tracked is the failure this exists to make loud. So do the
     fence and shape problems `frontmatter_block` and the YAML load report.
     """
+    # Content read as bytes keeps its CRLFs; `parse` has already translated them.
+    text = text.replace("\r\n", "\n")
     default = default_license_for(path)
     fence = frontmatter_block(text)
     if fence.problems:
