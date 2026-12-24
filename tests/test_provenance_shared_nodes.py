@@ -8,7 +8,7 @@ from pathlib import Path
 
 from llmctl import check_licenses
 from llmctl.core import provenance as core_provenance
-from llmctl.core.pin_writer import PinError, write_pin
+from llmctl.core.pin_writer import PinError, pinned_bytes
 
 from .support import SKILLS, write
 
@@ -135,14 +135,12 @@ class SharedNodeTest(unittest.TestCase):
         self.assertEqual(path, f"{SKILLS}/SKILL.md")
         self.assertIn(message(SPEC, "pin"), problem)
 
-    def test_the_writer_refuses_without_writing(self) -> None:
-        path = self.file(ALIAS_OUTSIDE)
-        before = path.read_bytes()
+    def test_the_writer_refuses(self) -> None:
+        data = self.file(ALIAS_OUTSIDE).read_bytes()
         with self.assertRaisesRegex(PinError, "shares the YAML node `&pin`"):
-            write_pin(
-                path,
+            pinned_bytes(
+                data,
                 kind=core_provenance.BINDING,
                 url=URL,
                 pin=core_provenance.Pin(revision="2027"),
             )
-        self.assertEqual(path.read_bytes(), before)

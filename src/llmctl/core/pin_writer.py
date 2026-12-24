@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from pathlib import Path
 
 from ruamel.yaml.nodes import CollectionNode, MappingNode, Node, ScalarNode
 
@@ -19,7 +18,7 @@ from . import provenance as core_provenance
 from .errors import LlmctlError
 from .frontmatter_edits import Document, Edit, apply
 
-__all__ = ["PinError", "pinned_bytes", "with_pin", "write_pin"]
+__all__ = ["PinError", "pinned_bytes", "with_pin"]
 
 _REVISION = "revision"
 _ATTACHMENT_VERSIONS = "attachmentVersions"
@@ -29,19 +28,6 @@ _BLOCK_SCALAR_STYLES = ("|", ">")
 
 class PinError(LlmctlError):
     """A declaration that cannot be pinned without rewriting more than its pin."""
-
-
-def write_pin(path: Path, *, kind: str, url: str, pin: core_provenance.Pin) -> bool:
-    """`with_pin` on the file at `path`; False, leaving it untouched, when already current."""
-    data = path.read_bytes()
-    try:
-        updated = pinned_bytes(data, kind=kind, url=url, pin=pin)
-    except PinError as err:
-        raise PinError(f"{path}: {err}") from err
-    if updated == data:
-        return False
-    path.write_bytes(updated)
-    return True
 
 
 def pinned_bytes(data: bytes, *, kind: str, url: str, pin: core_provenance.Pin) -> bytes:
@@ -72,7 +58,7 @@ def with_pin(text: str, *, kind: str, url: str, pin: core_provenance.Pin) -> str
 
 
 def _record(text: str) -> core_provenance.Record:
-    return core_provenance.parse_text(text.replace("\r\n", "\n"), "frontmatter.md")
+    return core_provenance.parse_text(text, "frontmatter.md")
 
 
 def _declaration_index(record: core_provenance.Record, kind: str, url: str, where: str) -> int:
