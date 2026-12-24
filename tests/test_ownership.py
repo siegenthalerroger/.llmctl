@@ -12,7 +12,7 @@ import shlex
 import unittest
 from pathlib import Path
 
-from llmctl.core import provenance as prov
+from llmctl.core import provenance as core_provenance
 from llmctl.core import workspace
 
 from .support import ROOT
@@ -56,8 +56,8 @@ class OwnershipTest(unittest.TestCase):
     def test_every_binding_file_in_this_repository_has_exactly_one_owner(self) -> None:
         binding = [
             Path(path).relative_to(ROOT).as_posix()
-            for path in prov.iter_files(ROOT)
-            if any(e.kind == prov.BINDING for e in prov.parse(path).entries)
+            for path in core_provenance.iter_files(ROOT)
+            if any(e.kind == core_provenance.BINDING for e in core_provenance.parse(path).entries)
         ]
         self.assertTrue(binding)
         for rel in binding:

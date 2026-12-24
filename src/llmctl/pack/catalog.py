@@ -73,7 +73,7 @@ class PackedDelivery:
     `prompt_skills` maps a packed command's file name to the skill directory the
     packer also wrote it as, for the harnesses that take prompts only as skills.
     `pi_extension` is the data of the bundle's generated Pi extension, in the
-    shape `pi_package.extension_data` returns: the hooks it runs by Claude event
+    shape `harness_pi.extension_data` returns: the hooks it runs by Claude event
     and command, the hooks it skipped and why, the MCP servers it registers
     (`mcpSourceNames` maps each Pi name to the source name), and the always-on
     instructions it adds.

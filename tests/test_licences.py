@@ -9,8 +9,8 @@ from pathlib import Path
 
 from llmctl import check_licenses, gen_notices
 from llmctl.bundle import licenses as bundle_licenses
-from llmctl.core import github as githublib
-from llmctl.core import provenance as prov
+from llmctl.core import github as core_github
+from llmctl.core import provenance as core_provenance
 
 from .support import SKILLS, block, frontmatter, write
 
@@ -52,7 +52,7 @@ class GateTest(unittest.TestCase):
             ("NONE", "partly-derived", None),
         ):
             outcomes = []
-            for key in prov.PROVENANCE_KEYS:
+            for key in core_provenance.PROVENANCE_KEYS:
                 report = self.reference(
                     entry(key, license_, fidelity), **({"license_": declared} if declared else {})
                 )
@@ -191,7 +191,7 @@ class LicenceClient:
         key = f"{owner}/{repo}"
         self.asked.append(key)
         if key in self.failing:
-            raise githublib.ApiError("rate limited", 403)
+            raise core_github.ApiError("rate limited", 403)
         return self.reported[key]
 
 

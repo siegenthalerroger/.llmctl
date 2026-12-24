@@ -15,7 +15,7 @@ from unittest import mock
 
 import httpx
 
-from llmctl.core import github as githublib
+from llmctl.core import github as core_github
 
 BASE = "https://api.example.test"
 Handler = Callable[[httpx.Request], httpx.Response]
@@ -30,8 +30,8 @@ def answering(status: int, *, json_body: object = None, text: str | None = None)
     return handler
 
 
-def client(handler: Handler, auth: str = "") -> githublib.GitHub:
-    return githublib.GitHub(auth, BASE, transport=httpx.MockTransport(handler))
+def client(handler: Handler, auth: str = "") -> core_github.GitHub:
+    return core_github.GitHub(auth, BASE, transport=httpx.MockTransport(handler))
 
 
 class GetTest(unittest.TestCase):
@@ -50,19 +50,19 @@ class GetTest(unittest.TestCase):
 
     def test_an_error_status_raises_carrying_that_status_and_the_api_message(self) -> None:
         for status in (403, 404, 500):
-            with self.subTest(status=status), self.assertRaises(githublib.ApiError) as raised:
+            with self.subTest(status=status), self.assertRaises(core_github.ApiError) as raised:
                 client(answering(status, json_body={"message": "Not Found"})).get("/repos/o/r")
             self.assertEqual(raised.exception.status, status)
             self.assertIn("Not Found", str(raised.exception))
             self.assertIn("/repos/o/r", str(raised.exception))
 
     def test_an_unauthenticated_forbidden_reply_suggests_logging_in(self) -> None:
-        with self.assertRaises(githublib.ApiError) as raised:
+        with self.assertRaises(core_github.ApiError) as raised:
             client(answering(403, json_body={"message": "limit"})).get("/x")
         self.assertIn("gh auth login", str(raised.exception))
 
     def test_an_authenticated_forbidden_reply_says_to_check_the_token(self) -> None:
-        with self.assertRaises(githublib.ApiError) as raised:
+        with self.assertRaises(core_github.ApiError) as raised:
             client(answering(403, json_body={"message": "denied"}), auth="t").get("/x")
         self.assertIn("Verify the token", str(raised.exception))
 
@@ -72,12 +72,12 @@ class GetTest(unittest.TestCase):
         )
 
     def test_a_non_json_error_body_falls_back_to_its_trimmed_text(self) -> None:
-        with self.assertRaises(githublib.ApiError) as raised:
+        with self.assertRaises(core_github.ApiError) as raised:
             client(answering(500, text="  upstream exploded \n")).get("/x")
         self.assertTrue(str(raised.exception).endswith("upstream exploded"))
 
     def test_a_long_non_json_error_body_is_cut_to_two_hundred_characters(self) -> None:
-        with self.assertRaises(githublib.ApiError) as raised:
+        with self.assertRaises(core_github.ApiError) as raised:
             client(answering(500, text="x" * 500)).get("/x")
         self.assertIn("x" * 200, str(raised.exception))
         self.assertNotIn("x" * 201, str(raised.exception))
@@ -86,7 +86,7 @@ class GetTest(unittest.TestCase):
         def refused(_request: httpx.Request) -> httpx.Response:
             raise httpx.ConnectError("refused")
 
-        with self.assertRaises(githublib.ApiError) as raised:
+        with self.assertRaises(core_github.ApiError) as raised:
             client(refused).get("/x")
         self.assertIsNone(raised.exception.status)
         self.assertIn("request failed", str(raised.exception))
@@ -109,7 +109,7 @@ class PostTest(unittest.TestCase):
             "message": "Validation Failed",
             "errors": [{"resource": "Release", "field": "tag_name", "code": "already_exists"}],
         }
-        with self.assertRaises(githublib.ApiError) as raised:
+        with self.assertRaises(core_github.ApiError) as raised:
             client(answering(422, json_body=body)).post("/x", {})
         self.assertIn("Validation Failed; tag_name: already_exists", str(raised.exception))
         self.assertEqual(raised.exception.status, 422)
@@ -137,7 +137,7 @@ class PathExistsTest(unittest.TestCase):
         self.assertFalse(upstream.path_exists("o", "r", "gone.md"))
 
     def test_a_failure_other_than_not_found_is_not_read_as_absence(self) -> None:
-        with self.assertRaises(githublib.ApiError):
+        with self.assertRaises(core_github.ApiError):
             client(answering(500, json_body={"message": "down"})).path_exists("o", "r", "x.md")
 
 
@@ -165,37 +165,37 @@ class TokenTest(unittest.TestCase):
             with (
                 self.subTest(explicit=explicit, env=sorted(env)),
                 mock.patch.dict(os.environ, env, clear=True),
-                mock.patch.object(githublib.proc, "run_text", return_value=gh_ok),
+                mock.patch.object(core_github.proc, "run_text", return_value=gh_ok),
             ):
-                self.assertEqual(githublib.token(explicit), expected)
+                self.assertEqual(core_github.token(explicit), expected)
 
     def test_gh_refusing_to_answer_leaves_no_token(self) -> None:
         failed = subprocess.CompletedProcess(["gh"], 1, "", "not logged in")
         with (
             mock.patch.dict(os.environ, {}, clear=True),
-            mock.patch.object(githublib.proc, "run_text", return_value=failed),
+            mock.patch.object(core_github.proc, "run_text", return_value=failed),
         ):
-            self.assertEqual(githublib.token(), "")
+            self.assertEqual(core_github.token(), "")
 
     def test_gh_missing_from_the_machine_leaves_no_token(self) -> None:
         with (
             mock.patch.dict(os.environ, {}, clear=True),
-            mock.patch.object(githublib.proc, "run_text", side_effect=OSError("no gh")),
+            mock.patch.object(core_github.proc, "run_text", side_effect=OSError("no gh")),
         ):
-            self.assertEqual(githublib.token(), "")
+            self.assertEqual(core_github.token(), "")
 
 
 class ParseDateTest(unittest.TestCase):
     def test_the_trailing_z_is_read_as_utc(self) -> None:
         self.assertEqual(
-            githublib.parse_date("2026-06-01T10:00:00Z"), datetime(2026, 6, 1, 10, tzinfo=UTC)
+            core_github.parse_date("2026-06-01T10:00:00Z"), datetime(2026, 6, 1, 10, tzinfo=UTC)
         )
 
     def test_a_timestamp_without_a_zone_is_read_as_utc(self) -> None:
         self.assertEqual(
-            githublib.parse_date("2026-06-01T10:00:00"), datetime(2026, 6, 1, 10, tzinfo=UTC)
+            core_github.parse_date("2026-06-01T10:00:00"), datetime(2026, 6, 1, 10, tzinfo=UTC)
         )
 
     def test_an_empty_value_is_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "empty date"):
-            githublib.parse_date("")
+            core_github.parse_date("")

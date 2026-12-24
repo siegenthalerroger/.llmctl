@@ -258,7 +258,7 @@ def pi_sections(
     """The newest `limit` Pi package versions, newest first, with their releases.
 
     The Pi package's version is the newest any plugin has reached (see
-    `pi_package.write_pi_package`), so this is the same history read as the
+    `harness_pi.write_pi_package`), so this is the same history read as the
     package's own version over time. Notes are read only for the sections kept.
     """
     by_name = {package.name: package for package in packages}

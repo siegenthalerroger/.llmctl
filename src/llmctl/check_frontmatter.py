@@ -32,7 +32,7 @@ import typer
 from .agents import lint as agent_lint
 from .agents import source as agent_source
 from .core import cli_options, markdown_links
-from .core import provenance as prov
+from .core import provenance as core_provenance
 from .core.markdown_frontmatter import field, field_raw, frontmatter_block
 
 Kind = Literal["skill", "agent", "prompt", "instruction"]
@@ -92,7 +92,7 @@ def kind_of(path: str | Path) -> Kind | None:
 
 def discover(root: str | Path) -> Iterator[str]:
     """Every customization file under `packages/` and `.apm/`, in a stable order."""
-    return (path for path in prov.iter_files(root) if kind_of(path))
+    return (path for path in core_provenance.iter_files(root) if kind_of(path))
 
 
 # --- Frontmatter reading ---------------------------------------------------

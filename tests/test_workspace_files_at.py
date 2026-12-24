@@ -9,7 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl.core import git, workspace
+from llmctl.core import git as core_git
+from llmctl.core import workspace
 
 from .support import commit_all, write
 
@@ -31,24 +32,24 @@ class FilesAtTest(unittest.TestCase):
     def test_a_wildcard_matches_one_segment(self) -> None:
         self.commit({"packages/a/apm.yml": "", "packages/a/nested/apm.yml": ""})
         self.assertEqual(
-            list(git.files_at(self.root, "HEAD", "packages/*/apm.yml")),
+            list(core_git.files_at(self.root, "HEAD", "packages/*/apm.yml")),
             ["packages/a/apm.yml"],
         )
 
     def test_a_path_git_would_quote_is_read(self) -> None:
         self.commit({"packages/a/.apm/agents/ré view.agent.md": "café\n"})
-        found = git.files_at(self.root, "HEAD", "packages/a/.apm/agents/*.md")
+        found = core_git.files_at(self.root, "HEAD", "packages/a/.apm/agents/*.md")
         self.assertEqual(found, {"packages/a/.apm/agents/ré view.agent.md": "café\n"})
 
     def test_the_text_comes_back_exactly_crlf_included(self) -> None:
         self.commit({"a.md": b"a\r\nb: caf\xc3\xa9\r\n"})
-        self.assertEqual(git.files_at(self.root, "HEAD", "a.md"), {"a.md": "a\r\nb: café\r\n"})
+        self.assertEqual(core_git.files_at(self.root, "HEAD", "a.md"), {"a.md": "a\r\nb: café\r\n"})
 
     def test_the_text_is_read_as_utf8_whatever_the_locale(self) -> None:
         self.commit({"a.md": "café\n"})
         script = (
-            "import sys; from llmctl.core import git; "
-            "sys.stdout.buffer.write(git.files_at(sys.argv[1], 'HEAD', 'a.md')['a.md']"
+            "import sys; from llmctl.core import git as core_git; "
+            "sys.stdout.buffer.write(core_git.files_at(sys.argv[1], 'HEAD', 'a.md')['a.md']"
             ".encode('utf-8'))"
         )
         env = {**os.environ, "LC_ALL": "C", "LANG": "C", "PYTHONUTF8": "0"}

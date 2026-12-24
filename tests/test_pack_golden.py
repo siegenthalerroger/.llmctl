@@ -6,7 +6,7 @@ vendored skill carrying its upstream's repository scaffolding); the install and
 audit steps, which need the network, do nothing. Everything the packer does to
 the bundle after that runs for real, and the result, with the marketplace's
 ALWAYS_ON_INSTRUCTIONS.md beside it, must match tests/golden/marketplace/ file
-for file. Packer.pack holds the canned bundle to apm_pack_shape, the same layout
+for file. Packer.pack holds the canned bundle to bundle_shape, the same layout
 the `pack` gate holds real APM output to, so the fixture cannot drift from APM
 unnoticed.
 
@@ -51,7 +51,7 @@ dependencies:
 """
 
 # What `apm pack -o <dir>` leaves in <dir>/<name>-<version>/ for MANIFEST, which Packer.pack
-# moves to plugins/<name>/. It is checked against apm_pack_shape, the layout the pack gate
+# moves to plugins/<name>/. It is checked against bundle_shape, the layout the pack gate
 # holds real APM output to.
 CANNED_BUNDLE = {
     "plugin.json": (

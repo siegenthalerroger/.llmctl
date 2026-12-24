@@ -40,7 +40,7 @@ from typing import NamedTuple
 import typer
 
 from . import gen_notices, install_markers
-from .bundle import shape as apm_pack_shape
+from .bundle import shape as bundle_shape
 from .bundle.always_on import always_on_text, write_always_on_instructions
 from .bundle.fixups import (
     apply_display_name,
@@ -67,7 +67,7 @@ from .core.markdown_frontmatter import fence_whitespace_warnings
 from .core.workspace import Catalogue
 from .harness import layout as harness_layout
 from .harness import mcp as harness_mcp
-from .harness import pi as pi_package
+from .harness import pi as harness_pi
 from .harness import prompts as harness_prompts
 from .pack import catalog
 from .pack.export import export_package, pack_root
@@ -169,10 +169,10 @@ class Packer:
         return bundle_dir
 
     def _require_expected_shape(self, package: workspace.Package, bundle_dir: Path) -> None:
-        if shape := apm_pack_shape.problems(bundle_dir):
+        if shape := bundle_shape.problems(bundle_dir):
             raise PackError(
                 f"{package.name}: apm pack output changed shape ({'; '.join(shape)}); "
-                f"{apm_pack_shape.REMEDY}"
+                f"{bundle_shape.REMEDY}"
             )
         self.log("       apm pack output: expected shape")
 
@@ -382,14 +382,14 @@ def _write_pi_package(
     versions: dict[str, str],
     log: Log,
 ) -> None:
-    pi_package.write_pi_agents(marketplace, bundles, log=log)
-    extensions = pi_package.write_pi_extensions(
+    harness_pi.write_pi_agents(marketplace, bundles, log=log)
+    extensions = harness_pi.write_pi_extensions(
         marketplace,
         bundles,
         instructions={b: always_on_text(bundle_dir(marketplace, b)) for b in bundles},
         log=log,
     )
-    pi_package.write_pi_package(
+    harness_pi.write_pi_package(
         marketplace,
         inputs.catalogue,
         name=inputs.marketplace_name,
@@ -417,7 +417,7 @@ def prompt_skills(bundle_dir: Path) -> dict[str, str]:
 def packed_delivery(marketplace: Path, bundles: Sequence[str]) -> dict[str, catalog.PackedDelivery]:
     """What the catalogue needs from this pack beyond the bundle files, per bundle.
 
-    The Pi half is the same `pi_package.extension_data` the generated extension is
+    The Pi half is the same `harness_pi.extension_data` the generated extension is
     rendered from, over the same always-on text, so the catalogue's Pi column says
     what each extension carries: None where a bundle gets no extension.
     """
@@ -426,7 +426,7 @@ def packed_delivery(marketplace: Path, bundles: Sequence[str]) -> dict[str, cata
         folder = bundle_dir(marketplace, bundle)
         delivery[bundle] = catalog.PackedDelivery(
             prompt_skills=prompt_skills(folder),
-            pi_extension=pi_package.extension_data(
+            pi_extension=harness_pi.extension_data(
                 folder, instructions=always_on_text(folder), log=lambda *_: None
             ),
         )

@@ -26,8 +26,8 @@ from ruamel.yaml import YAML
 from .bundle.licenses import canonical, read_lock_dependencies, slug
 from .bundle.manifest import PLUGINS_DIR, bundle_identity
 from .core import cli_options
-from .core import github as githublib
-from .core import provenance as prov
+from .core import github as core_github
+from .core import provenance as core_provenance
 from .core.cli_options import Log
 
 UNRECORDED = "UNRECORDED"
@@ -78,7 +78,7 @@ class BundleFile(NamedTuple):
     """One file inside a packed bundle, named as the bundle sees it."""
 
     rel: str
-    record: prov.Record
+    record: core_provenance.Record
 
 
 def bundle_provenance(bundle_dir: str) -> list[BundleFile]:
@@ -91,10 +91,10 @@ def bundle_provenance(bundle_dir: str) -> list[BundleFile]:
         for dirpath, dirnames, filenames in os.walk(top):
             dirnames.sort()
             for name in sorted(filenames):
-                if not prov.is_content(name):
+                if not core_provenance.is_content(name):
                     continue
                 path = str(Path(dirpath) / name)
-                record = prov.parse(path)
+                record = core_provenance.parse(path)
                 if record.entries or record.declared:
                     rel = os.path.relpath(path, bundle_dir).replace("\\", "/")
                     found.append(BundleFile(rel, record))
@@ -192,9 +192,9 @@ def bundle_rows(
 
     for rel, record in bundle["files"]:
         for entry in record.entries:
-            fidelity = prov.effective_fidelity(entry)
+            fidelity = core_provenance.effective_fidelity(entry)
             key = canonical(slug(entry.url), licenses)
-            if not prov.OBLIGATION.get(fidelity, True):
+            if not core_provenance.OBLIGATION.get(fidelity, True):
                 ack.setdefault(key, (set(), entry.url))[0].add(fidelity)
                 continue
             info = licenses.get(key, {})
@@ -374,7 +374,7 @@ class Checked(NamedTuple):
     status: str
 
 
-def relicensing(licenses: dict, gh: githublib.GitHub) -> list[Checked]:
+def relicensing(licenses: dict, gh: core_github.GitHub) -> list[Checked]:
     """Re-query each upstream's licence and say where the API disagrees.
 
     How an upstream relicence surfaces. The API is not authoritative -- it
@@ -392,7 +392,7 @@ def relicensing(licenses: dict, gh: githublib.GitHub) -> list[Checked]:
         owner, _, repo = key[len("github.com/") :].partition("/")
         try:
             reported = gh.repo_license(owner, repo)
-        except githublib.ApiError as exc:
+        except core_github.ApiError as exc:
             rows.append(Checked(key, recorded, "", f"could not query ({exc})"))
             continue
         if reported == recorded:
@@ -404,7 +404,7 @@ def relicensing(licenses: dict, gh: githublib.GitHub) -> list[Checked]:
     return rows
 
 
-def verify(licenses: dict, gh: githublib.GitHub, log: Log = print) -> int:
+def verify(licenses: dict, gh: core_github.GitHub, log: Log = print) -> int:
     """Print every upstream's licence check; exit code counts the drift."""
     rows = relicensing(licenses, gh)
     for row in rows:
@@ -422,7 +422,7 @@ def verify_licences(ws: Path, github_token: str) -> int:
     """Print each recorded licence's check against GitHub; return the exit code."""
     licenses = read_license_map(ws / "dependency-licenses.yml")
     print(f"verifying {len(licenses)} recorded upstream licence(s):")
-    return verify(licenses, githublib.GitHub(githublib.token(github_token)))
+    return verify(licenses, core_github.GitHub(core_github.token(github_token)))
 
 
 def check_document(target: Path, text: str) -> int:

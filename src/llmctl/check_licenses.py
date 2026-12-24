@@ -18,7 +18,7 @@ from typing import NamedTuple
 import typer
 
 from .core import cli_options
-from .core import provenance as prov
+from .core import provenance as core_provenance
 
 
 class Report(NamedTuple):
@@ -26,21 +26,21 @@ class Report(NamedTuple):
 
     errors: list[tuple[str, str]]
     warnings: list[tuple[str, str]]
-    records: list[prov.Record]
-    tracked: list[prov.Entry]
-    obligated: list[prov.Entry]
+    records: list[core_provenance.Record]
+    tracked: list[core_provenance.Entry]
+    obligated: list[core_provenance.Entry]
 
 
 class _EntryView(NamedTuple):
     """One provenance entry, with the file it sits in and what the file declares."""
 
     rel: str
-    record: prov.Record
-    entry: prov.Entry
+    record: core_provenance.Record
+    entry: core_provenance.Entry
 
     @property
     def fidelity(self) -> str:
-        return prov.effective_fidelity(self.entry)
+        return core_provenance.effective_fidelity(self.entry)
 
     @property
     def upstream(self) -> str:
@@ -58,20 +58,20 @@ class _Verdict(NamedTuple):
     warnings: list[tuple[str, str]]
 
 
-def _malformed(record: prov.Record, rel: str) -> list[tuple[str, str]]:
+def _malformed(record: core_provenance.Record, rel: str) -> list[tuple[str, str]]:
     # Each problem already says what it costs: a block, an entry or a field.
     return [(rel, problem) for problem in record.malformed]
 
 
-def _unknown_declared(record: prov.Record, rel: str) -> list[tuple[str, str]]:
+def _unknown_declared(record: core_provenance.Record, rel: str) -> list[tuple[str, str]]:
     declared = record.declared
-    if not declared or declared in prov.KNOWN_LICENSES:
+    if not declared or declared in core_provenance.KNOWN_LICENSES:
         return []
     return [
         (
             rel,
             "declares unknown licence `{}`; known: {}".format(
-                declared, ", ".join(prov.KNOWN_LICENSES)
+                declared, ", ".join(core_provenance.KNOWN_LICENSES)
             ),
         )
     ]
@@ -88,7 +88,7 @@ def _unobligated(view: _EntryView) -> _Verdict:
     unrecognised one is reported, and only as a warning.
     """
     entry = view.entry
-    if entry.license and entry.license not in prov.KNOWN_LICENSES:
+    if entry.license and entry.license not in core_provenance.KNOWN_LICENSES:
         return _Verdict([], [(view.rel, f"{view.where}: unrecognised licence `{entry.license}`")])
     return _Verdict([], [])
 
@@ -96,7 +96,7 @@ def _unobligated(view: _EntryView) -> _Verdict:
 def _entry_verdict(view: _EntryView) -> _Verdict:
     """The first problem that applies to an entry decides it; none means it passes."""
     entry = view.entry
-    if entry.kind == prov.BINDING and entry.took and not entry.fidelity:
+    if entry.kind == core_provenance.BINDING and entry.took and not entry.fidelity:
         # `took` records a borrowing; the binding default says nothing was reproduced.
         # Nothing in `took` tells an idea from copied wording, so the gate does not
         # guess: left to the default, reproduced wording would pass obligation-free.
@@ -107,14 +107,14 @@ def _entry_verdict(view: _EntryView) -> _Verdict:
             "`partly-derived` or `largely-derived` plus the upstream `license` "
             "if it was",
         )
-    if entry.fidelity and entry.fidelity not in prov.FIDELITIES:
+    if entry.fidelity and entry.fidelity not in core_provenance.FIDELITIES:
         return _error(
             view,
             "{}: unknown fidelity `{}`; allowed: {}".format(
-                view.where, entry.fidelity, ", ".join(prov.FIDELITIES)
+                view.where, entry.fidelity, ", ".join(core_provenance.FIDELITIES)
             ),
         )
-    if not prov.OBLIGATION.get(view.fidelity, True):
+    if not core_provenance.OBLIGATION.get(view.fidelity, True):
         return _unobligated(view)
     if not view.upstream:
         return _error(
@@ -122,9 +122,9 @@ def _entry_verdict(view: _EntryView) -> _Verdict:
             f"{view.where}: fidelity `{view.fidelity}` copies expression, so the "
             "upstream `license:` is required",
         )
-    if view.upstream not in prov.PERMITTED_OUTBOUND:
+    if view.upstream not in core_provenance.PERMITTED_OUTBOUND:
         return _error(view, f"{view.where}: unknown upstream licence `{view.upstream}`")
-    permitted = prov.PERMITTED_OUTBOUND[view.upstream]
+    permitted = core_provenance.PERMITTED_OUTBOUND[view.upstream]
     if not permitted:
         return _error(
             view,
@@ -151,7 +151,7 @@ def _entry_verdict(view: _EntryView) -> _Verdict:
 
 
 def check_file(
-    record: prov.Record, root: Path
+    record: core_provenance.Record, root: Path
 ) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     """Return (errors, warnings) for one parsed file."""
     rel = os.path.relpath(record.path, root).replace("\\", "/")
@@ -167,8 +167,8 @@ def check_file(
 def check(root: Path) -> Report:
     """Every file's findings, plus the counts the summary line reports."""
     errors, warnings, records = [], [], []
-    for path in prov.iter_files(root):
-        record = prov.parse(path)
+    for path in core_provenance.iter_files(root):
+        record = core_provenance.parse(path)
         records.append(record)
         e, w = check_file(record, root)
         errors.extend(e)
@@ -178,7 +178,7 @@ def check(root: Path) -> Report:
         e
         for r in records
         for e in r.entries
-        if prov.OBLIGATION.get(prov.effective_fidelity(e), True)
+        if core_provenance.OBLIGATION.get(core_provenance.effective_fidelity(e), True)
     ]
     return Report(errors, warnings, records, tracked, obligated)
 
@@ -199,7 +199,7 @@ def entry_payload(root: Path, report: Report) -> list[dict[str, object]]:
             "kind": e.kind,
             "url": e.url,
             "license": e.license,
-            "fidelity": prov.effective_fidelity(e),
+            "fidelity": core_provenance.effective_fidelity(e),
             "effectiveLicense": r.effective,
         }
         for r in report.records

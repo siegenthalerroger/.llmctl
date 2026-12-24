@@ -11,13 +11,13 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from llmctl.core import commits as commitlib
+from llmctl.core import commits as core_commits
 from llmctl.core import workspace
 from llmctl.core.cli_options import Log
 from llmctl.core.errors import WorkspaceError
 from llmctl.core.git import git
 from llmctl.core.workspace import Package
-from llmctl.harness import inputs as bundle_inputs
+from llmctl.harness import inputs as harness_inputs
 from llmctl.harness import layout as harness_layout
 
 from . import plan as release_plan
@@ -58,10 +58,10 @@ def extract_release_notes(body: str) -> str:
     return match.group(1).strip() if match else ""
 
 
-def group_of(commit: commitlib.Commit) -> str:
-    if commitlib.breaking(commit):
+def group_of(commit: core_commits.Commit) -> str:
+    if core_commits.breaking(commit):
         return "breaking"
-    parsed = commitlib.parse(commit.subject)
+    parsed = core_commits.parse(commit.subject)
     if parsed and parsed.type in ("feat", "fix", "docs"):
         return parsed.type
     return "other"
@@ -189,7 +189,7 @@ def tag_plan(ws: Path, package: Package, tag: str) -> release_plan.Plan:
     previous = next(
         (t for t in siblings if release_plan.version_key(release_plan.version_of(t)) < target), None
     )
-    commits = commitlib.log(
+    commits = core_commits.log(
         ws, f"{previous}..{tag}" if previous else tag, f"packages/{package.directory}"
     )
     changes = None
@@ -198,7 +198,7 @@ def tag_plan(ws: Path, package: Package, tag: str) -> release_plan.Plan:
             ws,
             _package_at(ws, package, tag),
             previous,
-            servers_at=lambda ref: bundle_inputs.mcp_servers_at(ws, ref),
+            servers_at=lambda ref: harness_inputs.mcp_servers_at(ws, ref),
         )
     layout = _layout_between(ws, previous, tag) if previous else None
     # A tag that exists was released for some reason; without commits, a server

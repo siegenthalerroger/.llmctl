@@ -11,7 +11,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from llmctl.core import pins, provenance
+from llmctl.core import pins
+from llmctl.core import provenance as core_provenance
 from llmctl.core.errors import PackError
 
 __all__ = [
@@ -31,15 +32,15 @@ def licenses_needed(bundle_dir: Path, dep_licenses: set) -> list[str]:
     defaults covering the authored files, any per-file `license:` override, and
     the licence of every vendored upstream skill.
     """
-    needed = {provenance.DEFAULT_CONTENT, provenance.DEFAULT_CODE}
+    needed = {core_provenance.DEFAULT_CONTENT, core_provenance.DEFAULT_CODE}
     for sub in ("agents", "skills", "instructions", "commands"):
         top = bundle_dir / sub
         if not top.is_dir():
             continue
         for dirpath, _, filenames in os.walk(top):
             for name in sorted(filenames):
-                if provenance.is_content(name):
-                    declared = provenance.parse(Path(dirpath) / name).declared
+                if core_provenance.is_content(name):
+                    declared = core_provenance.parse(Path(dirpath) / name).declared
                     if declared:
                         needed.add(declared)
     for dep in dep_licenses:

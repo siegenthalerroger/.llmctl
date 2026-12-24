@@ -9,7 +9,7 @@ from pathlib import Path
 
 from llmctl.bundle import fixups as bundle_fixups
 from llmctl.core.errors import LayoutError
-from llmctl.gates import references as refs
+from llmctl.gates import references as gates_references
 from llmctl.pack import run as pack_run
 
 from .support import write
@@ -36,15 +36,15 @@ class ReferencesTest(unittest.TestCase):
         write(self.root, "packages/domain/.apm/skills/trip/SKILL.md", skill(body, soft))
 
     def errors(self) -> list[tuple[str, str]]:
-        return refs.check(self.root).errors
+        return gates_references.check(self.root).errors
 
     def test_a_fence_the_rule_refuses_is_an_error_naming_the_file(self) -> None:
         write(self.root, "packages/core/.apm/agents/broken.agent.md", "---\nname: Broken\n--- \n")
         with self.assertRaisesRegex(LayoutError, "broken.agent.md: .*whitespace follows"):
-            refs.check(self.root)
+            gates_references.check(self.root)
 
     def test_every_form_of_reference_is_found(self) -> None:
-        owned = refs.owned_by(self.root / "packages/core", None)
+        owned = gates_references.owned_by(self.root / "packages/core", None)
         for text, name in (
             ("Load the `research` skill.", "research"),
             ("See [r](../../../core/skills/research/SKILL.md).", "research"),
@@ -53,13 +53,13 @@ class ReferencesTest(unittest.TestCase):
             ("The `code-reviewer` agent checks it.", "code-reviewer"),
         ):
             with self.subTest(text):
-                self.assertEqual(refs.references_in(text, owned), {name})
+                self.assertEqual(gates_references.references_in(text, owned), {name})
 
     def test_a_mention_that_names_no_skill_or_agent_is_not_a_reference(self) -> None:
-        owned = refs.owned_by(self.root / "packages/core", None)
+        owned = gates_references.owned_by(self.root / "packages/core", None)
         for text in ("Do some research first.", "A code reviewer would object.", "`research`"):
             with self.subTest(text):
-                self.assertEqual(refs.references_in(text, owned), set())
+                self.assertEqual(gates_references.references_in(text, owned), set())
 
     def test_an_undeclared_reference_fails(self) -> None:
         self.domain("Load the `research` skill.")

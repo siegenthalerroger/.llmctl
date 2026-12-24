@@ -29,8 +29,8 @@ import httpx
 import typer
 
 from .core import cli_options, workspace
-from .core import github as githublib
-from .core import provenance as prov
+from .core import github as core_github
+from .core import provenance as core_provenance
 from .core.git import git
 from .core.github import ApiError
 
@@ -99,7 +99,7 @@ def github_query(url: str) -> Query:
 
 def probe(url: str) -> httpx.Response:
     """HEAD (falling back to GET) an arbitrary URL, for the spec audit."""
-    headers = {"User-Agent": githublib.USER_AGENT}
+    headers = {"User-Agent": core_github.USER_AGENT}
     try:
         response = httpx.head(url, follow_redirects=True, timeout=30.0, headers=headers)
         if response.status_code in (405, 501):
@@ -123,8 +123,8 @@ def tracked_entries(root: Path, kind: str) -> list[dict]:
     most often lands, and it declares that itself.
     """
     entries = []
-    for path in prov.iter_files(root):
-        record = prov.parse(path)
+    for path in core_provenance.iter_files(root):
+        record = core_provenance.parse(path)
         relative = os.path.relpath(path, root).replace("\\", "/")
         for entry in record.entries:
             if entry.kind == kind:
@@ -171,7 +171,7 @@ def recommend_update(item: Item, *, bootstrap: bool = False) -> str:
     requirement relevant to the declared subject; `took` is not consulted, so it
     cannot narrow that. An adaptation is merged, and the reviewer may scope it.
     """
-    if item["kind"] == prov.BINDING:
+    if item["kind"] == core_provenance.BINDING:
         return (
             "bootstrap_assess_all_normative_content"
             if bootstrap
@@ -184,7 +184,7 @@ def recommend_update(item: Item, *, bootstrap: bool = False) -> str:
     )
 
 
-def audit_adapted(item: Item, root: Path, client: githublib.GitHub, options: Options) -> Row:
+def audit_adapted(item: Item, root: Path, client: core_github.GitHub, options: Options) -> Row:
     """Has the upstream file moved since the local one last did?"""
     if not is_github(item["source"]):
         return row(
@@ -233,8 +233,8 @@ def audit_adapted(item: Item, root: Path, client: githublib.GitHub, options: Opt
             commits=changes(client, query, options),
         )
 
-    local_date = githublib.parse_date(local["date"])
-    upstream_date = githublib.parse_date(upstream["date"])
+    local_date = core_github.parse_date(local["date"])
+    upstream_date = core_github.parse_date(upstream["date"])
     days = round((upstream_date - local_date).total_seconds() / 86400.0, 3)
     if local_date >= upstream_date:
         return row(
@@ -258,7 +258,7 @@ def audit_adapted(item: Item, root: Path, client: githublib.GitHub, options: Opt
     )
 
 
-def audit_spec(item: Item, root: Path, client: githublib.GitHub, options: Options) -> Row:
+def audit_spec(item: Item, root: Path, client: core_github.GitHub, options: Options) -> Row:
     """Is the specification still there, and has it moved since we read it?"""
     if is_github(item["source"]):
         return audit_adapted(item, root, client, options)
@@ -298,7 +298,7 @@ def audit_spec(item: Item, root: Path, client: githublib.GitHub, options: Option
             local=local,
         )
 
-    local_date = githublib.parse_date(local["date"])
+    local_date = core_github.parse_date(local["date"])
     upstream = {"sha": "", "date": upstream_date.isoformat()}
     days = round((upstream_date - local_date).total_seconds() / 86400.0, 3)
     if local_date >= upstream_date:
@@ -323,7 +323,7 @@ def audit_spec(item: Item, root: Path, client: githublib.GitHub, options: Option
 
 
 def changes(
-    client: githublib.GitHub,
+    client: core_github.GitHub,
     query: Query,
     options: Options,
     since: datetime | None = None,
@@ -407,7 +407,7 @@ def no_sources_message(kind: str, include: str, exclude: Sequence[str]) -> str:
 def audit_all(
     items: Sequence[Item],
     root: Path,
-    client: githublib.GitHub,
+    client: core_github.GitHub,
     options: Options,
     *,
     specs: bool,
@@ -463,10 +463,10 @@ def main(
 ) -> None:
     """Audit adapted files and cited specifications for upstream drift."""
     root = repo.resolve()
-    token = githublib.token(github_token)
-    client = githublib.GitHub(token)
+    token = core_github.token(github_token)
+    client = core_github.GitHub(token)
 
-    kind = prov.BINDING if specs else prov.ADAPTED
+    kind = core_provenance.BINDING if specs else core_provenance.ADAPTED
     items = [
         i for i in tracked_entries(root, kind) if workspace.included(i["file"], include, exclude)
     ]

@@ -18,7 +18,7 @@ from unittest import mock
 from rich.console import Console
 
 from llmctl import check
-from llmctl.gates import runner as gates
+from llmctl.gates import runner as gates_runner
 from llmctl.gates.runner import Context, Gate, Need, Outcome, Runner
 
 from .support import commit_all, write
@@ -44,7 +44,7 @@ class RunnerCase(unittest.TestCase):
     def gate(self, key: str, *needs: Need, run: Callable[[Context], Outcome] | None = None) -> Gate:
         def record(_ctx: Context) -> Outcome:
             self.ran.append(key)
-            return gates.ok()
+            return gates_runner.ok()
 
         return Gate(key, key, run or record, needs=needs)
 
@@ -92,7 +92,7 @@ class RunnerTest(RunnerCase):
 
 class ProbeTest(RunnerCase):
     def available(self, **context: object) -> dict[str, bool]:
-        return {k: v[0] for k, v in gates.probe(quiet(self.repo, **context)).items()}
+        return {k: v[0] for k, v in gates_runner.probe(quiet(self.repo, **context)).items()}
 
     def test_git_range_needs_a_since_ref_that_resolves(self) -> None:
         self.assertFalse(self.available()["git-range"])
@@ -104,9 +104,9 @@ class ProbeTest(RunnerCase):
         self.assertFalse(self.available(offline=True)["network"])
 
     def test_apm_follows_path(self) -> None:
-        with mock.patch.object(gates.shutil, "which", return_value=None):
+        with mock.patch.object(gates_runner.shutil, "which", return_value=None):
             self.assertFalse(self.available()["apm"])
-        with mock.patch.object(gates.shutil, "which", return_value="/bin/apm"):
+        with mock.patch.object(gates_runner.shutil, "which", return_value="/bin/apm"):
             self.assertTrue(self.available()["apm"])
 
 
@@ -115,7 +115,9 @@ class CheckGatesTest(RunnerCase):
 
     def outcome(self, key: str, *, apm: bool = True, **context: object) -> tuple[str, str]:
         runner = Runner(check.GATES, only=[key])
-        with mock.patch.object(gates.shutil, "which", return_value="/bin/apm" if apm else None):
+        with mock.patch.object(
+            gates_runner.shutil, "which", return_value="/bin/apm" if apm else None
+        ):
             runner.run(quiet(self.repo, **context))
         row = runner.rows[0]
         return row["status"], row["detail"]
@@ -204,7 +206,7 @@ class PackGateTest(RunnerCase):
 
     def run_pack_gate(
         self, checks: Callable[..., Iterator[check._Checked]] | None = None
-    ) -> gates.Outcome:
+    ) -> gates_runner.Outcome:
         with contextlib.ExitStack() as stack:
             stack.enter_context(
                 mock.patch.object(
@@ -219,7 +221,7 @@ class PackGateTest(RunnerCase):
 
     def test_the_first_failing_check_ends_the_gate(self) -> None:
         def checks(*_args: object) -> Iterator[check._Checked]:
-            yield check._Checked(failure=gates.fail("bad"))
+            yield check._Checked(failure=gates_runner.fail("bad"))
             raise AssertionError("a later check ran")
 
         outcome = self.run_pack_gate(checks)

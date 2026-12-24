@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from llmctl.gates import hook_files as check_hook_files
+from llmctl.gates import hook_files as gates_hook_files
 
 from .support import write
 
@@ -36,19 +36,19 @@ class HookFilesTest(unittest.TestCase):
             ["a.instructions.md", "b.instructions.md"],
             {"a.instructions.md": "Be brief.\n", "b.instructions.md": "---\napplyTo: x\n---\nB\n"},
         )
-        self.assertEqual(check_hook_files.check(root), [])
+        self.assertEqual(gates_hook_files.check(root), [])
 
     def test_always_on_file_missing_from_hook_is_reported(self) -> None:
         root = self.repo(
             ["a.instructions.md"], {"a.instructions.md": "A\n", "new.instructions.md": "N\n"}
         )
-        (error,) = check_hook_files.check(root)
+        (error,) = gates_hook_files.check(root)
         self.assertIn("new.instructions.md", error[1])
 
     def test_scoped_file_missing_from_hook_is_reported(self) -> None:
         scoped = "---\napplyTo: x\n---\nS\n"
         root = self.repo([], {"s.instructions.md": scoped})
-        (error,) = check_hook_files.check(root)
+        (error,) = gates_hook_files.check(root)
         self.assertIn("s.instructions.md", error[1])
 
     def test_listed_file_that_does_not_exist_and_duplicates_are_reported(self) -> None:
@@ -56,7 +56,7 @@ class HookFilesTest(unittest.TestCase):
             ["a.instructions.md", "a.instructions.md", "gone.instructions.md"],
             {"a.instructions.md": "A\n"},
         )
-        messages = [m for _, m in check_hook_files.check(root)]
+        messages = [m for _, m in gates_hook_files.check(root)]
         self.assertEqual(len(messages), 2)
         self.assertTrue(any("gone.instructions.md" in m for m in messages))
         self.assertTrue(any("more than once" in m for m in messages))
