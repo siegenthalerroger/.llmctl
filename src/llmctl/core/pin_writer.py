@@ -19,7 +19,7 @@ from . import provenance as core_provenance
 from .errors import LlmctlError
 from .frontmatter_edits import Document, Edit, apply
 
-__all__ = ["PinError", "with_pin", "write_pin"]
+__all__ = ["PinError", "pinned_bytes", "with_pin", "write_pin"]
 
 _REVISION = "revision"
 _ATTACHMENT_VERSIONS = "attachmentVersions"
@@ -33,17 +33,20 @@ class PinError(LlmctlError):
 
 def write_pin(path: Path, *, kind: str, url: str, pin: core_provenance.Pin) -> bool:
     """`with_pin` on the file at `path`; False, leaving it untouched, when already current."""
-    with path.open(encoding="utf-8", newline="") as file:
-        text = file.read()
+    data = path.read_bytes()
     try:
-        updated = with_pin(text, kind=kind, url=url, pin=pin)
+        updated = pinned_bytes(data, kind=kind, url=url, pin=pin)
     except PinError as err:
         raise PinError(f"{path}: {err}") from err
-    if updated == text:
+    if updated == data:
         return False
-    with path.open("w", encoding="utf-8", newline="") as file:
-        file.write(updated)
+    path.write_bytes(updated)
     return True
+
+
+def pinned_bytes(data: bytes, *, kind: str, url: str, pin: core_provenance.Pin) -> bytes:
+    """`with_pin` on a file's content as stored, so its line endings survive."""
+    return with_pin(data.decode("utf-8"), kind=kind, url=url, pin=pin).encode("utf-8")
 
 
 def with_pin(text: str, *, kind: str, url: str, pin: core_provenance.Pin) -> str:

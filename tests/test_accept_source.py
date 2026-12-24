@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -138,17 +139,25 @@ class AcceptSourceTest(unittest.TestCase):
                 self.assertIn(SECOND, result.stderr)
                 self.assertEqual((first.read_bytes(), second.read_bytes()), before)
 
+    def writing(self, store: Callable[[Callable[..., None], Path, bytes], None]) -> mock._patch:
+        """Put `store` in place of the per-file write, handing it the real one."""
+        real = accept_source._write_bytes
+        return mock.patch.object(
+            accept_source, "_write_bytes", lambda path, data: store(real, path, data)
+        )
+
     def failing_on_second(self, *, partial: bool) -> mock._patch:
-        real = accept_source.write_pin
+        failed: list[Path] = []
 
-        def write_pin(path: Path, **kwargs: object) -> bool:
-            if path.name == "second.md":
+        def store(real: Callable[..., None], path: Path, data: bytes) -> None:
+            if path.name == "second.md" and not failed:
+                failed.append(path)
                 if partial:
-                    path.write_bytes(b"")
+                    real(path, data[: len(data) // 2])
                 raise PermissionError("denied")
-            return real(path, **kwargs)  # type: ignore[arg-type]
+            real(path, data)
 
-        return mock.patch.object(accept_source, "write_pin", write_pin)
+        return self.writing(store)
 
     def test_a_failed_write_restores_every_file_and_names_the_failure(self) -> None:
         for partial in (False, True):
@@ -163,20 +172,122 @@ class AcceptSourceTest(unittest.TestCase):
                 self.assertEqual(result.exit_code, 1, result.output)
                 self.assertIsInstance(result.exception, SystemExit)
                 self.assertIn(f"{SECOND}: denied", result.stderr)
+                self.assertNotIn("not restored", result.stderr)
                 self.assertEqual((first.read_bytes(), second.read_bytes()), before)
 
     def test_a_file_that_cannot_be_restored_is_named(self) -> None:
         first = self.declare(FIRST, GUIDE)
         self.declare(SECOND, GUIDE)
+        stored: list[Path] = []
 
-        with (
-            self.failing_on_second(partial=False),
-            mock.patch.object(Path, "write_bytes", side_effect=PermissionError("locked")),
-        ):
+        def store(real: Callable[..., None], path: Path, data: bytes) -> None:
+            if stored:
+                raise PermissionError("locked")
+            stored.append(path)
+            real(path, data)
+
+        with self.writing(store):
             result = self.run_command(FIRST, SECOND)
 
         self.assertEqual(result.exit_code, 1, result.output)
         self.assertIn(f"not restored, still changed: {first.resolve()}", result.stderr)
+
+    def changing_after_first_write(self, path: Path, content: bytes) -> mock._patch:
+        stored: list[Path] = []
+
+        def store(real: Callable[..., None], target: Path, data: bytes) -> None:
+            real(target, data)
+            if not stored:
+                path.write_bytes(content)
+            stored.append(target)
+
+        return self.writing(store)
+
+    def test_a_later_file_changed_after_validation_restores_the_earlier_one(self) -> None:
+        url = "https://github.com/example/repo"
+        a = self.declare("a.md", url)
+        b = self.declare("b.md", url)
+        original = a.read_bytes()
+        edited = original.replace(b"example/repo", b"changed/repo")
+
+        with (
+            self.changing_after_first_write(b, edited),
+            self.assertRaisesRegex(accept_source.Refusal, "b.md: changed since"),
+        ):
+            accept_source.accept(self.repo, ["a.md", "b.md"], url, "a" * 40)
+
+        self.assertEqual((a.read_bytes(), b.read_bytes()), (original, edited))
+
+    def test_a_first_file_changed_after_validation_stops_every_write(self) -> None:
+        first = self.declare(FIRST, GUIDE)
+        second = self.declare(SECOND, GUIDE)
+        before = second.read_bytes()
+        edited = first.read_bytes() + b"edited\n"
+        real_plan = accept_source._plan
+
+        def plan_then_edit(*args: object) -> accept_source.Planned:
+            planned = real_plan(*args)  # type: ignore[arg-type]
+            if planned.file == SECOND:
+                first.write_bytes(edited)
+            return planned
+
+        with (
+            mock.patch.object(accept_source, "_plan", plan_then_edit),
+            mock.patch.object(accept_source, "_write_bytes") as store,
+        ):
+            result = self.run_command(FIRST, SECOND)
+
+        self.assertEqual(result.exit_code, 1, result.output)
+        self.assertIn(f"{FIRST}: changed since it was validated", result.stderr)
+        store.assert_not_called()
+        self.assertEqual((first.read_bytes(), second.read_bytes()), (edited, before))
+
+    def test_two_earlier_writes_are_restored_when_a_third_file_changed(self) -> None:
+        third_name = f"{SKILLS}/references/third.md"
+        paths = [self.declare(name, GUIDE) for name in (FIRST, SECOND, third_name)]
+        original = paths[0].read_bytes()
+        edited = original + b"edited\n"
+
+        with self.changing_after_first_write(paths[2], edited):
+            result = self.run_command(FIRST, SECOND, third_name)
+
+        self.assertEqual(result.exit_code, 1, result.output)
+        self.assertIn(f"{third_name}: changed since it was validated", result.stderr)
+        self.assertEqual([p.read_bytes() for p in paths], [original, original, edited])
+
+    def test_an_edit_made_over_a_written_file_is_reported_and_kept(self) -> None:
+        first = self.declare(FIRST, GUIDE)
+        second = self.declare(SECOND, GUIDE)
+        before = second.read_bytes()
+        edited = first.read_bytes() + b"edited\n"
+
+        def store(real: Callable[..., None], path: Path, data: bytes) -> None:
+            if path.name == "second.md":
+                first.write_bytes(edited)
+                raise PermissionError("denied")
+            real(path, data)
+
+        with self.writing(store):
+            result = self.run_command(FIRST, SECOND)
+
+        self.assertEqual(result.exit_code, 1, result.output)
+        self.assertIn(f"not restored, changed by something else: {first.resolve()}", result.stderr)
+        self.assertEqual((first.read_bytes(), second.read_bytes()), (edited, before))
+
+    def test_a_file_named_twice_is_written_once(self) -> None:
+        path = self.declare(FIRST, GUIDE)
+        result = self.run_command(FIRST, str(path))
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(result.stdout, f"{FIRST}: recorded {SHA}\n{path}: already current\n")
+        self.assertEqual(self.pinned(path), [SHA])
+
+    def test_crlf_line_endings_survive(self) -> None:
+        path = self.declare(FIRST, GUIDE)
+        path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+        result = self.run_command(FIRST)
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(self.pinned(path), [SHA])
+        self.assertEqual(path.read_bytes().count(b"\n"), path.read_bytes().count(b"\r\n"))
 
     def test_a_file_outside_the_repo_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as elsewhere:
