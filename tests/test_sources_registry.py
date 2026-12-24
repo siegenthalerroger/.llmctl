@@ -10,7 +10,7 @@ from llmctl.core import github as core_github
 from llmctl.core.provenance import Entry
 from llmctl.core.tracking import Pin, Tracking
 from llmctl.sources import registry
-from llmctl.sources.base import Source, Status
+from llmctl.sources.base import Provider, Source, Status
 from llmctl.sources.git import GitProvider
 from llmctl.sources.web import WebProvider
 
@@ -45,12 +45,20 @@ def entry(url: str, tracking: Tracking | None = None) -> Entry:
     return Entry(url, "object", "adaptedFrom", tracking=tracking)
 
 
+def problems(declared: Entry) -> list[str]:
+    return registry.entry_problems(declared.kind, registry.source_for(declared), providers())
+
+
+def provider_of(declared: Entry) -> Provider | None:
+    return providers().get(registry.source_for(declared).type)
+
+
 class InferenceTest(unittest.TestCase):
     def test_the_host_picks_the_provider(self) -> None:
         for url, name, kind in ((GITHUB, "git", GitProvider), (PAGE, "web", WebProvider)):
             with self.subTest(url=url):
                 self.assertEqual(registry.source_for(entry(url)).type, name)
-                self.assertIsInstance(registry.provider_for(entry(url), providers()), kind)
+                self.assertIsInstance(provider_of(entry(url)), kind)
 
     def test_the_source_carries_the_declared_track_and_pin(self) -> None:
         pin = Pin(revision="a" * 40)
@@ -60,10 +68,17 @@ class InferenceTest(unittest.TestCase):
             Source(url=GITHUB, type="git", track="releases", accepted=pin),
         )
 
+    def test_a_spelled_out_type_is_the_same_source_as_an_inferred_one(self) -> None:
+        inferred = registry.source_for(entry(GITHUB))
+        declared = registry.source_for(entry(GITHUB, Tracking(type="git")))
+        self.assertEqual((inferred.declared_type, declared.declared_type), (None, "git"))
+        self.assertEqual(inferred, declared)
+        self.assertEqual(hash(inferred), hash(declared))
+
     def test_a_declaration_overrides_the_web_fallback(self) -> None:
         declared = entry(PAGE, Tracking(type="unknown"))
-        self.assertIsNone(registry.provider_for(declared, providers()))
-        self.assertEqual(registry.entry_problems(declared, providers()), [])
+        self.assertIsNone(provider_of(declared))
+        self.assertEqual(problems(declared), [])
         seen = registry.observe(registry.source_for(declared), providers(), details=True)
         self.assertEqual(seen.status, Status.NOT_TRACKABLE)
 
@@ -71,12 +86,10 @@ class InferenceTest(unittest.TestCase):
         for name in ("web", "unknown", "paged"):
             with self.subTest(name=name):
                 declared = entry(GITHUB, Tracking(type=name))
-                found = registry.entry_problems(declared, providers())
+                found = problems(declared)
                 self.assertTrue(any("contradicts the URL" in problem for problem in found), found)
                 self.assertEqual(registry.source_for(declared).type, "git")
-        self.assertEqual(
-            registry.entry_problems(entry(GITHUB, Tracking(type="git")), providers()), []
-        )
+        self.assertEqual(problems(entry(GITHUB, Tracking(type="git"))), [])
 
 
 class UnreadableGitHubUrlTest(unittest.TestCase):
@@ -84,8 +97,8 @@ class UnreadableGitHubUrlTest(unittest.TestCase):
         for url in NOT_CONTENT:
             with self.subTest(url=url):
                 declared = entry(url, Tracking(type="unknown"))
-                self.assertEqual(registry.entry_problems(declared, providers()), [])
-                self.assertIsNone(registry.provider_for(declared, providers()))
+                self.assertEqual(problems(declared), [])
+                self.assertIsNone(provider_of(declared))
                 source = registry.source_for(declared)
                 self.assertEqual(source.type, "unknown")
                 seen = registry.observe(source, providers(), details=True)
@@ -95,31 +108,31 @@ class UnreadableGitHubUrlTest(unittest.TestCase):
         for url in NOT_CONTENT:
             with self.subTest(url=url):
                 self.assertEqual(registry.source_for(entry(url)).type, "git")
-                (found,) = registry.entry_problems(entry(url), providers())
+                (found,) = problems(entry(url))
                 self.assertIn("`tracking: {type: unknown}` keeps it listed", found)
 
     def test_it_still_takes_no_pin_and_no_track(self) -> None:
         tracking = Tracking(type="unknown", track="releases", pin=Pin(revision="a" * 40))
-        found = registry.entry_problems(entry(NOT_CONTENT[0], tracking), providers())
+        found = problems(entry(NOT_CONTENT[0], tracking))
         self.assertEqual(len(found), 2, found)
 
     def test_it_cannot_be_declared_as_a_web_page(self) -> None:
         declared = entry(NOT_CONTENT[0], Tracking(type="web"))
-        found = registry.entry_problems(declared, providers())
+        found = problems(declared)
         self.assertTrue(any("contradicts the URL" in problem for problem in found), found)
 
     def test_a_repository_tree_or_blob_url_cannot_be_declared_unknown(self) -> None:
         for url in CONTENT:
             with self.subTest(url=url):
                 declared = entry(url, Tracking(type="unknown"))
-                (found,) = registry.entry_problems(declared, providers())
+                (found,) = problems(declared)
                 self.assertIn("contradicts the URL", found)
                 self.assertEqual(registry.source_for(declared).type, "git")
 
 
 class ProblemsTest(unittest.TestCase):
     def test_an_unregistered_type_names_the_allowed_ones(self) -> None:
-        (found,) = registry.entry_problems(entry(PAGE, Tracking(type="paged")), providers())
+        (found,) = problems(entry(PAGE, Tracking(type="paged")))
         self.assertIn(f"adaptedFrom -> {PAGE}: unknown type `paged`", found)
         for name in ("git", "web", "unknown"):
             self.assertIn(f"`{name}`", found)
@@ -131,21 +144,21 @@ class ProblemsTest(unittest.TestCase):
         }
         for message, tracking in cases.items():
             with self.subTest(message=message):
-                (found,) = registry.entry_problems(entry(PAGE, tracking), providers())
+                (found,) = problems(entry(PAGE, tracking))
                 self.assertIn(message, found)
 
     def test_the_providers_own_rules_apply(self) -> None:
         declared = entry(PAGE, Tracking(track="releases"))
-        (found,) = registry.entry_problems(declared, providers())
+        (found,) = problems(declared)
         self.assertIn("`track`", found)
 
     def test_git_declared_for_another_host_is_refused(self) -> None:
         declared = entry("https://gitlab.com/acme/tool", Tracking(type="git"))
-        (found,) = registry.entry_problems(declared, providers())
+        (found,) = problems(declared)
         self.assertIn("github.com URLs only", found)
         seen = registry.observe(registry.source_for(declared), providers(), details=True)
         self.assertEqual(seen.status, Status.FETCH_FAILED)
 
     def test_an_untracked_entry_has_no_problem(self) -> None:
         for url in (GITHUB, PAGE):
-            self.assertEqual(registry.entry_problems(entry(url), providers()), [])
+            self.assertEqual(problems(entry(url)), [])

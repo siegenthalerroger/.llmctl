@@ -164,7 +164,7 @@ def audit_all(
     results = []
     for declaration in declarations:
         source = source_for(declaration.entry)
-        problems = entry_problems(declaration.entry, providers)
+        problems = entry_problems(declaration.entry.kind, source, providers)
         if problems:
             invalid = Observation(
                 status=Status.NOT_TRACKABLE,

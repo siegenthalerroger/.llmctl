@@ -21,7 +21,7 @@ import typer
 from .core import cli_options
 from .core import provenance as core_provenance
 from .sources.base import Provider
-from .sources.registry import entry_problems, offline_providers
+from .sources.registry import entry_problems, offline_providers, source_for
 
 
 class Report(NamedTuple):
@@ -42,7 +42,11 @@ def _repeated_urls(record: core_provenance.Record) -> list[str]:
 
 
 def _file_problems(record: core_provenance.Record, providers: Mapping[str, Provider]) -> list[str]:
-    found = [problem for entry in record.entries for problem in entry_problems(entry, providers)]
+    found = [
+        problem
+        for entry in record.entries
+        for problem in entry_problems(entry.kind, source_for(entry), providers)
+    ]
     return found + _repeated_urls(record)
 
 

@@ -35,6 +35,8 @@ class Source:
 
     url: str
     type: str
+    # Not compared: a type spelled out or inferred is observed alike, so shares one reading.
+    declared_type: str | None = field(default=None, compare=False)
     track: str | None = None
     accepted: Pin = field(default_factory=Pin)
 
