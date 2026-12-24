@@ -7,6 +7,8 @@ metadata:
     authoritativeSpec:
       - "https://code.claude.com/docs/en/plugins/loading"
       - "https://code.claude.com/docs/en/plugins/install"
+      - "https://code.claude.com/docs/en/commands"
+      - "https://code.claude.com/docs/en/costs"
       - "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference"
       - "https://developers.openai.com/plugins/build/plugins"
       - "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md"
@@ -44,6 +46,10 @@ A name match is a lead, not proof: open the file before calling it a copy of llm
 - whether Copilot CLI's global `autoUpdate` setting or `COPILOT_AUTO_UPDATE` affects a marketplace you added;
 - resources switched off with `pi config`;
 - an older `apm install` of these packages (`~/.apm/`, or rules and agents it deployed into a harness's folders), a marketplace added twice under different names, and anything else that looks like llmctl content outside the plugin directories.
+
+## Past sessions
+
+After the report, suggest that the user run `/insights` in Claude Code to look for friction across past sessions. That command analyses the sessions through the session's model provider, whereas the doctor script never reads or sends session content. `/insights` is not available in cloud sessions. Only suggest it; never run it yourself.
 
 ## Where no script can run
 
