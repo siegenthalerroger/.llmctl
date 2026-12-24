@@ -2,14 +2,16 @@
 
 `llmctl-accept-source --file F --url U --revision R` writes R as the pin of U in each F.
 The revision is always the caller's: looking up the latest one could accept a change
-nobody read. Nothing is requested and nothing is committed. Every file is validated
-before any is written, and a failed write restores those already written, so a refusal
-leaves the tree as it was unless it names a file it could not restore.
+nobody read. Nothing is requested and nothing is committed. Every file is validated and
+its new content rendered before any is written, and exactly that content is written, only
+over the content it was rendered from. A file that has changed since, or a failed write,
+restores the files already written, so a refusal leaves this command's changes undone
+unless it names a file it could not restore. Nobody else's edit is overwritten.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import NamedTuple
@@ -19,7 +21,7 @@ import typer
 from .core import cli_options
 from .core import provenance as core_provenance
 from .core.errors import LlmctlError
-from .core.pin_writer import with_pin, write_pin
+from .core.pin_writer import pinned_bytes
 from .sources.base import Provider
 from .sources.registry import entry_problems, offline_providers
 
@@ -49,51 +51,85 @@ def _inside(repo: Path, file: str) -> Path:
 
 
 class Planned(NamedTuple):
-    """One write that nothing stands against."""
+    """One validated write: the content it was made from and the content to store."""
 
     file: str
     path: Path
-    kind: str
-    pin: core_provenance.Pin
+    original: bytes
+    rendered: bytes
 
 
 def _plan(
     repo: Path, file: str, url: str, revision: str, providers: Mapping[str, Provider]
 ) -> Planned:
     path = _inside(repo, file)
-    entry = _only_declaration(core_provenance.parse(path), url)
+    original = path.read_bytes()
+    text = original.decode("utf-8").replace("\r\n", "\n")
+    entry = _only_declaration(core_provenance.parse_text(text, path), url)
     tracking = entry.tracking or core_provenance.Tracking()
     pin = replace(tracking.pin, revision=revision)
     problems = entry_problems(replace(entry, tracking=replace(tracking, pin=pin)), providers)
     if problems:
         raise Refusal("; ".join(problems))
-    with_pin(path.read_bytes().decode("utf-8"), kind=entry.kind, url=url, pin=pin)
-    return Planned(file, path, entry.kind, pin)
+    rendered = pinned_bytes(original, kind=entry.kind, url=url, pin=pin)
+    return Planned(file, path, original, rendered)
 
 
-def _restore(originals: Mapping[Path, bytes]) -> list[Path]:
-    """Put back every file that differs from its original; the ones that could not be."""
-    stuck = []
-    for path, original in originals.items():
-        try:
-            if path.read_bytes() != original:
-                path.write_bytes(original)
-        except OSError:
-            stuck.append(path)
-    return stuck
+def _write_bytes(path: Path, data: bytes) -> None:
+    path.write_bytes(data)
 
 
-def _write_all(planned: list[Planned], url: str) -> list[tuple[str, bool]]:
-    originals: dict[Path, bytes] = {}
+def _undo(edit: Planned, *, interrupted: bool) -> str:
+    """Put the original back, returning what stands in the way, if anything.
+
+    Only content this run stored is overwritten: all of what it rendered or, after an
+    interrupted write, any beginning of it.
+    """
+    try:
+        current = edit.path.read_bytes()
+        if current == edit.original:
+            return ""
+        ours = edit.rendered.startswith(current) if interrupted else current == edit.rendered
+        if not ours:
+            return f"\nnot restored, changed by something else: {edit.path}"
+        _write_bytes(edit.path, edit.original)
+    except OSError:
+        return f"\nnot restored, still changed: {edit.path}"
+    return ""
+
+
+def _rolled_back(
+    reason: str, written: Iterable[Planned], *, interrupted: Planned | None = None
+) -> Refusal:
+    stuck = [_undo(edit, interrupted=False) for edit in written]
+    if interrupted:
+        stuck.append(_undo(interrupted, interrupted=True))
+    return Refusal(reason + "".join(stuck))
+
+
+def _write_all(planned: list[Planned]) -> list[tuple[str, bool]]:
+    written: dict[Path, Planned] = {}
     results = []
-    for write in planned:
+    for edit in planned:
+        if edit.path in written:
+            results.append((edit.file, False))
+            continue
         try:
-            originals.setdefault(write.path, write.path.read_bytes())
-            changed = write_pin(write.path, kind=write.kind, url=url, pin=write.pin)
+            current = edit.path.read_bytes()
         except OSError as exc:
-            stuck = "".join(f"\nnot restored, still changed: {p}" for p in _restore(originals))
-            raise Refusal(f"{write.file}: {exc}{stuck}") from exc
-        results.append((write.file, changed))
+            raise _rolled_back(f"{edit.file}: {exc}", written.values()) from exc
+        if current != edit.original:
+            reason = f"{edit.file}: changed since it was validated, so it was left as it is"
+            raise _rolled_back(reason, written.values())
+        changed = edit.rendered != edit.original
+        if changed:
+            try:
+                _write_bytes(edit.path, edit.rendered)
+            except OSError as exc:
+                reason = f"{edit.file}: {exc}"
+                raise _rolled_back(reason, written.values(), interrupted=edit) from exc
+            written[edit.path] = edit
+        results.append((edit.file, changed))
     return results
 
 
@@ -109,7 +145,7 @@ def accept(repo: Path, files: list[str], url: str, revision: str) -> list[tuple[
             refusals.append(f"{file}: {exc}")
     if refusals:
         raise Refusal("\n".join(refusals))
-    return _write_all(planned, url)
+    return _write_all(planned)
 
 
 def main(
