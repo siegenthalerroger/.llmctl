@@ -160,14 +160,14 @@ class GitProvider:
     def _no_answer_warning(self, query: Query) -> str:
         """What probing the commit its URL names found wrong, or "" when the source answers."""
         try:
-            answers = self._answers(query)
+            answers = self._commit_target_exists(query)
         except ApiError as exc:
             if exc.status != httpx.codes.NOT_FOUND:
                 return f"{_NOT_CHECKED}: {exc}"
             answers = False
         return "" if answers else f"{_NO_ANSWER}: not_found"
 
-    def _answers(self, query: Query) -> bool:
+    def _commit_target_exists(self, query: Query) -> bool:
         if query.path:
             return self.client.path_exists(query.owner, query.repo, query.path, query.ref)
         # `path_exists` takes the repository root for granted, so read the commit itself.

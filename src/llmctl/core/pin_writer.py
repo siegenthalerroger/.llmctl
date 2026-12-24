@@ -142,7 +142,7 @@ def _edits(
     if isinstance(value, ScalarNode):
         return _listed_inline_url(document, key, value, unit, pin, where)
     _require_block(value, "the list, which would need restructuring,", where)
-    item = _item(value, url, where)
+    item = _find_entry_by_url(value, url, where)
     _require_written_after(item, key, where)
     if isinstance(item, ScalarNode):
         return _expanded_item(document, item, unit, pin, where)
@@ -154,7 +154,7 @@ def _edits(
     return _changed_pin_fields(document, _pairs(item)["tracking"][1], pin, where)
 
 
-def _item(sequence: Node, url: str, where: str) -> Node:
+def _find_entry_by_url(sequence: Node, url: str, where: str) -> Node:
     for item in sequence.value:
         if isinstance(item, ScalarNode):
             node = item

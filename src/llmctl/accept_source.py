@@ -43,14 +43,14 @@ def _only_declaration(record: core_provenance.Record, url: str) -> core_provenan
     raise Refusal(f"{url} is {what}{unread}")
 
 
-def _inside(repo: Path, file: str) -> Path:
+def _resolve_repo_file(repo: Path, file: str) -> Path:
     path = (repo / file).resolve()
     if not path.is_relative_to(repo.resolve()):
         raise Refusal(f"is outside {repo}")
     return path
 
 
-class Planned(NamedTuple):
+class PlannedEdit(NamedTuple):
     """One validated write: the content it was made from and the content to store."""
 
     file: str
@@ -61,8 +61,8 @@ class Planned(NamedTuple):
 
 def _plan(
     repo: Path, file: str, url: str, revision: str, providers: Mapping[str, Provider]
-) -> Planned:
-    path = _inside(repo, file)
+) -> PlannedEdit:
+    path = _resolve_repo_file(repo, file)
     original = path.read_bytes()
     text = original.decode("utf-8").replace("\r\n", "\n")
     entry = _only_declaration(core_provenance.parse_text(text, path), url)
@@ -72,14 +72,14 @@ def _plan(
     if problems:
         raise Refusal("; ".join(problems))
     rendered = pinned_bytes(original, kind=entry.kind, url=url, pin=pin)
-    return Planned(file, path, original, rendered)
+    return PlannedEdit(file, path, original, rendered)
 
 
 def _write_bytes(path: Path, data: bytes) -> None:
     path.write_bytes(data)
 
 
-def _undo(edit: Planned, *, interrupted: bool) -> str:
+def _undo(edit: PlannedEdit, *, interrupted: bool) -> str:
     """Put the original back, returning what stands in the way, if anything.
 
     Only content this run stored is overwritten: all of what it rendered or, after an
@@ -99,7 +99,7 @@ def _undo(edit: Planned, *, interrupted: bool) -> str:
 
 
 def _rolled_back(
-    reason: str, written: Iterable[Planned], *, interrupted: Planned | None = None
+    reason: str, written: Iterable[PlannedEdit], *, interrupted: PlannedEdit | None = None
 ) -> Refusal:
     stuck = [_undo(edit, interrupted=False) for edit in written]
     if interrupted:
@@ -107,8 +107,8 @@ def _rolled_back(
     return Refusal(reason + "".join(stuck))
 
 
-def _write_all(planned: list[Planned]) -> list[tuple[str, bool]]:
-    written: dict[Path, Planned] = {}
+def _write_all(planned: list[PlannedEdit]) -> list[tuple[str, bool]]:
+    written: dict[Path, PlannedEdit] = {}
     results = []
     for edit in planned:
         if edit.path in written:

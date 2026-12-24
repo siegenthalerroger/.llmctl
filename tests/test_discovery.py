@@ -31,7 +31,7 @@ class DiscoveryTest(unittest.TestCase):
         write(root, "README.md", frontmatter(block("adaptedFrom", f"{GH}6")))
 
         found = {
-            kind: {(d.file, d.entry.url): d for d in check_updates.tracked_entries(root, kind)}
+            kind: {(d.file, d.entry.url): d for d in check_updates.source_declarations(root, kind)}
             for kind in core_provenance.PROVENANCE_KEYS
         }
         self.assertEqual(
@@ -56,7 +56,7 @@ class DiscoveryTest(unittest.TestCase):
         audited = {
             d.file
             for kind in core_provenance.PROVENANCE_KEYS
-            for d in check_updates.tracked_entries(ROOT, kind)
+            for d in check_updates.source_declarations(ROOT, kind)
         }
         self.assertEqual(declared - audited, set())
 
