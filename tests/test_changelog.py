@@ -233,9 +233,10 @@ class LayoutMigrationNotesTest(unittest.TestCase):
         self.assertIn("edit the dependency's `path` to `plugins/llmctl-<name>`", text)
 
     def test_the_pi_changelog_section_carries_the_exclusion_steps(self) -> None:
-        text = self.pi_text(self.release_entries())
+        entries = self.release_entries()
+        text = self.pi_text(entries)
         section = text.split("## 2026.12.1", 1)[1]
-        self.assertIn("### a 2026.12.1", section)
+        self.assertIn(f"### a {entries[0].version}", section)
         self.assertIn("An exclusion that still names the versioned folder", section)
         self.assertIn("`plugins/<name>-*/**` pattern to `plugins/<name>/**`", section)
         self.assertEqual(text.count("\n## "), 1)

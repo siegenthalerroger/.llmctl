@@ -9,7 +9,7 @@ from __future__ import annotations
 import io
 import shutil
 import tarfile
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal, assert_never
@@ -57,7 +57,7 @@ def export_tree(ws: Path, ref: str, dest: Path) -> None:
 
 
 @contextmanager
-def pack_root(ws: Path, source: PackSource, scratch: Path) -> Iterator[Path]:
+def pack_root(ws: Path, source: PackSource, scratch: Path) -> Generator[Path, None, None]:
     """The tree a pack reads every input from: `ws` itself, or HEAD exported whole.
 
     A release packs HEAD, so the catalogue, the licence texts and map, the

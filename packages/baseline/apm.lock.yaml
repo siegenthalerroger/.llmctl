@@ -1,67 +1,79 @@
 lockfile_version: '4'
-apm_version: 0.40.3
+apm_version: 1.0.0
 manifest_targets: []
 dependencies:
 - repo_url: blader/humanizer
   name: humanizer
   host: github.com
-  resolved_commit: 523374dee72d67c7b2b5f858ea0094ffda49c3ac
-  resolved_ref: 523374dee72d67c7b2b5f858ea0094ffda49c3ac
-  version: 2.9.1
+  resolved_commit: 4440bf266fc1958ed52729e830c0c9139f6dbfc3
+  resolved_ref: 4440bf266fc1958ed52729e830c0c9139f6dbfc3
+  version: 5.0.2
   package_type: marketplace_plugin
   deployed_files:
   - .claude/skills/humanizer
+  - .claude/skills/humanizer/.agents/plugins/marketplace.json
   - .claude/skills/humanizer/.claude-plugin/marketplace.json
   - .claude/skills/humanizer/.claude-plugin/plugin.json
+  - .claude/skills/humanizer/.codex-plugin/logo.png
+  - .claude/skills/humanizer/.codex-plugin/plugin.json
+  - .claude/skills/humanizer/.cursor-plugin/plugin.json
+  - .claude/skills/humanizer/.gitattributes
+  - .claude/skills/humanizer/.github/ISSUE_TEMPLATE/config.yml
+  - .claude/skills/humanizer/.github/ISSUE_TEMPLATE/new-pattern.yml
+  - .claude/skills/humanizer/.github/ISSUE_TEMPLATE/rewrite-problem.yml
   - .claude/skills/humanizer/.github/workflows/validate.yml
   - .claude/skills/humanizer/AGENTS.md
+  - .claude/skills/humanizer/CHANGELOG.md
   - .claude/skills/humanizer/LICENSE
   - .claude/skills/humanizer/README.md
   - .claude/skills/humanizer/SKILL.md
   - .claude/skills/humanizer/agents/openai.yaml
-  - .claude/skills/humanizer/scripts/validate-package.py
+  - .claude/skills/humanizer/assets/cfo-ai.svg
+  - .claude/skills/humanizer/assets/undo-send.svg
+  - .claude/skills/humanizer/package.json
+  - .claude/skills/humanizer/skills/humanizer/LICENSE
+  - .claude/skills/humanizer/skills/humanizer/SKILL.md
+  - .claude/skills/humanizer/tests/edits.md
   deployed_file_hashes:
-    .claude/skills/humanizer/.claude-plugin/marketplace.json: sha256:141736822a343ca0b605d7a9298fef4b692a69368215338df76efb876af442e4
-    .claude/skills/humanizer/.claude-plugin/plugin.json: sha256:f31bf57f37eabb0d4e2eab4deb4f69bf64cc4db164d4809cc57f8c9502aa4eb8
-    .claude/skills/humanizer/.github/workflows/validate.yml: sha256:4ee5852335371388b4a621e2a1e5d0115b3046d214ff2b43377a2422e77a4185
-    .claude/skills/humanizer/AGENTS.md: sha256:9394319b85795f13527b6462ac660d8e59ac43dd0e84f2bb2c3a1891e62ad402
+    .claude/skills/humanizer/.agents/plugins/marketplace.json: sha256:580a9db213e629ed3143e296dcd9ffe505da3e9ff75710ca70b062d0e72a495c
+    .claude/skills/humanizer/.claude-plugin/marketplace.json: sha256:e539740285b660d2288a38b6d9b237396c6769828c671c46b9f91e760db6cc29
+    .claude/skills/humanizer/.claude-plugin/plugin.json: sha256:69f47c671906802411358a911fad1856c73d448e6f0a14ae823730c9013940d3
+    .claude/skills/humanizer/.codex-plugin/logo.png: sha256:3bce9fdbe5e783e02ff7e6f2b3e7e327580a1e907277711cc886f889414878e7
+    .claude/skills/humanizer/.codex-plugin/plugin.json: sha256:00e30948e1950837b63b244b1bc581ffbe23c3443b280b9437822399fa2e1281
+    .claude/skills/humanizer/.cursor-plugin/plugin.json: sha256:2d8b8cac39d05e56c25eb2b7cd0b81f75f8edfecb756dec9f9e74788cba900cb
+    .claude/skills/humanizer/.gitattributes: sha256:3388ea11becf5bb1bcd523501152be9123460d8f1d1dab166e0ed630f39d6760
+    .claude/skills/humanizer/.github/ISSUE_TEMPLATE/config.yml: sha256:9cccbe0387cfb212ee6284feffc3936bdb26d0123460af0201bb094bdd0a9268
+    .claude/skills/humanizer/.github/ISSUE_TEMPLATE/new-pattern.yml: sha256:7436d578fa0056a09da5da6da950a03cb49f3ce27cf268ae295eb3d7ca19f604
+    .claude/skills/humanizer/.github/ISSUE_TEMPLATE/rewrite-problem.yml: sha256:ecfe5e82c5b6d44683e0cb63cfad117dfdd16e30cc6f03510ef335414eea4947
+    .claude/skills/humanizer/.github/workflows/validate.yml: sha256:072e70bf272e46171f91c4c27f7c0facc45aece1fe7021cb4dd80a2d321633f5
+    .claude/skills/humanizer/AGENTS.md: sha256:32ec96982a6a6d0b75a6bdac906222e358938343aa26aa266e544f1bb4a5a546
+    .claude/skills/humanizer/CHANGELOG.md: sha256:11cec753d8351c87c9fa66b76706a23fa05574cf73d6d35a27e8360cd5dd4220
     .claude/skills/humanizer/LICENSE: sha256:4ac4810254ab36d45419141aeb8e69bf50652cfafe5b2dab947d06d44e5cbf96
-    .claude/skills/humanizer/README.md: sha256:cb771a5ac98040b72ea1479f25bedec9e619c85f8b1493c205105a3b714a9d86
-    .claude/skills/humanizer/SKILL.md: sha256:70938f3cce25970e1ded5fdd194b755c03f1e4e4fa76820958ce78f86b677b1a
-    .claude/skills/humanizer/agents/openai.yaml: sha256:7b4289413ca3de49c7efc2798ac230e7ae563a6bd7eadf799ee5b2d75c261d25
-    .claude/skills/humanizer/scripts/validate-package.py: sha256:d2c5496ca73a8ce2d3f0cad6681724170d8566bef54d36dfc1e5d3972597b614
-  content_hash: sha256:7f976b72d0ab1b9e5c242eb7cd87d67fc48fa5018a802cd7e421b30540e9147b
+    .claude/skills/humanizer/README.md: sha256:0ba424f3a5feab54824506464cf6c6e4d0bb6814ea2c54bb502ee523f9406124
+    .claude/skills/humanizer/SKILL.md: sha256:9810c9786a8f326ea6808ff0340b5df9136aa4e22743483ee15291aed8cafbe6
+    .claude/skills/humanizer/agents/openai.yaml: sha256:9d87ff83149a04f86a372948b8ee35fa249de20923867bbc2a49304290aad736
+    .claude/skills/humanizer/assets/cfo-ai.svg: sha256:fd24ba22b7ad1890d0b3edda89a366a8ec93938b0d1a84470a15c26ae8aaf009
+    .claude/skills/humanizer/assets/undo-send.svg: sha256:7af51a805b751fe6f98a3e47fc92753b388ed8f65864be6cd79a074d80125189
+    .claude/skills/humanizer/package.json: sha256:5f410311d1b23d8d0d209de6cc4bd5a9b142333253d660fc1214c6ca17366336
+    .claude/skills/humanizer/skills/humanizer/LICENSE: sha256:4ac4810254ab36d45419141aeb8e69bf50652cfafe5b2dab947d06d44e5cbf96
+    .claude/skills/humanizer/skills/humanizer/SKILL.md: sha256:9810c9786a8f326ea6808ff0340b5df9136aa4e22743483ee15291aed8cafbe6
+    .claude/skills/humanizer/tests/edits.md: sha256:b2b8590c61bd36141f11af83539e0a675d8e2982ba53585b2670e32400e97b8d
+  content_hash: sha256:55eef64b182043e5bc8907c75043bf337653fe379143791f7cc6d9c7202cb299
   skill_subset:
   - '*'
   declared_license: MIT
-- repo_url: mattpocock/skills
-  name: grill-me
-  host: github.com
-  resolved_commit: 2ab958093e83e0ec752e6c1c5932da465bf23e0c
-  resolved_ref: 2ab958093e83e0ec752e6c1c5932da465bf23e0c
-  version: unknown
-  virtual_path: skills/productivity/grill-me
-  is_virtual: true
-  package_type: claude_skill
-  deployed_files:
-  - .claude/skills/grill-me
-  - .claude/skills/grill-me/LICENSE
-  - .claude/skills/grill-me/SKILL.md
-  - .claude/skills/grill-me/agents/openai.yaml
-  deployed_file_hashes:
-    .claude/skills/grill-me/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
-    .claude/skills/grill-me/SKILL.md: sha256:6189dfceb7304a6e5558f75d87e68fa3bc7fcf7ba120e44f21f8a61fe01eba54
-    .claude/skills/grill-me/agents/openai.yaml: sha256:c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b
-  content_hash: sha256:de425e743d81e400fee09fa031a789acf5d7b4c6151e8cbdc27fdbee0ae136eb
   carried_licenses:
-  - path: LICENSE
+  - path: .apm/skills/humanizer/skills/humanizer/LICENSE
+    source: .apm/skills/humanizer/LICENSE
+    hash: sha256:4ac4810254ab36d45419141aeb8e69bf50652cfafe5b2dab947d06d44e5cbf96
+  - path: skills/humanizer/LICENSE
     source: LICENSE
-    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+    hash: sha256:4ac4810254ab36d45419141aeb8e69bf50652cfafe5b2dab947d06d44e5cbf96
 - repo_url: mattpocock/skills
   name: grilling
   host: github.com
-  resolved_commit: 2ab958093e83e0ec752e6c1c5932da465bf23e0c
-  resolved_ref: 2ab958093e83e0ec752e6c1c5932da465bf23e0c
+  resolved_commit: d1478fcb140db0b93c0c8df17bcfd311844749d0
+  resolved_ref: d1478fcb140db0b93c0c8df17bcfd311844749d0
   version: unknown
   virtual_path: skills/productivity/grilling
   is_virtual: true
@@ -73,9 +85,34 @@ dependencies:
   - .claude/skills/grilling/agents/openai.yaml
   deployed_file_hashes:
     .claude/skills/grilling/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
-    .claude/skills/grilling/SKILL.md: sha256:44331dda57f461db4fec3f2efb6ddabe7aaaa0a57ae0f88a883bc61aed8a0587
-    .claude/skills/grilling/agents/openai.yaml: sha256:cf29b9a8dbf35a58a908a6ca4f64dcd86c2b2130291eee0a78b9f706b138825b
-  content_hash: sha256:43f701edabca01a013e8c473ce20c8f43de132fbb0cdc0e13d9aaee89335d98a
+    .claude/skills/grilling/SKILL.md: sha256:a146842ed93ca43d833550fa9adf02e58cb63c83fea9d4b4522995b82242d4e2
+    .claude/skills/grilling/agents/openai.yaml: sha256:1411d7df7d99b7e621a1ff8283c8133cc2464be63d064e52d8ce169c6800ee9b
+  content_hash: sha256:e0e4918ef2675bf3bc0e48fa83c40446cd961c107afdf435cbc2daa774cb0efe
+  resolved_tag: v1.3.2
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- repo_url: mattpocock/skills
+  name: grill-me
+  host: github.com
+  resolved_commit: d1478fcb140db0b93c0c8df17bcfd311844749d0
+  resolved_ref: d1478fcb140db0b93c0c8df17bcfd311844749d0
+  version: unknown
+  virtual_path: skills/productivity/grill-me
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/grill-me
+  - .claude/skills/grill-me/LICENSE
+  - .claude/skills/grill-me/SKILL.md
+  - .claude/skills/grill-me/agents/openai.yaml
+  deployed_file_hashes:
+    .claude/skills/grill-me/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+    .claude/skills/grill-me/SKILL.md: sha256:caaf8b8de1684f96e26b28f3c29189db5c89cce4b73e1c93d86164f66ef88637
+    .claude/skills/grill-me/agents/openai.yaml: sha256:c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b
+  content_hash: sha256:eb2880386e9259f4ca51167f518c81cea969850d8f45bd8f79f579dcbbad902e
+  resolved_tag: v1.3.2
   carried_licenses:
   - path: LICENSE
     source: LICENSE
@@ -107,7 +144,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:f66517d7a06d0b362507dfaf042f48cb64c8a9da06fe5506670334f2bca13144
+  content_hash: sha256:64e880569b4a44ddbba3037dc436b4f8b668d769ce2f9cec7f72683344ecd957
 - kind: project-relative
   target: claude
   value: .claude/agents/plan.md
@@ -116,7 +153,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:54ed124798d573394c34a5a004c56b6e46a14714faf12ae6aafc46d777d13293
+  content_hash: sha256:c8190cc676fbc997d9d780e9284ad5f20f9b9d92a9bebd0443cb173bac9b08b4
 - kind: project-relative
   target: claude
   value: .claude/agents/researcher-advanced.md
@@ -125,7 +162,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:36cdb55b536609b80e5545420efbee9684b187a2f0d715b88587790388fd639b
+  content_hash: sha256:b3da4338754a8c6bc22e2f9b7b0c3d49963d144883e8267b4cf44470acdaf56e
 - kind: project-relative
   target: claude
   value: .claude/commands/reflect.md
@@ -134,7 +171,16 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:6e158b7ba05b8b9f2e19f971bdc36448ea7180215e2df2a425747fea1ba1e5c2
+  content_hash: sha256:441af020facc48fae29fb11a94afa92fbba9cbb76ad6a3f366e1d4dc428abbf0
+- kind: project-relative
+  target: claude
+  value: .claude/commands/setup-lsp.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:e9348e939a9f0f46a70facee600ce246d73e3efc89855ade5575f111f8fb95b9
 - kind: project-relative
   target: claude
   value: .claude/commands/setup-mcp.md
@@ -143,7 +189,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:4571f2948db1a3cf47e0963a08d7b3d02c653bc488738531e41c4bf2d7a46fc2
+  content_hash: sha256:fa0df2081b6ccf94186ff8cb65ca1bb61544983f477378668db2b027f39ff1d8
 - kind: project-relative
   target: claude
   value: .claude/hooks/llmctl-baseline/.apm/hooks/scripts/always-on-instructions.py
@@ -359,7 +405,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:0e828b6038760e30e8bccdcd995ea6b4da215e90ab0e9720cd969490b430e6f2
+  content_hash: sha256:432bde9b3cbb293ba4f571b07e2786ae17774e4bea9774ef068c916c873a5b46
 - kind: project-relative
   target: claude
   value: .claude/skills/complex-research
@@ -404,7 +450,7 @@ deployments:
   owners:
   - mattpocock/skills/skills/productivity/grill-me
   active_owner: mattpocock/skills/skills/productivity/grill-me
-  content_hash: sha256:6189dfceb7304a6e5558f75d87e68fa3bc7fcf7ba120e44f21f8a61fe01eba54
+  content_hash: sha256:caaf8b8de1684f96e26b28f3c29189db5c89cce4b73e1c93d86164f66ef88637
 - kind: project-relative
   target: claude
   value: .claude/skills/grill-me/agents/openai.yaml
@@ -440,7 +486,7 @@ deployments:
   owners:
   - mattpocock/skills/skills/productivity/grilling
   active_owner: mattpocock/skills/skills/productivity/grilling
-  content_hash: sha256:44331dda57f461db4fec3f2efb6ddabe7aaaa0a57ae0f88a883bc61aed8a0587
+  content_hash: sha256:a146842ed93ca43d833550fa9adf02e58cb63c83fea9d4b4522995b82242d4e2
 - kind: project-relative
   target: claude
   value: .claude/skills/grilling/agents/openai.yaml
@@ -449,7 +495,7 @@ deployments:
   owners:
   - mattpocock/skills/skills/productivity/grilling
   active_owner: mattpocock/skills/skills/productivity/grilling
-  content_hash: sha256:cf29b9a8dbf35a58a908a6ca4f64dcd86c2b2130291eee0a78b9f706b138825b
+  content_hash: sha256:1411d7df7d99b7e621a1ff8283c8133cc2464be63d064e52d8ce169c6800ee9b
 - kind: project-relative
   target: claude
   value: .claude/skills/humanizer
@@ -461,13 +507,22 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/humanizer/.agents/plugins/marketplace.json
+  runtime: null
+  scope: project
+  owners:
+  - blader/humanizer
+  active_owner: blader/humanizer
+  content_hash: sha256:580a9db213e629ed3143e296dcd9ffe505da3e9ff75710ca70b062d0e72a495c
+- kind: project-relative
+  target: claude
   value: .claude/skills/humanizer/.claude-plugin/marketplace.json
   runtime: null
   scope: project
   owners:
   - blader/humanizer
   active_owner: blader/humanizer
-  content_hash: sha256:141736822a343ca0b605d7a9298fef4b692a69368215338df76efb876af442e4
+  content_hash: sha256:e539740285b660d2288a38b6d9b237396c6769828c671c46b9f91e760db6cc29
 - kind: project-relative
   target: claude
   value: .claude/skills/humanizer/.claude-plugin/plugin.json
@@ -476,7 +531,70 @@ deployments:
   owners:
   - blader/humanizer
   active_owner: blader/humanizer
-  content_hash: sha256:f31bf57f37eabb0d4e2eab4deb4f69bf64cc4db164d4809cc57f8c9502aa4eb8
+  content_hash: sha256:69f47c671906802411358a911fad1856c73d448e6f0a14ae823730c9013940d3
+- kind: project-relative
+  target: claude
+  value: .claude/skills/humanizer/.codex-plugin/logo.png
+  runtime: null
+  scope: project
+  owners:
+  - blader/humanizer
+  active_owner: blader/humanizer
+  content_hash: sha256:3bce9fdbe5e783e02ff7e6f2b3e7e327580a1e907277711cc886f889414878e7
+- kind: project-relative
+  target: claude
+  value: .claude/skills/humanizer/.codex-plugin/plugin.json
+  runtime: null
+  scope: project
+  owners:
+  - blader/humanizer
+  active_owner: blader/humanizer
+  content_hash: sha256:00e30948e1950837b63b244b1bc581ffbe23c3443b280b9437822399fa2e1281
+- kind: project-relative
+  target: claude
+  value: .claude/skills/humanizer/.cursor-plugin/plugin.json
+  runtime: null
+  scope: project
+  owners:
+  - blader/humanizer
+  active_owner: blader/humanizer
+  content_hash: sha256:2d8b8cac39d05e56c25eb2b7cd0b81f75f8edfecb756dec9f9e74788cba900cb
+- kind: project-relative
+  target: claude
+  value: .claude/skills/humanizer/.gitattributes
+  runtime: null
+  scope: project
+  owners:
+  - blader/humanizer
+  active_owner: blader/humanizer
+  content_hash: sha256:3388ea11becf5bb1bcd523501152be9123460d8f1d1dab166e0ed630f39d6760
+- kind: project-relative
+  target: claude
+  value: .claude/skills/humanizer/.github/ISSUE_TEMPLATE/config.yml
+  runtime: null
+  scope: project
+  owners:
+  - blader/humanizer
+  active_owner: blader/humanizer
+  content_hash: sha256:9cccbe0387cfb212ee6284feffc3936bdb26d0123460af0201bb094bdd0a9268
+- kind: project-relative
+  target: claude
+  value: .claude/skills/humanizer/.github/ISSUE_TEMPLATE/new-pattern.yml
+  runtime: null
+  scope: project
+  owners:
+  - blader/humanizer
+  active_owner: blader/humanizer
+  content_hash: sha256:7436d578fa0056a09da5da6da950a03cb49f3ce27cf268ae295eb3d7ca19f604
+- kind: project-relative
+  target: claude
+  value: .claude/skills/humanizer/.github/ISSUE_TEMPLATE/rewrite-problem.yml
+  runtime: null
+  scope: project
+  owners:
+  - blader/humanizer
+  active_owner: blader/humanizer
+  content_hash: sha256:ecfe5e82c5b6d44683e0cb63cfad117dfdd16e30cc6f03510ef335414eea4947
 - kind: project-relative
   target: claude
   value: .claude/skills/humanizer/.github/workflows/validate.yml
@@ -485,7 +603,7 @@ deployments:
   owners:
   - blader/humanizer
   active_owner: blader/humanizer
-  content_hash: sha256:4ee5852335371388b4a621e2a1e5d0115b3046d214ff2b43377a2422e77a4185
+  content_hash: sha256:072e70bf272e46171f91c4c27f7c0facc45aece1fe7021cb4dd80a2d321633f5
 - kind: project-relative
   target: claude
   value: .claude/skills/humanizer/AGENTS.md
@@ -494,7 +612,16 @@ deployments:
   owners:
   - blader/humanizer
   active_owner: blader/humanizer
-  content_hash: sha256:9394319b85795f13527b6462ac660d8e59ac43dd0e84f2bb2c3a1891e62ad402
+  content_hash: sha256:32ec96982a6a6d0b75a6bdac906222e358938343aa26aa266e544f1bb4a5a546
+- kind: project-relative
+  target: claude
+  value: .claude/skills/humanizer/CHANGELOG.md
+  runtime: null
+  scope: project
+  owners:
+  - blader/humanizer
+  active_owner: blader/humanizer
+  content_hash: sha256:11cec753d8351c87c9fa66b76706a23fa05574cf73d6d35a27e8360cd5dd4220
 - kind: project-relative
   target: claude
   value: .claude/skills/humanizer/LICENSE
@@ -512,7 +639,7 @@ deployments:
   owners:
   - blader/humanizer
   active_owner: blader/humanizer
-  content_hash: sha256:cb771a5ac98040b72ea1479f25bedec9e619c85f8b1493c205105a3b714a9d86
+  content_hash: sha256:0ba424f3a5feab54824506464cf6c6e4d0bb6814ea2c54bb502ee523f9406124
 - kind: project-relative
   target: claude
   value: .claude/skills/humanizer/SKILL.md
@@ -521,7 +648,7 @@ deployments:
   owners:
   - blader/humanizer
   active_owner: blader/humanizer
-  content_hash: sha256:70938f3cce25970e1ded5fdd194b755c03f1e4e4fa76820958ce78f86b677b1a
+  content_hash: sha256:9810c9786a8f326ea6808ff0340b5df9136aa4e22743483ee15291aed8cafbe6
 - kind: project-relative
   target: claude
   value: .claude/skills/humanizer/agents/openai.yaml
@@ -530,16 +657,61 @@ deployments:
   owners:
   - blader/humanizer
   active_owner: blader/humanizer
-  content_hash: sha256:7b4289413ca3de49c7efc2798ac230e7ae563a6bd7eadf799ee5b2d75c261d25
+  content_hash: sha256:9d87ff83149a04f86a372948b8ee35fa249de20923867bbc2a49304290aad736
 - kind: project-relative
   target: claude
-  value: .claude/skills/humanizer/scripts/validate-package.py
+  value: .claude/skills/humanizer/assets/cfo-ai.svg
   runtime: null
   scope: project
   owners:
   - blader/humanizer
   active_owner: blader/humanizer
-  content_hash: sha256:d2c5496ca73a8ce2d3f0cad6681724170d8566bef54d36dfc1e5d3972597b614
+  content_hash: sha256:fd24ba22b7ad1890d0b3edda89a366a8ec93938b0d1a84470a15c26ae8aaf009
+- kind: project-relative
+  target: claude
+  value: .claude/skills/humanizer/assets/undo-send.svg
+  runtime: null
+  scope: project
+  owners:
+  - blader/humanizer
+  active_owner: blader/humanizer
+  content_hash: sha256:7af51a805b751fe6f98a3e47fc92753b388ed8f65864be6cd79a074d80125189
+- kind: project-relative
+  target: claude
+  value: .claude/skills/humanizer/package.json
+  runtime: null
+  scope: project
+  owners:
+  - blader/humanizer
+  active_owner: blader/humanizer
+  content_hash: sha256:5f410311d1b23d8d0d209de6cc4bd5a9b142333253d660fc1214c6ca17366336
+- kind: project-relative
+  target: claude
+  value: .claude/skills/humanizer/skills/humanizer/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - blader/humanizer
+  active_owner: blader/humanizer
+  content_hash: sha256:4ac4810254ab36d45419141aeb8e69bf50652cfafe5b2dab947d06d44e5cbf96
+- kind: project-relative
+  target: claude
+  value: .claude/skills/humanizer/skills/humanizer/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - blader/humanizer
+  active_owner: blader/humanizer
+  content_hash: sha256:9810c9786a8f326ea6808ff0340b5df9136aa4e22743483ee15291aed8cafbe6
+- kind: project-relative
+  target: claude
+  value: .claude/skills/humanizer/tests/edits.md
+  runtime: null
+  scope: project
+  owners:
+  - blader/humanizer
+  active_owner: blader/humanizer
+  content_hash: sha256:b2b8590c61bd36141f11af83539e0a675d8e2982ba53585b2670e32400e97b8d
 - kind: project-relative
   target: claude
   value: .claude/skills/install-doctor
@@ -557,7 +729,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:6e3616665a4f63b87bbaf202dab9082627eeef256d544407868754c0cc255779
+  content_hash: sha256:a4a1c13e0bbc512f57fa8b7d484fa8e942a2853edae3ecea82d3f88a734ab758
 - kind: project-relative
   target: claude
   value: .claude/skills/install-doctor/scripts/doctor.py
@@ -566,7 +738,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:4ef7b88ad0219edc0d326d44033356b7323fd4ac35d1a6dfc256d185c1777374
+  content_hash: sha256:e0c98784dc4bd1ac37b5a483e3ea60f469db6afae22b3872b4a68a7b2dff2106
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-harness
@@ -584,7 +756,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:6f5df982b49413374b95af8bb9708629182c84abe464a2f64d72ff9360ae791e
+  content_hash: sha256:b810a6e0d9ed4eab1eee2a3f7fef279f7be4845ead5931868c609268e53e6753
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-harness/references/hooks.md
@@ -593,7 +765,16 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:8ca33bf222448733ff2e6d271d2b45a324d0f6aa225c0142612a98fac19fd390
+  content_hash: sha256:9ec91d92d4494fb0c8ac565bd3c64c934153295773e8671e2bcaa1d1b3175bf4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/meta-harness/references/lsp.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:86398580ed7bf7a18eab1ac9d3ac12d13b3ca6116c7132203c58c696962f3119
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-harness/references/mcp-configuration.md
@@ -602,7 +783,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:7e4b7542843236241523ff633f536f3115639913773a2b53b3d54c7843a6ae1e
+  content_hash: sha256:fc9444b830441a41a30f0f36800a45cc3a6d9a445d4af8f8ab988fa404396607
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-harness/references/mcp.md
@@ -611,7 +792,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:614a7fc10d96391cc087d7470db1aa08dd66af7f5472b9e78305a087744c734c
+  content_hash: sha256:3c520a0d1dcc459be086ee7a19f3b8b2cc9cb770ad91a0c256012c6b9f00eb3b
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-harness/references/plugins.md
@@ -620,7 +801,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:903b95b8626ba2f856449964bfdebe9d8465702e1dcd3d46404346373a232349
+  content_hash: sha256:340a635e8cc6b8c8f51915055e57b50398a92f2b5cbc26948b3371e004b189ce
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering
@@ -638,7 +819,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:654736585e42ff437a5e3df764bdc938f87fe5158f3ebc38e8eefb65ac4dcb69
+  content_hash: sha256:6ecd0e994ac6b89c2c9160eb452d4d07057332f757bac5d9addd893f3d3391b1
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/agent-frontmatter.md
@@ -647,7 +828,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:bcc73e3e475f95693434b1b23cc3618b44bb42126f6912b839958292073b7cfc
+  content_hash: sha256:0052d1abc7e077a4b1b62b2a652f87336b44963673c825196aeb0c3736645589
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/agent-guide.md
@@ -656,7 +837,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:2b25de6b8a73216a55e8ed815187e26bf7d40bae8cbd538ab0f6de51dd9ac026
+  content_hash: sha256:0fc550bd7c6d645a2bd3786f7d8d66511795616d86015004de676235d0353c97
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/agent-patterns.md
@@ -674,7 +855,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:ff84cc58bb1e8e7722812ab285ea637ae065406b3a6f62b60ee7de692ed17a6c
+  content_hash: sha256:72bc622281234fa81afe6417fa259843098b9e9ffbf8bc2774752e0e405bcda7
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/agent-tools.md
@@ -683,7 +864,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:80bb27f704125e7faf4e6c2c1c2b702d2a596657b9b01ee06b7c722d9d1ea634
+  content_hash: sha256:8f3f1d61e6e8c72c6a96cb94756d0a1e3b2764de7747e7eb645992ee674760d9
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/frontmatter-deploy.md
@@ -692,7 +873,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:8282ed81023499ab26393ca31a8e7f93ab85bebcc4f137b854cd4d1b203f65e2
+  content_hash: sha256:6a41d80bbe83487164c40f496f1c4908e8a4676642e1ceff733804cd135f739c
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/instruction-bootstrapping.md
@@ -701,7 +882,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:bc0d268e7ed33ccafc3d268cb8c339fc5f16bc18916021a35d1267d0d11352ca
+  content_hash: sha256:17b64c172741ef60488bcb0433d8e7fbeaf4f7e3380cff2081fc6a721d51ac4e
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/instructions.md
@@ -710,7 +891,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:b4534569cb81f614debafab52a33debeee870585a164ee15dec2f2f53037056e
+  content_hash: sha256:a3974040f33e700487c28915ab5136df8f055d10cfcdbb00675e07fbcca44b87
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/prompts.md
@@ -719,7 +900,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:e6554b9ac2a2bf47ad4770957e5e615d28644cbdc649d740ae10bf6d014f2457
+  content_hash: sha256:2aac9cc1c04091531d8009b5eec8c0698c9d1c72ddd57a6d420871feb78c31be
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/provenance.md
@@ -728,7 +909,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:a025fdb24744a03adeb3f836d61fed2410c3c1d724fae7ab03785214860dc490
+  content_hash: sha256:ad8c57f0c7484bc22a4eab2e071bd69498fab1e299dcbc6ff9e2fc0ec16b9f3c
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/skill-body.md
@@ -737,7 +918,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:316b166abfd190817c2b1fb5fced7db75cb7aeb96cdc4850442c776f00165858
+  content_hash: sha256:980dd5c1c560b1a9b2e75fa77008f5bb7a79ed867b84b7a725ff2b3cda748745
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/skill-frontmatter.md
@@ -746,7 +927,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:1dc6e5aac9902daa67f8647a6f16e31b4ecd4794630c9c69da24340d1e390750
+  content_hash: sha256:85b8a5439dbeb5e7c521e7b43d2f073a8b2294ed0e43b7e70aecf761236c95ac
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/skill-spec.md
@@ -755,7 +936,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:ac6ef104fc1e8c602a73732472f9e9245d9998250dccd96f987d23adc72d1b92
+  content_hash: sha256:4a2d87c246d5fd7246a1054a0a6e38ee15c6a2bb196bac6c224e331252dcb438
 - kind: project-relative
   target: claude
   value: .claude/skills/meta-steering/references/skill-structure.md
@@ -773,7 +954,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:b1505229ef68932d9c14942bf9a22734b40b1e22b496ff07486888cb6cac78b6
+  content_hash: sha256:43884a2e4d4d5b18fa8d07bfc3a7c382e01924f0caa854cac8b4ffe03a638b46
 - kind: project-relative
   target: claude
   value: .claude/skills/troubleshooting
@@ -791,7 +972,16 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:652002a9adedb5b2e17af16a406b71237d271f2a2b67db4ef8724fd844c4c059
+  content_hash: sha256:405b8107f9a6d9e911c3af4b8649846314922f320d44b3e3bc629386778430f7
+- kind: project-relative
+  target: claude
+  value: .claude/skills/troubleshooting/references/docker.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:956bab5f189ec81652c521a26ac226dfa57856bcbc84bbc480c32875afe89221
 - kind: uri
   target: mcp
   value: github
@@ -821,6 +1011,7 @@ local_deployed_files:
 - .claude/agents/plan.md
 - .claude/agents/researcher-advanced.md
 - .claude/commands/reflect.md
+- .claude/commands/setup-lsp.md
 - .claude/commands/setup-mcp.md
 - .claude/hooks/llmctl-baseline/.apm/hooks/scripts/always-on-instructions.py
 - .claude/hooks/llmctl-baseline/.apm/hooks/scripts/mermaid-check.py
@@ -854,6 +1045,7 @@ local_deployed_files:
 - .claude/skills/meta-harness
 - .claude/skills/meta-harness/SKILL.md
 - .claude/skills/meta-harness/references/hooks.md
+- .claude/skills/meta-harness/references/lsp.md
 - .claude/skills/meta-harness/references/mcp-configuration.md
 - .claude/skills/meta-harness/references/mcp.md
 - .claude/skills/meta-harness/references/plugins.md
@@ -876,14 +1068,16 @@ local_deployed_files:
 - .claude/skills/meta-steering/references/skills.md
 - .claude/skills/troubleshooting
 - .claude/skills/troubleshooting/SKILL.md
+- .claude/skills/troubleshooting/references/docker.md
 local_deployed_file_hashes:
   .claude/agents/executor-broad.md: sha256:b796813e83874465788bf441662dba06c3aef14f600dae2173633dab819e147c
   .claude/agents/executor-focused.md: sha256:a90e1aa73a23953c8bf6187e6f48fb51eebc653e43587b1b60e53bb4d4da7859
-  .claude/agents/explore.md: sha256:f66517d7a06d0b362507dfaf042f48cb64c8a9da06fe5506670334f2bca13144
-  .claude/agents/plan.md: sha256:54ed124798d573394c34a5a004c56b6e46a14714faf12ae6aafc46d777d13293
-  .claude/agents/researcher-advanced.md: sha256:36cdb55b536609b80e5545420efbee9684b187a2f0d715b88587790388fd639b
-  .claude/commands/reflect.md: sha256:6e158b7ba05b8b9f2e19f971bdc36448ea7180215e2df2a425747fea1ba1e5c2
-  .claude/commands/setup-mcp.md: sha256:4571f2948db1a3cf47e0963a08d7b3d02c653bc488738531e41c4bf2d7a46fc2
+  .claude/agents/explore.md: sha256:64e880569b4a44ddbba3037dc436b4f8b668d769ce2f9cec7f72683344ecd957
+  .claude/agents/plan.md: sha256:c8190cc676fbc997d9d780e9284ad5f20f9b9d92a9bebd0443cb173bac9b08b4
+  .claude/agents/researcher-advanced.md: sha256:b3da4338754a8c6bc22e2f9b7b0c3d49963d144883e8267b4cf44470acdaf56e
+  .claude/commands/reflect.md: sha256:441af020facc48fae29fb11a94afa92fbba9cbb76ad6a3f366e1d4dc428abbf0
+  .claude/commands/setup-lsp.md: sha256:e9348e939a9f0f46a70facee600ce246d73e3efc89855ade5575f111f8fb95b9
+  .claude/commands/setup-mcp.md: sha256:fa0df2081b6ccf94186ff8cb65ca1bb61544983f477378668db2b027f39ff1d8
   .claude/hooks/llmctl-baseline/.apm/hooks/scripts/always-on-instructions.py: sha256:c1f5b4a35d64c9e54bf2ac04f7ffab611c2c0b2b342c3450ffb0cbbd72625a19
   .claude/hooks/llmctl-baseline/.apm/hooks/scripts/mermaid-check.py: sha256:834163e21948158d1f150f275522f4e08ea6600e2c00400a40948e4a509a86e9
   .claude/hooks/llmctl-baseline/.apm/instructions/code-style.instructions.md: sha256:d1d226cc75eb75dabaacd082ccc3e34cf50ef1aff090cf6a4e5944f363e10dd8
@@ -905,29 +1099,31 @@ local_deployed_file_hashes:
   .claude/skills/authoring-mermaid-diagrams/references/styling-and-theming.md: sha256:bbba28e0c07cabf649bb31ea369b84a203270b1db8fb7d3543ad6f41fd673fcc
   .claude/skills/authoring-mermaid-diagrams/references/syntax-recipes.md: sha256:1c674f98b2aff669bf6ed1688d0fd7f9f7ef497066717d82f0bec67ddecda9d4
   .claude/skills/authoring-mermaid-diagrams/scripts/check-mermaid.mjs: sha256:f72f601e99d5e49ef54fcdfac0836094afa0f4f4d734d84f9bc02ca8376b6880
-  .claude/skills/batch-task-execution/SKILL.md: sha256:0e828b6038760e30e8bccdcd995ea6b4da215e90ab0e9720cd969490b430e6f2
+  .claude/skills/batch-task-execution/SKILL.md: sha256:432bde9b3cbb293ba4f571b07e2786ae17774e4bea9774ef068c916c873a5b46
   .claude/skills/complex-research/SKILL.md: sha256:e03f5fada14522f10b7d014e822349eceff5798d156b8a8d00e3db47c802c214
-  .claude/skills/install-doctor/SKILL.md: sha256:6e3616665a4f63b87bbaf202dab9082627eeef256d544407868754c0cc255779
-  .claude/skills/install-doctor/scripts/doctor.py: sha256:4ef7b88ad0219edc0d326d44033356b7323fd4ac35d1a6dfc256d185c1777374
-  .claude/skills/meta-harness/SKILL.md: sha256:6f5df982b49413374b95af8bb9708629182c84abe464a2f64d72ff9360ae791e
-  .claude/skills/meta-harness/references/hooks.md: sha256:8ca33bf222448733ff2e6d271d2b45a324d0f6aa225c0142612a98fac19fd390
-  .claude/skills/meta-harness/references/mcp-configuration.md: sha256:7e4b7542843236241523ff633f536f3115639913773a2b53b3d54c7843a6ae1e
-  .claude/skills/meta-harness/references/mcp.md: sha256:614a7fc10d96391cc087d7470db1aa08dd66af7f5472b9e78305a087744c734c
-  .claude/skills/meta-harness/references/plugins.md: sha256:903b95b8626ba2f856449964bfdebe9d8465702e1dcd3d46404346373a232349
-  .claude/skills/meta-steering/SKILL.md: sha256:654736585e42ff437a5e3df764bdc938f87fe5158f3ebc38e8eefb65ac4dcb69
-  .claude/skills/meta-steering/references/agent-frontmatter.md: sha256:bcc73e3e475f95693434b1b23cc3618b44bb42126f6912b839958292073b7cfc
-  .claude/skills/meta-steering/references/agent-guide.md: sha256:2b25de6b8a73216a55e8ed815187e26bf7d40bae8cbd538ab0f6de51dd9ac026
+  .claude/skills/install-doctor/SKILL.md: sha256:a4a1c13e0bbc512f57fa8b7d484fa8e942a2853edae3ecea82d3f88a734ab758
+  .claude/skills/install-doctor/scripts/doctor.py: sha256:e0c98784dc4bd1ac37b5a483e3ea60f469db6afae22b3872b4a68a7b2dff2106
+  .claude/skills/meta-harness/SKILL.md: sha256:b810a6e0d9ed4eab1eee2a3f7fef279f7be4845ead5931868c609268e53e6753
+  .claude/skills/meta-harness/references/hooks.md: sha256:9ec91d92d4494fb0c8ac565bd3c64c934153295773e8671e2bcaa1d1b3175bf4
+  .claude/skills/meta-harness/references/lsp.md: sha256:86398580ed7bf7a18eab1ac9d3ac12d13b3ca6116c7132203c58c696962f3119
+  .claude/skills/meta-harness/references/mcp-configuration.md: sha256:fc9444b830441a41a30f0f36800a45cc3a6d9a445d4af8f8ab988fa404396607
+  .claude/skills/meta-harness/references/mcp.md: sha256:3c520a0d1dcc459be086ee7a19f3b8b2cc9cb770ad91a0c256012c6b9f00eb3b
+  .claude/skills/meta-harness/references/plugins.md: sha256:340a635e8cc6b8c8f51915055e57b50398a92f2b5cbc26948b3371e004b189ce
+  .claude/skills/meta-steering/SKILL.md: sha256:6ecd0e994ac6b89c2c9160eb452d4d07057332f757bac5d9addd893f3d3391b1
+  .claude/skills/meta-steering/references/agent-frontmatter.md: sha256:0052d1abc7e077a4b1b62b2a652f87336b44963673c825196aeb0c3736645589
+  .claude/skills/meta-steering/references/agent-guide.md: sha256:0fc550bd7c6d645a2bd3786f7d8d66511795616d86015004de676235d0353c97
   .claude/skills/meta-steering/references/agent-patterns.md: sha256:9394632bcebf0e8db62d82ddab37b6a9b52217d25a48b95b1056cdf631677897
-  .claude/skills/meta-steering/references/agent-subagent.md: sha256:ff84cc58bb1e8e7722812ab285ea637ae065406b3a6f62b60ee7de692ed17a6c
-  .claude/skills/meta-steering/references/agent-tools.md: sha256:80bb27f704125e7faf4e6c2c1c2b702d2a596657b9b01ee06b7c722d9d1ea634
-  .claude/skills/meta-steering/references/frontmatter-deploy.md: sha256:8282ed81023499ab26393ca31a8e7f93ab85bebcc4f137b854cd4d1b203f65e2
-  .claude/skills/meta-steering/references/instruction-bootstrapping.md: sha256:bc0d268e7ed33ccafc3d268cb8c339fc5f16bc18916021a35d1267d0d11352ca
-  .claude/skills/meta-steering/references/instructions.md: sha256:b4534569cb81f614debafab52a33debeee870585a164ee15dec2f2f53037056e
-  .claude/skills/meta-steering/references/prompts.md: sha256:e6554b9ac2a2bf47ad4770957e5e615d28644cbdc649d740ae10bf6d014f2457
-  .claude/skills/meta-steering/references/provenance.md: sha256:a025fdb24744a03adeb3f836d61fed2410c3c1d724fae7ab03785214860dc490
-  .claude/skills/meta-steering/references/skill-body.md: sha256:316b166abfd190817c2b1fb5fced7db75cb7aeb96cdc4850442c776f00165858
-  .claude/skills/meta-steering/references/skill-frontmatter.md: sha256:1dc6e5aac9902daa67f8647a6f16e31b4ecd4794630c9c69da24340d1e390750
-  .claude/skills/meta-steering/references/skill-spec.md: sha256:ac6ef104fc1e8c602a73732472f9e9245d9998250dccd96f987d23adc72d1b92
+  .claude/skills/meta-steering/references/agent-subagent.md: sha256:72bc622281234fa81afe6417fa259843098b9e9ffbf8bc2774752e0e405bcda7
+  .claude/skills/meta-steering/references/agent-tools.md: sha256:8f3f1d61e6e8c72c6a96cb94756d0a1e3b2764de7747e7eb645992ee674760d9
+  .claude/skills/meta-steering/references/frontmatter-deploy.md: sha256:6a41d80bbe83487164c40f496f1c4908e8a4676642e1ceff733804cd135f739c
+  .claude/skills/meta-steering/references/instruction-bootstrapping.md: sha256:17b64c172741ef60488bcb0433d8e7fbeaf4f7e3380cff2081fc6a721d51ac4e
+  .claude/skills/meta-steering/references/instructions.md: sha256:a3974040f33e700487c28915ab5136df8f055d10cfcdbb00675e07fbcca44b87
+  .claude/skills/meta-steering/references/prompts.md: sha256:2aac9cc1c04091531d8009b5eec8c0698c9d1c72ddd57a6d420871feb78c31be
+  .claude/skills/meta-steering/references/provenance.md: sha256:ad8c57f0c7484bc22a4eab2e071bd69498fab1e299dcbc6ff9e2fc0ec16b9f3c
+  .claude/skills/meta-steering/references/skill-body.md: sha256:980dd5c1c560b1a9b2e75fa77008f5bb7a79ed867b84b7a725ff2b3cda748745
+  .claude/skills/meta-steering/references/skill-frontmatter.md: sha256:85b8a5439dbeb5e7c521e7b43d2f073a8b2294ed0e43b7e70aecf761236c95ac
+  .claude/skills/meta-steering/references/skill-spec.md: sha256:4a2d87c246d5fd7246a1054a0a6e38ee15c6a2bb196bac6c224e331252dcb438
   .claude/skills/meta-steering/references/skill-structure.md: sha256:1dd8e7e447e74513c847f39d70149ed99705136d150c717bdad4a8e9fe166887
-  .claude/skills/meta-steering/references/skills.md: sha256:b1505229ef68932d9c14942bf9a22734b40b1e22b496ff07486888cb6cac78b6
-  .claude/skills/troubleshooting/SKILL.md: sha256:652002a9adedb5b2e17af16a406b71237d271f2a2b67db4ef8724fd844c4c059
+  .claude/skills/meta-steering/references/skills.md: sha256:43884a2e4d4d5b18fa8d07bfc3a7c382e01924f0caa854cac8b4ffe03a638b46
+  .claude/skills/troubleshooting/SKILL.md: sha256:405b8107f9a6d9e911c3af4b8649846314922f320d44b3e3bc629386778430f7
+  .claude/skills/troubleshooting/references/docker.md: sha256:956bab5f189ec81652c521a26ac226dfa57856bcbc84bbc480c32875afe89221

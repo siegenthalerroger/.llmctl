@@ -15,12 +15,12 @@ requires-python = ">=3.11"
 # Exact pins on purpose: a workspace installing from git resolves against this
 # table, not against uv.lock, so these are what hold its environment to ours.
 dependencies = [
-  "httpx==0.28.1",
+  "httpx==0.29.0",
   "jsonschema==4.26.0",
   "python-frontmatter==1.3.0",
   "rich==15.0.0",
   "ruamel.yaml==0.19.1",
-  "typer==0.27.2",
+  "typer==0.28.0",
 ]
 
 # One command per entry, in the order apm.yml lists them; the last two are the
@@ -47,7 +47,7 @@ build-backend = "uv_build"
 [tool.uv]
 # Reproducible resolution without re-locking on every run: nothing newer than
 # this date is considered. Move it when the pins above move.
-exclude-newer = "2026-09-18T00:00:00Z"
+exclude-newer = "2027-01-01T00:00:00Z"
 
 # Pinned like the runtime dependencies, and moved by the same procedure. These
 # never reach a workspace that installs from git -- a dependency group is not
@@ -57,9 +57,9 @@ exclude-newer = "2026-09-18T00:00:00Z"
 # through python-frontmatter, so it is not a runtime dependency here.
 [dependency-groups]
 dev = [
-  "pyyaml==6.0.3",
-  "ruff==0.16.8",
-  "ty==0.0.82",
+  "pyyaml==6.0.5",
+  "ruff==0.17.8",
+  "ty==1.5.0",
 ]
 
 [tool.ruff]

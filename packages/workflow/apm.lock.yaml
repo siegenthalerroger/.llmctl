@@ -1,30 +1,7 @@
 lockfile_version: '4'
-apm_version: 0.40.3
+apm_version: 1.0.0
 manifest_targets: []
 dependencies:
-- repo_url: mattpocock/skills
-  name: resolving-merge-conflicts
-  host: github.com
-  resolved_commit: 2ab958093e83e0ec752e6c1c5932da465bf23e0c
-  resolved_ref: 2ab958093e83e0ec752e6c1c5932da465bf23e0c
-  version: unknown
-  virtual_path: skills/engineering/resolving-merge-conflicts
-  is_virtual: true
-  package_type: claude_skill
-  deployed_files:
-  - .claude/skills/resolving-merge-conflicts
-  - .claude/skills/resolving-merge-conflicts/LICENSE
-  - .claude/skills/resolving-merge-conflicts/SKILL.md
-  - .claude/skills/resolving-merge-conflicts/agents/openai.yaml
-  deployed_file_hashes:
-    .claude/skills/resolving-merge-conflicts/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
-    .claude/skills/resolving-merge-conflicts/SKILL.md: sha256:c7c9ba81362a786aac05d2223123bf1bd2f8a99c3243a72882ede9c68bedfb24
-    .claude/skills/resolving-merge-conflicts/agents/openai.yaml: sha256:a1f4f96838f2ed6282eb28abbbf99029cb8fadce552baf53da90a025b8bffddf
-  content_hash: sha256:6fad601b045dc799bd58b529bb238f999119b0dfd3e4fe963dde570f4cd824b2
-  carried_licenses:
-  - path: LICENSE
-    source: LICENSE
-    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - repo_url: mattpocock/skills
   name: tdd
   host: github.com
@@ -52,27 +29,29 @@ dependencies:
   - path: LICENSE
     source: LICENSE
     hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
-- repo_url: obra/superpowers
-  name: receiving-code-review
+- repo_url: mattpocock/skills
+  name: resolving-merge-conflicts
   host: github.com
-  resolved_commit: 44c9b2d6e889982ac18c27d05a19fefe335194e1
-  resolved_ref: 44c9b2d6e889982ac18c27d05a19fefe335194e1
+  resolved_commit: 2ab958093e83e0ec752e6c1c5932da465bf23e0c
+  resolved_ref: 2ab958093e83e0ec752e6c1c5932da465bf23e0c
   version: unknown
-  virtual_path: skills/receiving-code-review
+  virtual_path: skills/engineering/resolving-merge-conflicts
   is_virtual: true
   package_type: claude_skill
   deployed_files:
-  - .claude/skills/receiving-code-review
-  - .claude/skills/receiving-code-review/LICENSE
-  - .claude/skills/receiving-code-review/SKILL.md
+  - .claude/skills/resolving-merge-conflicts
+  - .claude/skills/resolving-merge-conflicts/LICENSE
+  - .claude/skills/resolving-merge-conflicts/SKILL.md
+  - .claude/skills/resolving-merge-conflicts/agents/openai.yaml
   deployed_file_hashes:
-    .claude/skills/receiving-code-review/LICENSE: sha256:a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400
-    .claude/skills/receiving-code-review/SKILL.md: sha256:091df1629510af1b92fc4abd6f96732ebedb4cb2c0f3457e8f2740b0504a2438
-  content_hash: sha256:1d0d60ec64d5413fa57ec19fc6d334b60107e8b73fc3782138eb1884a80240e5
+    .claude/skills/resolving-merge-conflicts/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+    .claude/skills/resolving-merge-conflicts/SKILL.md: sha256:c7c9ba81362a786aac05d2223123bf1bd2f8a99c3243a72882ede9c68bedfb24
+    .claude/skills/resolving-merge-conflicts/agents/openai.yaml: sha256:a1f4f96838f2ed6282eb28abbbf99029cb8fadce552baf53da90a025b8bffddf
+  content_hash: sha256:6fad601b045dc799bd58b529bb238f999119b0dfd3e4fe963dde570f4cd824b2
   carried_licenses:
   - path: LICENSE
     source: LICENSE
-    hash: sha256:a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - repo_url: obra/superpowers
   name: using-git-worktrees
   host: github.com
@@ -94,11 +73,32 @@ dependencies:
   - path: LICENSE
     source: LICENSE
     hash: sha256:a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400
+- repo_url: obra/superpowers
+  name: receiving-code-review
+  host: github.com
+  resolved_commit: 44c9b2d6e889982ac18c27d05a19fefe335194e1
+  resolved_ref: 44c9b2d6e889982ac18c27d05a19fefe335194e1
+  version: unknown
+  virtual_path: skills/receiving-code-review
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/receiving-code-review
+  - .claude/skills/receiving-code-review/LICENSE
+  - .claude/skills/receiving-code-review/SKILL.md
+  deployed_file_hashes:
+    .claude/skills/receiving-code-review/LICENSE: sha256:a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400
+    .claude/skills/receiving-code-review/SKILL.md: sha256:091df1629510af1b92fc4abd6f96732ebedb4cb2c0f3457e8f2740b0504a2438
+  content_hash: sha256:1d0d60ec64d5413fa57ec19fc6d334b60107e8b73fc3782138eb1884a80240e5
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400
 - repo_url: rshade/agent-skills
   name: lint-fix
   host: github.com
-  resolved_commit: 68cd2523ca9b989d11a54e65f5e7c7226dbe051c
-  resolved_ref: 68cd2523ca9b989d11a54e65f5e7c7226dbe051c
+  resolved_commit: 3518bc1217d076042f8bb7fb6202597080d00325
+  resolved_ref: 3518bc1217d076042f8bb7fb6202597080d00325
   version: unknown
   virtual_path: skills/lint-fix
   is_virtual: true
@@ -128,7 +128,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:07a3c63e2cb597b3dfba288ab5b8287db58a5157f2c6acb885b271870c28195f
+  content_hash: sha256:dd23615f0e9b6bc283ef9d9f43b8867c16b662f19374db81ff42a1966da2fdcc
 - kind: project-relative
   target: claude
   value: .claude/skills/lint-fix
@@ -343,4 +343,4 @@ mcp_target_servers:
 local_deployed_files:
 - .claude/agents/code-reviewer.md
 local_deployed_file_hashes:
-  .claude/agents/code-reviewer.md: sha256:07a3c63e2cb597b3dfba288ab5b8287db58a5157f2c6acb885b271870c28195f
+  .claude/agents/code-reviewer.md: sha256:dd23615f0e9b6bc283ef9d9f43b8867c16b662f19374db81ff42a1966da2fdcc
