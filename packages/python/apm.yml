@@ -19,7 +19,7 @@ dependencies:
     # trailofbits/skills (CC-BY-SA-4.0) — the tooling half of Python work:
     # `modern-python` (this) sets a project up while `python-standards` (local)
     # governs how the source reads and `python-scripts` governs the single-file form.
-    - trailofbits/skills/plugins/modern-python/skills/modern-python#123037ec8aed26f0d86327cc39137ee5043e5deb
+    - trailofbits/skills/plugins/modern-python/skills/modern-python#c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5
   mcp: []
   # ty is the type checker this package standardises on. `uvx` fetches it on the
   # first start, so uv is the only prerequisite. ruff is left out: a second
