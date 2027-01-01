@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -269,7 +269,9 @@ def audit_output(
 
 
 @contextmanager
-def network_providers(token: str, *, max_changes: int) -> Iterator[Mapping[str, Provider]]:
+def network_providers(
+    token: str, *, max_changes: int
+) -> Generator[Mapping[str, Provider], None, None]:
     """The registered providers over real HTTP clients."""
     with httpx.Client() as http:
         yield create_providers(core_github.GitHub(token), http, max_changes=max_changes)
